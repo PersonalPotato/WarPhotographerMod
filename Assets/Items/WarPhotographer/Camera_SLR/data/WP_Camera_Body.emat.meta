@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{7F513CD055BE8A19}Assets/Items/WarPhotographer/Camera_SLR/data/WP_Camera_Body.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}
