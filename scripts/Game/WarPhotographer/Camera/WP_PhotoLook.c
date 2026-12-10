@@ -356,9 +356,22 @@ class WP_PhotoLookDriver
 
 	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
 	protected static const float FOCUS_RANGE = 1000;
-	//! Focus area half-height as a fraction of the half frame height (about the size of the split-image circle).
-	protected static const float FOCUS_AREA = 0.06;
+	//! Focus area half-size as a fraction of the half frame height. The viewfinder draws its square from this.
+	static const float FOCUS_AREA = 0.1;
+	//! Focus counts as locked when it is within this many stops (log2 of the distance ratio) of the target.
+	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
 
+	//! True while the look is running and the autofocus has arrived at what is in the focus area.
+	static bool IsFocusLocked()
+	{
+		if (!s_Instance || !s_Instance.m_bRunning)
+			return false;
+
+		float ratio = Math.Max(s_Instance.m_fFocusDistance, 0.1) / Math.Max(s_Instance.m_fFocusTarget, 0.1);
+		return Math.AbsFloat(Math.Log2(ratio)) < FOCUS_LOCK_TOLERANCE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Autofocus distance in metres while raised, -1 when not running (self-test reads it).
 	static float GetFocusDistance()
 	{
