@@ -54,6 +54,10 @@ class WP_PressKit
 
 		int removed = StripWeapons(inventory);
 
+		// The binoculars key raises the first binocular-type gadget, and the base soldiers carry real binoculars in
+		// the gadget slot. Take them away so the key raises the camera, and the camera gets the free slot.
+		removed += StripBinoculars(inventory);
+
 		if (!HasCamera(inventory))
 		{
 			if (!inventory.TrySpawnPrefabToStorage(CAMERA_PREFAB))
@@ -97,6 +101,28 @@ class WP_PressKit
 
 			if (!inventory.TryDeleteItem(doomed))
 				SCR_EntityHelper.DeleteEntityAndChildren(doomed);
+
+			removed++;
+		}
+
+		return removed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Delete binoculars that are not a press camera. \return number of items deleted
+	static int StripBinoculars(notnull InventoryStorageManagerComponent inventory)
+	{
+		array<IEntity> items = {};
+		inventory.GetItems(items);
+
+		int removed;
+		foreach (IEntity item : items)
+		{
+			if (!item || !item.FindComponent(SCR_BinocularsComponent) || item.FindComponent(WP_CameraComponent))
+				continue;
+
+			if (!inventory.TryDeleteItem(item))
+				SCR_EntityHelper.DeleteEntityAndChildren(item);
 
 			removed++;
 		}
