@@ -37,6 +37,27 @@ Before you open the PR:
 7. **Say what's missing.** A PR from outside Workbench has no `.meta`, `.xob` or `.edds` files yet. That's fine: the
    Asset check fails on them until someone runs `ingest.ps1`, so say in the PR that it needs importing.
 
+## Checklist for animations and poses
+
+Export animations from Blender with Bohemia's Enfusion Blender Tools (EBT), not by converting bone matrices by hand.
+Blender's bone axes differ from the game's in a way that changes from bone to bone, and EBT handles that for you.
+From the KE-100 poses: the best single axis mapping still left a typical bone about 57 degrees out.
+
+1. Start Workbench with the net API enabled (EBT exports through it), with this addon's project open.
+2. In Blender, on Bohemia's character rig (Rigify: control rig as the secondary armature), make one action per pose or
+   animation. A static pose is a 2-frame action.
+3. **Enfusion Tools -> Export -> Enfusion Animation (.txa)**. Add one row per action, all in one export:
+   - **Profile**: `101_FullBodyABS` for a full-body hold pose (it replaces a vanilla full-body idle, like
+     `WP_Camera_FaceADS_*`); `501_IK` for a weapon IK pose. The profile must match the skeleton, or nothing is exported.
+   - **File**: `WP_<Item>_<Stance>_<Variant>`, for example `WP_KE100_Stand_50`. Keep existing file names unless the PR
+     says it replaces them.
+   - **Save location**: `Anims/WarPhotographer/<Item>/` in your checkout.
+   - **Diff pose**: leave empty for ABS and IK profiles.
+4. Commit the `.txa` files. `tools/ingest.ps1 Anims\WarPhotographer\<Item>` builds the `.anm` and `.meta` for all of them
+   in one run, and `check_assets.py` flags any `.txa` without its `.anm`.
+5. Say which vanilla animation each one replaces, and attach a preview render per pose so the in-game result can be
+   compared.
+
 ## Importing on the PC
 
 Close Workbench, then from the checkout or worktree:
