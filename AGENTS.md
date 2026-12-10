@@ -150,7 +150,8 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   such as the Game Master editor and other mods' widgets stay on screen and end up in a screenshot. To clear the screen,
   hide the visible children of `GetGame().GetWorkspace()` and show only those again (`WP_CaptureService.HideOverlay`).
   The Game Master editor fades its panels by opacity, so also call `SCR_MenuEditorComponent.SetVisible(false, true)`.
-  A widget hidden this frame can still be in a screenshot taken this frame or the next: wait 2 frames.
+  A widget hidden this frame can still be in a screenshot taken a few frames later. World frame numbers run faster
+  than rendered frames, so wait in ticks and milliseconds too (`m_iCaptureHideMs`).
 - **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
   BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
 - **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
