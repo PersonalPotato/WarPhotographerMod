@@ -23,6 +23,7 @@ class WP_ScorerTests
 		tests.TestBodyDecay(subject);
 		tests.TestTagVariety(subject);
 		tests.TestPosedAndQuiet(subject);
+		tests.TestAutoExposure(subject);
 		return tests.m_iFailures;
 	}
 
@@ -41,7 +42,8 @@ class WP_ScorerTests
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A clean 50mm shot of one enemy soldier standing still at 10 m on a thirds point, auto exposure, 1/250.
+	//! A clean 50mm shot of one enemy soldier standing still at 10 m on a thirds point, auto exposure, 1/250 at f/8:
+	//! correct for the scene the scorer assumes when the time of day is unknown (EV 14).
 	protected WP_Snapshot MakeSnapshot(IEntity entity, float worldTime)
 	{
 		WP_ShutterRequest req = new WP_ShutterRequest();
@@ -52,7 +54,7 @@ class WP_ScorerTests
 		req.m_fAspect = 1.5;
 		req.m_eExposureMode = WP_EExposureMode.AUTO;
 		req.m_fFocusDistance = 10;
-		req.m_fAperture = 5.6;
+		req.m_fAperture = 8;
 		req.m_fShutterSpeed = 0.004;
 		req.m_iIso = 100;
 
@@ -209,6 +211,36 @@ class WP_ScorerTests
 		running.m_aSubjects[0].m_fSpeed = 5;
 		WP_PhotoRecord runningRec = ScoreIt(running, TEST_PHOTOGRAPHER);
 		Check(runningRec.m_fMoment > posedRec.m_fMoment && runningRec.m_fMoment >= WP_Settings.Get().m_fMomentQuietMax - 0.5, string.Format("running soldier with no event still has some Moment (%1)", runningRec.m_fMoment));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Auto gets full exposure marks only when it can actually expose the scene: at night it runs out of aperture
+	//! and shutter (values as the server solves them), under-exposes and loses Technical, like Manual would.
+	protected void TestAutoExposure(IEntity subject)
+	{
+		WP_Snapshot day = MakeSnapshot(subject, SlotTime(40));
+		day.m_fTimeOfDay = 12;
+		ApplyAuto(day.m_Request, WP_Exposure.GetSceneEv(12));
+		WP_PhotoRecord dayRec = ScoreIt(day, TEST_PHOTOGRAPHER);
+
+		WP_Snapshot night = MakeSnapshot(subject, SlotTime(41));
+		night.m_fTimeOfDay = 1;
+		ApplyAuto(night.m_Request, WP_Exposure.GetSceneEv(1));
+		WP_PhotoRecord nightRec = ScoreIt(night, TEST_PHOTOGRAPHER_2);
+
+		Check(dayRec.m_fTechnical > 95, string.Format("auto at noon exposes correctly (technical %1)", dayRec.m_fTechnical));
+		// f/2 at 1/8 on ISO 100 is 2 stops short of EV 3: half the exposure marks.
+		Check(nightRec.m_fTechnical < dayRec.m_fTechnical * 0.6, string.Format("auto at night under-exposes and loses technical (technical %1)", nightRec.m_fTechnical));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Same program as WP_ExposureState in Auto, for a given scene: hand-holdable shutter, aperture from the rest.
+	protected void ApplyAuto(WP_ShutterRequest req, float sceneEv)
+	{
+		float handHeld = Math.Min(1 / WP_LensData.GetFocalLength(req.m_eLens), 1.0 / 60.0);
+		float aperture = WP_Exposure.SolveAperture(sceneEv, handHeld, req.m_iIso, WP_LensData.GetMaxAperture(req.m_eLens), WP_LensData.GetMinAperture(req.m_eLens));
+		req.m_fAperture = aperture;
+		req.m_fShutterSpeed = WP_Exposure.SolveShutter(sceneEv, aperture, req.m_iIso);
 	}
 }
 #endif

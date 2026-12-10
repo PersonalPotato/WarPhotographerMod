@@ -1,6 +1,6 @@
 // War Photographer: exposure maths and the exposure state of one camera (plan: "Exposure triangle", "Controls").
-// Owned by: Camera. The UI module reads GetSceneEv / GetExposureError for the meter needle; Scoring keeps its own
-// copy of the scene light model for now and should switch to WP_Exposure.GetSceneEv.
+// Owned by: Camera. The UI module reads GetSceneEv / GetExposureError for the meter needle, Scoring reads GetSceneEv and
+// GetCameraEv, so the needle, the photo look and the Technical score all agree.
 //
 // EV convention (same as WP_PhotoScorer): camera EV = log2(N^2 / t) - log2(ISO / 100), compared to the scene EV at
 // ISO 100. Zero difference = correct exposure.
@@ -23,7 +23,7 @@ class WP_Exposure
 
 	//------------------------------------------------------------------------------------------------
 	//! Rough scene brightness in EV at ISO 100 from time of day (0-24, negative if unknown).
-	//! Same numbers as WP_PhotoScorer. Weather and interiors come later.
+	//! Scoring uses this too. Weather and interiors come later.
 	static float GetSceneEv(float timeOfDay)
 	{
 		if (timeOfDay < 0)
