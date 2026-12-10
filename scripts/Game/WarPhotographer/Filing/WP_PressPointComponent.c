@@ -6,8 +6,9 @@
 // player who filed how it went.
 //
 // Filing hands in every roll with photos and tops the player's spare rolls up to m_iPressPointFreshRolls, so the
-// press point is also where photographers get film. Still to come: spare camera bodies, faction restrictions
-// (game-mode layer).
+// press point is also where photographers get film. Then the filer's contact sheet opens (WP_PictureDesk), where
+// they pick their selects for the front page; WP_ReviewContactSheetAction reopens it later. Still to come: spare
+// camera bodies, faction restrictions (game-mode layer).
 
 [ComponentEditorProps(category: "GameScripted/WarPhotographer", description: "Press point: file film rolls here")]
 class WP_PressPointComponentClass : ScriptComponentClass
@@ -18,6 +19,45 @@ class WP_PressPointComponent : ScriptComponent
 {
 	[Attribute(defvalue: "Press point", desc: "Name shown in logs and feedback", category: "WarPhotographer")]
 	protected string m_sDisplayName;
+
+	//! Every press point in the current world, for the picture desk's "near a press point" check.
+	protected static ref array<WP_PressPointComponent> s_aAll = {};
+
+	//------------------------------------------------------------------------------------------------
+	override void OnPostInit(IEntity owner)
+	{
+		super.OnPostInit(owner);
+		s_aAll.Insert(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		s_aAll.RemoveItem(this);
+		super.OnDelete(owner);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The nearest press point within range metres of position, or null. Works on clients too.
+	static WP_PressPointComponent FindNear(vector position, float range)
+	{
+		WP_PressPointComponent nearest;
+		float nearestSq = range * range;
+		foreach (WP_PressPointComponent pressPoint : s_aAll)
+		{
+			if (!pressPoint || !pressPoint.GetOwner())
+				continue;
+
+			float distSq = vector.DistanceSq(position, pressPoint.GetOwner().GetOrigin());
+			if (distSq <= nearestSq)
+			{
+				nearest = pressPoint;
+				nearestSq = distSq;
+			}
+		}
+
+		return nearest;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! How many fresh rolls the press point would give user right now. Works on clients too.
@@ -56,6 +96,18 @@ class WP_PressPointComponent : ScriptComponent
 
 		if (!filed.IsEmpty() || !given.IsEmpty())
 			SendResult(filerId, text);
+
+		// Straight to the contact sheet, with this filing's frames marked new
+		if (!filed.IsEmpty() && WP_Settings.Get().m_bOpenContactSheetOnFiling)
+		{
+			array<int> newIds = {};
+			foreach (WP_PhotoRecord record : filed)
+			{
+				newIds.Insert(record.m_iPhotoId);
+			}
+
+			WP_PictureDesk.Get().SendSheet(filerId, newIds);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

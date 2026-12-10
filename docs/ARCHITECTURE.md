@@ -25,10 +25,16 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.
 5. `SCR_PlayerController.WP_SendShutterResult` → `WP_PhotoFeedback.ShowShutterResult` on the photographer's client.
 
+## Contact sheet flow
+
+1. Server: `WP_PressPointComponent.FileFilm` files the rolls, then `WP_PictureDesk.SendSheet` sends the filer their contact sheet in parts (`SCR_PlayerController.WP_SendContactSheetPart`). "Review contact sheet" at a press point does the same later.
+2. Client: `WP_ContactSheetUI.ReceivePart` reassembles the `WP_ContactSheet` and opens the screen.
+3. A pick or drop goes to the server with `WP_SendSelect`; `WP_PictureDesk.HandleSelect` applies the rules, writes `m_iSelectedById` on the gallery record and answers with `WP_SendSelectResult`.
+
 ## Front page flow
 
 1. Server: `WP_FrontPageDesk` listens to `SCR_BaseGameMode.GetOnGameModeEnd` (hooked from `WP_PhotoStore.EnsureHooked`, so it runs on dedicated servers too).
-2. At round end it composes the page (`WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
+2. At round end it composes the page from the selects (`WP_PictureDesk.GetFrontPageCandidates`, then `WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
 3. Each client shows it through `WP_FrontPageUI.ShowFromWire`. Single player and a listen host take the same path without the RPC.
 4. A vote goes back with `SCR_PlayerController.WP_SendFrontPageVote` to `WP_FrontPageDesk.HandleVote`: one vote per player, and the counts are saved on the gallery records (`m_iFrontPageVotes`).
 

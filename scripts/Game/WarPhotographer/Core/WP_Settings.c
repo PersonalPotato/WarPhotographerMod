@@ -187,6 +187,28 @@ class WP_Settings
 	//! Factions whose arsenals get the press vest, camera and film rolls.
 	ref array<string> m_aPressArsenalFactions = {"US", "USSR", "FIA"};
 
+	// --- Contact sheet and selects (added by Filing) ---
+	//! Photos each player may pick as selects for the front page per round. They can swap picks at any press point.
+	int m_iMaxSelects = 5;
+	//! Only selects can make the front page. If nobody picked anything all round, every filed photo is eligible,
+	//! so a round where nobody opened the contact sheet still gets a page.
+	bool m_bFrontPageSelectsOnly = true;
+	//! Open the contact sheet for the filer as soon as their film is filed.
+	bool m_bOpenContactSheetOnFiling = true;
+	//! Show scores and the breakdown on the contact sheet. Off makes picking a judgement call (playtest lever).
+	bool m_bContactSheetShowScores = true;
+	//! Picks only count while the player stands within this many metres of a press point. 0 or less: anywhere.
+	float m_fContactSheetRange = 8;
+	//! Let players pick repeat frames (the spare shots of a burst, which score nothing).
+	bool m_bAllowRepeatSelects = false;
+	//! Frames per RPC when the server sends a contact sheet, to keep each message small.
+	int m_iContactSheetFramesPerPart = 8;
+	//! Players may write their own captions on the contact sheet. They show on everyone's front page, so a server
+	//! that doesn't want free text can turn this off; photos then use the automatic caption.
+	bool m_bPlayerCaptions = true;
+	//! Longest caption a player may write, in characters.
+	int m_iMaxCaptionLength = 100;
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

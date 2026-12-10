@@ -75,9 +75,10 @@ class WP_PhotoService
 			card = roll.GetRecords();
 
 		WP_PhotoScorer.Score(snapshot, record, card);
+		record.m_sAutoCaption = WP_CaptionWriter.Write(snapshot, record);
 		WP_PhotoStore.Get().AddUnfiled(playerId, record, roll);
 
-		WP_Log.Info(string.Format("Photo #%1 by %2: %3 | %4", record.m_iPhotoId, record.m_sPhotographerName, record.m_sMainSubject, record.FormatBreakdown()));
+		WP_Log.Info(string.Format("Photo #%1 by %2: %3 | \"%4\" | %5", record.m_iPhotoId, record.m_sPhotographerName, record.m_sMainSubject, record.m_sAutoCaption, record.FormatBreakdown()));
 
 		string breakdown;
 		if (WP_Settings.Get().m_bShowScoreOnShutter)
