@@ -48,6 +48,39 @@ and front page show the real picture. A refused shot (photo id 0) has its image 
 
 Not built yet: uploads of picks and carried rolls, and the front page push to other players. See the plan's build steps.
 
+## Uploads: picked photos to the server
+
+Only selects travel, and only from the photographer's own machine, which has the shot (`WP_ImageUploader` on the
+client, `WP_ImageStore` on the server).
+
+1. A pick on the contact sheet fires `WP_PictureDesk.GetOnSelectChanged()` (Filing). If `m_bPhotoImages` is on, the
+   photo had an image taken (`m_iClientShotId` > 0) and its photographer is still connected, the store asks that
+   player's machine for it: `WP_RequestImage(photoId, m_iWireImageLongSide)` (Network). A carried roll's pick still
+   asks the photographer, not the picker.
+2. The photographer's machine finds the shot (`WP_CaptureService.GetShotOfPhoto`), waits for it if it is still being
+   processed (up to `m_iImageUploadWaitMs`), decodes the stored 960x640 BC1 (`WP_DdsReadJob`), shrinks it to 720x480
+   (480x720 portrait, `WP_ImageShrinkJob`) and writes `shots/<shotId>_w720.dds`. All time-sliced at
+   `m_iCaptureSliceMs`. A second request for the same size resends that file.
+3. It sends the file as `m_iImagePartInts` ints a part (8 KB) with `WP_SendImagePart`, paced to
+   `m_iImageUploadBytesPerSec` (64 KB/s, so a 170 KB photo takes about 3 s). No image on this machine: one part with
+   `partCount` 0, so the server stops waiting.
+4. The server accepts parts only from the player it asked, for a photo that is still a select, in order, within
+   `m_iMaxImageBytes` and at most twice the upload rate (counted over 5 s). Part 0 must be a BC1 DDS header no larger
+   than `m_iMaxImageSide`; the whole file must match the size its header gives and the checksum. Anything else ends
+   the upload and tells the photographer to stop.
+5. A dropped select cancels its upload (`WP_RequestImage(photoId, 0)`). An upload with no part for
+   `m_iImageUploadTimeoutMs`, or whose photographer left, is dropped; that photo uses the fallback.
+6. Complete images stay in server memory up to `m_iImageCacheMaxBytes` (32 MB), dropping images of photos that are no
+   longer selects first, then the oldest. `GetOnImageReady()` fires for each; step 5 (front page images) pushes from
+   there.
+
+Host settings: `m_bKeepImages` (off by default) also writes each image to
+`$profile:WarPhotographer/images/<session>_<photoId>.dds`, and at startup deletes kept images older than
+`m_iImageRetentionDays` (14; 0 keeps them). `m_bPhotoImages` off turns real images off for the server.
+
+Self-test checks (`WP_ImageTests`, diag builds): BC1 write and read back, header refusals, wire sizes, retention day
+maths, and the store's rules with made-up records.
+
 ## Format test (`-wpCaptureSpike`)
 
 `WP_CaptureSpike` (diag builds only) first tests the format: it writes `spike_bc1.dds`, `spike_rgba.dds` and

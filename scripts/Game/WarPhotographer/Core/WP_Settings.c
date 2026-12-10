@@ -276,6 +276,31 @@ class WP_Settings
 	int m_iCaptureHideMs = 60;
 	int m_iCaptureHideMaxMs = 400;
 
+	// Uploads and the server's images (Capture: WP_ImageUploader, WP_ImageStore)
+	//! Admin switch for real photo images. Off: nothing is uploaded; photos use the re-shoot or the captioned frame.
+	bool m_bPhotoImages = true;
+	//! Long side of the copy a photographer uploads when a photo is picked (720 = 720x480, or 480x720 in portrait).
+	int m_iWireImageLongSide = 720;
+	//! Largest image side the server (or an uploader) accepts.
+	int m_iMaxImageSide = 1024;
+	//! Largest upload the server takes for one photo. 720x480 BC1 is about 170 KB.
+	int m_iMaxImageBytes = 262144;
+	//! Ints per upload part (2048 = 8 KB).
+	int m_iImagePartInts = 2048;
+	//! Per uploader. The server drops an upload that sends faster than twice this.
+	int m_iImageUploadBytesPerSec = 65536;
+	//! How long a photographer's machine waits for a shot that is still being processed when it is asked for it.
+	int m_iImageUploadWaitMs = 20000;
+	//! The server gives up on an upload with no part for this long.
+	int m_iImageUploadTimeoutMs = 30000;
+	//! Server memory for images; dropped selects go first, then the oldest.
+	int m_iImageCacheMaxBytes = 33554432;
+	//! Server host setting: also write images to m_sImageFolder, so the gallery keeps them after the round.
+	bool m_bKeepImages = false;
+	//! With m_bKeepImages, delete kept images older than this many days when the server starts (0 = keep forever).
+	int m_iImageRetentionDays = 14;
+	string m_sImageFolder = "$profile:WarPhotographer/images";
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

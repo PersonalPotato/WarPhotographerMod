@@ -192,6 +192,48 @@ class WP_CaptureService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The shot whose image belongs to photoId on this machine, 0 if none (Capture upload).
+	int GetShotOfPhoto(int photoId)
+	{
+		if (photoId <= 0)
+			return 0;
+
+		foreach (int shotId, int linkedPhotoId : m_mPhotoOfShot)
+		{
+			if (linkedPhotoId == photoId)
+				return shotId;
+		}
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True while shotId is still being grabbed or processed, so its image may yet appear.
+	bool IsShotInProgress(int shotId)
+	{
+		if (m_Grabbing && m_Grabbing.m_iShotId == shotId)
+			return true;
+
+		if (m_Processing && m_Processing.m_iShotId == shotId)
+			return true;
+
+		foreach (WP_CaptureShot queued : m_aQueue)
+		{
+			if (queued.m_iShotId == shotId)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Folder of this session's shot images (wire copies for uploads go here too).
+	string GetFolder()
+	{
+		return m_sFolder;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Photo id this machine's shot became, or 0 if not known (yet).
 	int GetPhotoId(int shotId)
 	{

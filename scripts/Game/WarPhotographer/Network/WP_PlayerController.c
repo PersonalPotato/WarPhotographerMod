@@ -11,6 +11,7 @@ modded class SCR_PlayerController
 	{
 		if (WP_IsAuthority())
 		{
+			WP_ImageStore.Get(); // starts listening for picks (Capture uploads)
 			WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
 			return;
 		}
@@ -45,6 +46,7 @@ modded class SCR_PlayerController
 		request.m_iIso = Math.Round(modeIso[1]);
 		request.m_fCameraShake = Math.Max(modeIso[2], 0);
 
+		WP_ImageStore.Get(); // starts listening for picks (Capture uploads)
 		WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
 	}
 
@@ -251,6 +253,50 @@ modded class SCR_PlayerController
 	protected void RpcDo_WP_CaptionResult(int photoId, string caption, int result)
 	{
 		WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: ask this player's machine for photoId's image at longSide pixels (0 = cancel). Capture.
+	void WP_RequestImage(int photoId, int longSide)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ImageUploader.Get().HandleRequest(photoId, longSide);
+			return;
+		}
+
+		Rpc(RpcDo_WP_RequestImage, photoId, longSide);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_RequestImage(int photoId, int longSide)
+	{
+		WP_ImageUploader.Get().HandleRequest(photoId, longSide);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: one part of an image the server asked for (WP_ImageUploader), up to m_iImagePartInts ints (8 KB).
+	//! partCount 0 = no image here. The server checks everything (WP_ImageStore.HandleImagePart).
+	void WP_SendImagePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_ImagePart, photoId, part, partCount, totalInts, checksum, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_ImagePart(int photoId, int part, int partCount, int totalInts, int checksum, array<int> data)
+	{
+		if (!data)
+			return;
+
+		WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------
