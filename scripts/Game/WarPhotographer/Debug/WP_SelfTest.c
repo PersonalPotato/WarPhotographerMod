@@ -246,13 +246,151 @@ class WP_SelfTest
 		if (m_Subject)
 			m_iFailures += WP_ScorerTests.Run(m_Subject);
 
-		Step4b_RaiseCamera();
+		Step4a_PoseModels();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected CharacterControllerComponent GetController()
 	{
 		return CharacterControllerComponent.Cast(m_Photographer.FindComponent(CharacterControllerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Two press characters stand in front of the photographer (one facing, one side on) and draw and raise
+	//! the camera, so screenshots show the hold from outside. Only with -wpSelfTestPose.
+	protected ref array<IEntity> m_aPoseModels = {};
+	protected IEntity m_BinocModel;
+	protected IEntity m_Binoculars;
+
+	protected void Step4a_PoseModels()
+	{
+		if (!System.IsCLIParam("wpSelfTestPose"))
+		{
+			Step4b_RaiseCamera();
+			return;
+		}
+
+		vector pos = m_Photographer.GetOrigin();
+		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.8, pos[2] + 2.6), 180));
+		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.9, pos[2] + 2.6), 90));
+		// Third model: vanilla binoculars, to compare the binocular raise with the sidearm hold
+		m_BinocModel = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 2.4, pos[2] + 3.2), 90);
+		GetGame().GetCallqueue().CallLater(Step4a1_PoseDraw, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected CharacterControllerComponent PoseController(IEntity model)
+	{
+		return CharacterControllerComponent.Cast(model.FindComponent(CharacterControllerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4a1_PoseDraw()
+	{
+		foreach (IEntity model : m_aPoseModels)
+		{
+			if (!model)
+				continue;
+
+			array<IEntity> items = {};
+			InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(model.FindComponent(InventoryStorageManagerComponent));
+			if (inventory)
+				inventory.GetItems(items);
+
+			foreach (IEntity item : items)
+			{
+				if (item.FindComponent(WP_CameraComponent))
+					Print("[WarPhotographer] SELFTEST pose model draws camera " + PoseController(model).SelectWeapon(BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent))), LogLevel.NORMAL);
+			}
+		}
+
+		if (m_BinocModel)
+		{
+			m_Binoculars = Spawn("{F2539FA5706E51E4}Prefabs/Items/Equipment/Binoculars/Binoculars_B12/Binoculars_B12.et", m_BinocModel.GetOrigin() + "0 1 0");
+			InventoryStorageManagerComponent binocInventory = InventoryStorageManagerComponent.Cast(m_BinocModel.FindComponent(InventoryStorageManagerComponent));
+			Print("[WarPhotographer] SELFTEST binocular model takes binoculars " + binocInventory.TryInsertItem(m_Binoculars), LogLevel.NORMAL);
+		}
+
+		GetGame().GetCallqueue().CallLater(Step4a2_PoseShot, 3000, false, "pose_drawn", 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! stage 0: drawn, 1: weapon raised, 2: aiming
+	protected void Step4a2_PoseShot(string name, int stage)
+	{
+		Print("[WarPhotographer] SELFTEST screenshot " + name + " " + System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp"), LogLevel.NORMAL);
+		if (stage >= 2)
+		{
+			foreach (IEntity model : m_aPoseModels)
+			{
+				if (model)
+					SCR_EntityHelper.DeleteEntityAndChildren(model);
+			}
+
+			if (m_BinocModel)
+				SCR_EntityHelper.DeleteEntityAndChildren(m_BinocModel);
+
+			Step4b_RaiseCamera();
+			return;
+		}
+
+		SCR_GadgetManagerComponent binocGadgets;
+		if (m_BinocModel)
+			binocGadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_BinocModel);
+		if (binocGadgets && m_Binoculars)
+		{
+			if (stage == 0)
+				binocGadgets.SetGadgetMode(m_Binoculars, EGadgetMode.IN_HAND);
+			else
+				binocGadgets.SetGadgetMode(m_Binoculars, EGadgetMode.IN_HAND, true);
+		}
+
+		foreach (IEntity model : m_aPoseModels)
+		{
+			if (!model)
+				continue;
+
+			if (stage == 0)
+				PoseController(model).SetWeaponRaised(true);
+			else
+				PoseController(model).SetWeaponADS(true);
+		}
+
+		string next = "pose_raised";
+		if (stage == 1)
+			next = "pose_aiming";
+
+		GetGame().GetCallqueue().CallLater(Step4a2_PoseShot, 2500, false, next, stage + 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the camera and both hands sit relative to the head (head space: x right, y up, z forward).
+	protected void PrintHold(IEntity character, string label)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!character || !camera)
+			return;
+
+		Animation anim = character.GetAnimation();
+		vector head[4];
+		anim.GetBoneMatrix(anim.GetBoneIndex("Head"), head);
+		vector world[4];
+		character.GetWorldTransform(world);
+		vector headWorld[4];
+		Math3D.MatrixMultiply4(world, head, headWorld);
+
+		string line = "[WarPhotographer] SELFTEST hold " + label + ":";
+		array<string> bones = {"RightHand", "LeftHand", "RightHandProp"};
+		foreach (string bone : bones)
+		{
+			vector m[4];
+			anim.GetBoneMatrix(anim.GetBoneIndex(bone), m);
+			vector pos = character.CoordToParent(m[3]);
+			line += " " + bone + " " + pos.InvMultiply4(headWorld).ToString();
+		}
+
+		line += " camera " + camera.GetOwner().GetOrigin().InvMultiply4(headWorld).ToString();
+		Print(line, LogLevel.NORMAL);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -279,6 +417,7 @@ class WP_SelfTest
 	{
 		WP_CameraComponent camera = FindCamera();
 		Check(camera && camera.IsHeld(), "camera counts as held once drawn");
+		PrintHold(m_Photographer, "drawn");
 		GetController().SetInThirdPersonView(true);
 		GetGame().GetCallqueue().CallLater(Step4c1_ThirdPersonShot, 1500);
 	}
@@ -313,6 +452,7 @@ class WP_SelfTest
 	{
 		WP_CameraComponent camera = FindCamera();
 		Check(camera && camera.IsRaised(), "aiming down sights raises the camera to the eye");
+		PrintHold(m_Photographer, "aiming");
 		if (camera)
 			Print(string.Format("[WarPhotographer] SELFTEST raised: lens %1, lens FOV %2, camera FOV %3", WP_LensData.GetName(camera.GetLens()), camera.GetLensFov(), GetGame().GetCameraManager().CurrentCamera().GetVerticalFOV()), LogLevel.NORMAL);
 		SightsComponent sights = GetController().GetWeaponManagerComponent().GetCurrentSights();
