@@ -75,6 +75,7 @@ class WP_Settings
 	//! Folder for gallery JSON files. $profile is the game or server profile folder.
 	string m_sGalleryFolder = "$profile:WarPhotographer";
 
+
 	// --- Camera handling (owned by Camera) ---
 	//! Seconds to change lens (plan: "Swapping takes about 3 seconds").
 	float m_fLensSwapTime = 3.0;
