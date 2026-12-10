@@ -100,9 +100,10 @@ class WP_Settings
 	float m_fLookExposureRate = 14;
 	//! Colour lost per stop over (washed out) or under (murky), 0-1.
 	float m_fLookSaturationPerStop = 0.1;
-	//! Contrast lost per stop under (murky shadows) and gained per stop over (highlights clip harder).
-	float m_fLookContrastPerStopUnder = 0.06;
-	float m_fLookContrastPerStopOver = 0.04;
+	//! Contrast lost per stop under and gained per stop over. Off: in the PC test a lower contrast lifted the blacks
+	//! and made under-exposure look milky grey instead of dark, and the engine's exposure already clips highlights.
+	float m_fLookContrastPerStopUnder = 0;
+	float m_fLookContrastPerStopOver = 0;
 	//! Depth of field from the lens, aperture and autofocus distance.
 	bool m_bLookDepthOfField = true;
 	//! Multiplier on the focal length handed to the depth-of-field shader (calibration: more = shallower).

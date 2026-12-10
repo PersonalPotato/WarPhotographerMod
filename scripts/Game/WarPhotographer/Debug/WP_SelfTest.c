@@ -489,12 +489,44 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static const ref array<string> LOOK_SHOTS = {"correct", "over2", "under2", "wide_open", "stopped_down", "slow_shutter", "iso1600"};
+	//! wide_open and slow_shutter can't be exposed correctly in daylight at ISO 100 (a real photographer would use an
+	//! ND filter), so those shots switch the brightness shift off to show their own effect. dof_strong exaggerates the
+	//! depth of field to show whether the shader responds at all; dof_slot8 tries vanilla's DOF slot instead of ours,
+	//! in case the engine runs only one bokeh pass per camera.
+	protected static const ref array<string> LOOK_SHOTS = {"correct", "over2", "under2", "wide_open", "stopped_down", "slow_shutter", "iso1600", "dof_strong", "dof_slot8"};
+
+	protected float m_fLookExposureScale = -1;
+	protected float m_fLookDofScale;
+	protected int m_iLookPriorityDof;
+
+	//------------------------------------------------------------------------------------------------
+	//! Put the look tunables back as they were before the look shots, and re-attach the passes if a slot moved.
+	protected void RestoreLookSettings()
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (m_fLookExposureScale < 0)
+		{
+			m_fLookExposureScale = settings.m_fLookExposureScale;
+			m_fLookDofScale = settings.m_fLookDofScale;
+			m_iLookPriorityDof = settings.m_iLookPriorityDof;
+			return;
+		}
+
+		settings.m_fLookExposureScale = m_fLookExposureScale;
+		settings.m_fLookDofScale = m_fLookDofScale;
+		if (settings.m_iLookPriorityDof != m_iLookPriorityDof)
+		{
+			settings.m_iLookPriorityDof = m_iLookPriorityDof;
+			WP_PhotoLookDriver.Get().GetLook().Clear();
+		}
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Set Manual exposure for one look screenshot. The base is ISO 100 at 1/250 with the aperture the meter wants.
 	protected void Step4c2b_LookShot(int index)
 	{
+		RestoreLookSettings();
+
 		WP_CameraComponent camera = FindCamera();
 		if (!camera || index >= LOOK_SHOTS.Count())
 		{
@@ -505,6 +537,7 @@ class WP_SelfTest
 			return;
 		}
 
+		WP_Settings settings = WP_Settings.Get();
 		WP_ExposureState state = camera.GetExposureState();
 		int last = WP_Exposure.APERTURE_STOPS.Count() - 1;
 		int slowest = WP_Exposure.SHUTTER_STOPS.Count() - 1;
@@ -519,10 +552,21 @@ class WP_SelfTest
 		{
 			case 1: sh = 4; break;
 			case 2: sh = 0; break;
-			case 3: sh = Math.ClampInt(2 - (ap - widest), 0, slowest); ap = widest; break;
+			case 3: sh = 0; ap = widest; settings.m_fLookExposureScale = 0; break;
 			case 4: sh = Math.ClampInt(2 + (last - ap), 0, slowest); ap = last; break;
-			case 5: sh = slowest; ap = Math.ClampInt(ap + 5, widest, last); break;
+			case 5: sh = slowest; ap = last; settings.m_fLookExposureScale = 0; break;
 			case 6: iso = 1600; sh = 0; ap = Math.ClampInt(ap + 2, widest, last); break;
+			case 7: sh = 0; ap = widest; settings.m_fLookExposureScale = 0; settings.m_fLookDofScale = 8; break;
+			case 8:
+			{
+				sh = 0;
+				ap = widest;
+				settings.m_fLookExposureScale = 0;
+				settings.m_fLookDofScale = 8;
+				settings.m_iLookPriorityDof = 8;
+				WP_PhotoLookDriver.Get().GetLook().Clear();
+				break;
+			}
 		}
 
 		state.SetFromValues(WP_EExposureMode.MANUAL, WP_Exposure.APERTURE_STOPS[ap], WP_Exposure.SHUTTER_STOPS[sh], iso);

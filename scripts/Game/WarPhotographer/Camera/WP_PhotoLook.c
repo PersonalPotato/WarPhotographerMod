@@ -3,10 +3,11 @@
 //
 //   exposure      camera EV vs scene EV (the same numbers the meter needle and scoring use) shifts the engine's own
 //                 exposure (BaseWorld.AdjustCameraEV), so over-exposure blows the highlights through the real tone
-//                 mapper and under-exposure sinks into murk. Colour and contrast follow a little (washed out / muddy).
+//                 mapper and under-exposure goes dark. Colour fades a little either way (washed out / muddy).
 //   aperture      bokeh depth of field from the lens focal length, the f-number and the autofocus distance.
 //   shutter       slow shutter smears the picture while the camera moves (rotation blur, so hand sway and panning
-//                 show; subjects moving across a still frame are not blurred, the engine has no per-object blur here).
+//                 show; a still camera stays sharp, and subjects moving across a still frame are not blurred: the
+//                 engine has no per-object blur to drive).
 //   film speed    grain: none at ISO 100, light at 400, heavy at 1600, more when under-exposed.
 //
 // Three parts:
