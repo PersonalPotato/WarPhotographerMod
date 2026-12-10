@@ -23,8 +23,11 @@ class WP_Settings
 	// --- Snapshot ---
 	//! Max distance at which subjects are considered, in metres.
 	float m_fMaxSubjectRange = 600;
-	//! Max subjects that get raycasts per photo (raycast budget, plan risk "Raycast load spikes").
+	//! Max subjects that get raycasts per photo (raycast budget, plan risk "Raycast load spikes"). Only subjects in
+	//! frame count, nearest first.
 	int m_iMaxSubjectsTraced = 24;
+	//! A line-of-sight ray that stops this close to the point it was aimed at still counts as clear, in metres.
+	float m_fLineOfSightSlack = 0.3;
 	//! How far back the event buffer is searched for the "moment", in seconds.
 	float m_fMomentWindow = 0.5;
 	//! How long the event buffer keeps events, in seconds.

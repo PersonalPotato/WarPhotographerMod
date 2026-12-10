@@ -1,14 +1,20 @@
 // War Photographer: builds a WP_Snapshot on the server (plan: "Shutter press, end to end", step 3).
 // Owned by: Snapshot.
 //
-// 1. Query characters and vehicles in range of the camera.
+// 1. Query characters and vehicles in range of the camera, keeping only those that can touch the view frustum.
 // 2. Project each into the frame using the camera transform and FOV from the request.
-// 3. Raycast from the camera to head, torso and pelvis (or vehicle points) for line of sight.
+// 3. Raycast from the camera to head, torso and pelvis (or vehicle points) for line of sight. Only subjects with a
+//    point in frame get raycasts and count against the raycast budget.
 // 4. Pull recent events from WP_EventBuffer that fall inside the frame.
 
 class WP_SnapshotBuilder
 {
 	protected static const float CHARACTER_HEIGHT = 1.8;
+
+	//! Bounding radius around an entity's origin for the frustum pre-check. Generous on purpose: the pre-check only
+	//! has to throw out what cannot be in frame, the per-point projection decides what is.
+	protected static const float CHARACTER_CULL_RADIUS = 2.5;
+	protected static const float VEHICLE_CULL_RADIUS = 15;
 
 	protected IEntity m_Photographer;
 	protected IEntity m_CameraItem;
@@ -23,6 +29,10 @@ class WP_SnapshotBuilder
 	protected float m_fTanHalfV;
 	protected float m_fTanHalfH;
 	protected float m_fVFovRad;
+	//! 1 / cos(half FOV): turns a bounding radius into slack on the frustum's side planes.
+	protected float m_fSideSlackH;
+	protected float m_fSideSlackV;
+	protected float m_fLineOfSightSlack;
 
 	//------------------------------------------------------------------------------------------------
 	WP_Snapshot Build(notnull WP_ShutterRequest request, notnull IEntity photographer, IEntity cameraItem)
@@ -46,6 +56,9 @@ class WP_SnapshotBuilder
 		m_fVFovRad = request.m_fVerticalFov * Math.DEG2RAD;
 		m_fTanHalfV = Math.Tan(m_fVFovRad * 0.5);
 		m_fTanHalfH = Math.Tan(request.GetHorizontalFov() * Math.DEG2RAD * 0.5);
+		m_fSideSlackH = Math.Sqrt(1 + m_fTanHalfH * m_fTanHalfH);
+		m_fSideSlackV = Math.Sqrt(1 + m_fTanHalfV * m_fTanHalfV);
+		m_fLineOfSightSlack = settings.m_fLineOfSightSlack;
 
 		WP_Snapshot snapshot = new WP_Snapshot();
 		snapshot.m_Request = request;
@@ -53,24 +66,20 @@ class WP_SnapshotBuilder
 		snapshot.m_sPhotographerFactionKey = GetFactionKey(photographer);
 		snapshot.m_fWorldTime = world.GetWorldTime();
 
-		// 1. Candidates
+		// 1. Candidates: in range and able to touch the view frustum
 		m_aCandidates.Clear();
 		world.QueryEntitiesBySphere(m_vCamPos, settings.m_fMaxSubjectRange, AddCandidate, FilterCandidate, EQueryEntitiesFlags.DYNAMIC);
 		SortCandidatesByDistance();
 
-		// 2 + 3. Project and trace, nearest first, up to the raycast budget
-		int traced;
+		// 2 + 3. Project and trace, nearest first. BuildSubject returns null without raycasting for anything that has
+		// no point in frame, so only subjects that are in the picture use up the raycast budget.
 		foreach (IEntity candidate : m_aCandidates)
 		{
-			if (traced >= settings.m_iMaxSubjectsTraced)
+			if (snapshot.m_aSubjects.Count() >= settings.m_iMaxSubjectsTraced)
 				break;
 
 			WP_SnapshotSubject subject = BuildSubject(candidate);
-			if (!subject)
-				continue;
-
-			traced++;
-			if (subject.m_iPointsInFrame > 0)
+			if (subject)
 				snapshot.m_aSubjects.Insert(subject);
 		}
 
@@ -88,7 +97,7 @@ class WP_SnapshotBuilder
 		snapshot.m_iIncomingFireNearby = WP_EventBuffer.Get().CountIncomingFire(photographer.GetOrigin(), settings.m_fIncomingFireRadius, now - 2000);
 		snapshot.m_fTimeOfDay = GetTimeOfDay();
 
-		WP_Log.Debug(string.Format("Snapshot: %1 candidates, %2 in frame, %3 events in frame, %4 incoming fire",
+		WP_Log.Debug(string.Format("Snapshot: %1 candidates near the frustum, %2 in frame, %3 events in frame, %4 incoming fire",
 			m_aCandidates.Count(), snapshot.m_aSubjects.Count(), snapshot.m_aEventsInFrame.Count(), snapshot.m_iIncomingFireNearby));
 
 		return snapshot;
@@ -109,8 +118,30 @@ class WP_SnapshotBuilder
 	//------------------------------------------------------------------------------------------------
 	protected bool AddCandidate(IEntity e)
 	{
-		m_aCandidates.Insert(e);
+		float radius = VEHICLE_CULL_RADIUS;
+		if (ChimeraCharacter.Cast(e))
+			radius = CHARACTER_CULL_RADIUS;
+
+		if (CanTouchFrustum(e.GetOrigin(), radius))
+			m_aCandidates.Insert(e);
+
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Cheap, conservative test: can a sphere of this radius reach into the view frustum? No raycasts, no bones.
+	protected bool CanTouchFrustum(vector centre, float radius)
+	{
+		vector d = centre - m_vCamPos;
+		float z = vector.Dot(d, m_vForward);
+		if (z < -radius)
+			return false;
+
+		float depth = Math.Max(z, 0);
+		if (Math.AbsFloat(vector.Dot(d, m_vRight)) > depth * m_fTanHalfH + radius * m_fSideSlackH)
+			return false;
+
+		return Math.AbsFloat(vector.Dot(d, m_vUp)) <= depth * m_fTanHalfV + radius * m_fSideSlackV;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -133,26 +164,51 @@ class WP_SnapshotBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Null when the entity has no point in frame. That case costs a few projections and nothing else.
 	protected WP_SnapshotSubject BuildSubject(IEntity e)
 	{
-		// Cheap rejection: centre well behind the camera
-		vector toEntity = e.GetOrigin() - m_vCamPos;
-		if (vector.Dot(toEntity, m_vForward) < 0)
-			return null;
-
-		WP_SnapshotSubject subject = new WP_SnapshotSubject();
-		subject.m_Entity = e;
-		subject.m_fDistance = toEntity.Length();
-		subject.m_sFactionKey = GetFactionKey(e);
-
 		array<vector> points = {};
 		ChimeraCharacter character = ChimeraCharacter.Cast(e);
 		float subjectHeight;
 		if (character)
 		{
-			subject.m_bIsCharacter = true;
 			GetCharacterPoints(character, points);
 			subjectHeight = CHARACTER_HEIGHT;
+		}
+		else
+		{
+			subjectHeight = GetVehiclePoints(e, points);
+		}
+
+		// Project first. Raycasts and the rest of the work are only for subjects that are in the picture.
+		array<vector> pointsInFrame = {};
+		float sx, sy;
+		float sumX, sumY;
+		foreach (vector point : points)
+		{
+			if (!Project(point, sx, sy) || !IsOnScreen(sx, sy))
+				continue;
+
+			pointsInFrame.Insert(point);
+			sumX += sx;
+			sumY += sy;
+		}
+
+		if (pointsInFrame.IsEmpty())
+			return null;
+
+		WP_SnapshotSubject subject = new WP_SnapshotSubject();
+		subject.m_Entity = e;
+		subject.m_fDistance = vector.Distance(e.GetOrigin(), m_vCamPos);
+		subject.m_sFactionKey = GetFactionKey(e);
+		subject.m_iPointsTested = points.Count();
+		subject.m_iPointsInFrame = pointsInFrame.Count();
+		subject.m_fScreenX = sumX / subject.m_iPointsInFrame;
+		subject.m_fScreenY = sumY / subject.m_iPointsInFrame;
+
+		if (character)
+		{
+			subject.m_bIsCharacter = true;
 			CharacterControllerComponent controller = character.GetCharacterController();
 			if (controller)
 				subject.m_bDead = controller.IsDead();
@@ -160,7 +216,6 @@ class WP_SnapshotBuilder
 		else
 		{
 			subject.m_bIsVehicle = true;
-			subjectHeight = GetVehiclePoints(e, points);
 			DamageManagerComponent damage = DamageManagerComponent.Cast(e.FindComponent(DamageManagerComponent));
 			if (damage)
 				subject.m_bDead = damage.GetState() == EDamageState.DESTROYED;
@@ -170,27 +225,10 @@ class WP_SnapshotBuilder
 		if (playerManager)
 			subject.m_iPlayerId = playerManager.GetPlayerIdFromControlledEntity(e);
 
-		// Project and trace each point
-		subject.m_iPointsTested = points.Count();
-		float sx, sy;
-		float sumX, sumY;
-		foreach (vector point : points)
+		foreach (vector visiblePoint : pointsInFrame)
 		{
-			if (!Project(point, sx, sy) || !IsOnScreen(sx, sy))
-				continue;
-
-			subject.m_iPointsInFrame++;
-			sumX += sx;
-			sumY += sy;
-
-			if (HasLineOfSight(point, e))
+			if (HasLineOfSight(visiblePoint, e))
 				subject.m_iPointsVisible++;
-		}
-
-		if (subject.m_iPointsInFrame > 0)
-		{
-			subject.m_fScreenX = sumX / subject.m_iPointsInFrame;
-			subject.m_fScreenY = sumY / subject.m_iPointsInFrame;
 		}
 
 		// Size in frame: angular height over vertical FOV
@@ -277,6 +315,9 @@ class WP_SnapshotBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Clear if the trace reaches the point, stops within m_fLineOfSightSlack metres of it, or hits the target itself.
+	//! The slack is a fixed distance, not a share of the ray: a share would let a wall metres in front of a distant
+	//! subject count as clear.
 	protected bool HasLineOfSight(vector point, IEntity target)
 	{
 		TraceParam trace = new TraceParam();
@@ -287,7 +328,10 @@ class WP_SnapshotBuilder
 		trace.ExcludeArray = m_aTraceExclude;
 
 		float fraction = GetGame().GetWorld().TraceMove(trace, null);
-		if (fraction >= 0.98)
+		if (fraction >= 1)
+			return true;
+
+		if ((1 - fraction) * vector.Distance(m_vCamPos, point) <= m_fLineOfSightSlack)
 			return true;
 
 		IEntity hit = trace.TraceEnt;
