@@ -94,6 +94,15 @@ class WP_Settings
 	float m_fSuppressionPerEvent = 0.25;
 	//! Suppression lost per second.
 	float m_fSuppressionDecay = 0.4;
+	//! Autofocus only runs while the focus button is held (focus, let go, reframe). Off = always focusing on the
+	//! centre of the frame while raised.
+	bool m_bAutofocusNeedsButton = true;
+	//! How fast autofocus moves the lens to a new distance (per second; higher = snappier).
+	float m_fAutofocusRate = 6;
+	//! Server takes the focus distance the photographer's lens was at, so focus-and-reframe works. The server can't
+	//! see where the lens was focused; a cheat could claim perfect focus, which only affects the Technical score.
+	//! Off = the server measures the centre of the frame at the shutter.
+	bool m_bTrustClientFocus = true;
 
 	// --- Photo look: what the exposure settings do to the picture (owned by Camera, WP_PhotoLook) ---
 	//! Show exposure, depth of field, slow-shutter blur and grain in the raised viewfinder, the way the photo comes out.
@@ -114,8 +123,6 @@ class WP_Settings
 	bool m_bLookDepthOfField = true;
 	//! Multiplier on the focal length handed to the depth-of-field shader (calibration: more = shallower).
 	float m_fLookDofScale = 1.0;
-	//! How fast the viewfinder's autofocus moves to a new distance (per second; higher = snappier).
-	float m_fLookAutofocusRate = 6;
 	//! Slow-shutter blur: rotation-blur power per 1/60 s of shutter time, and its cap.
 	float m_fLookBlurPerSixtieth = 0.35;
 	float m_fLookBlurMax = 1.2;

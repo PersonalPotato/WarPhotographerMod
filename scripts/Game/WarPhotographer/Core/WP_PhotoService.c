@@ -5,8 +5,9 @@
 //
 // Trust: the request comes from the client, so the server only takes from it what it cannot know itself, which is
 // where the camera was and where it pointed (checked against the photographer's eyes), the exposure mode and the
-// values the player dialled in (snapped to the camera's real stops), and the camera shake. The frame shape, the
-// lens, the film speed, the focus distance and the automatic exposure values are worked out here on the server.
+// values the player dialled in (snapped to the camera's real stops), the camera shake, and (with
+// m_bTrustClientFocus) where the lens was focused, since focus-and-reframe can't be seen from here. The frame
+// shape, the lens, the film speed and the automatic exposure values are worked out here on the server.
 
 class WP_PhotoService
 {
@@ -16,8 +17,6 @@ class WP_PhotoService
 	protected static const float MIN_FOV = 0.5;
 	protected static const float MAX_FOV = 170;
 	protected static const float MAX_SHAKE = 10000;
-	//! Same reach as the client's autofocus ray.
-	protected static const float FOCUS_RANGE = 1000;
 
 	protected static ref WP_PhotoService s_Instance;
 
@@ -228,12 +227,15 @@ class WP_PhotoService
 		request.m_fShutterSpeed = exposure.GetShutterSpeed(request.m_eLens);
 		request.m_fAperture = exposure.GetAperture(request.m_eLens);
 
-		// Focus: autofocus is "whatever is under the centre of the frame", which the server can measure itself.
-		request.m_fFocusDistance = MeasureFocusDistance(request, photographer, camera.GetOwner());
+		// Focus: the photographer may have focused on something and reframed (focus button), which only their client
+		// knows. Take a real distance from it if the server allows that; otherwise measure the focus area here.
+		bool focusOk = InRange(request.m_fFocusDistance, WP_Autofocus.MIN_DISTANCE, WP_Autofocus.RANGE);
+		if (!settings.m_bTrustClientFocus || !focusOk)
+			request.m_fFocusDistance = MeasureFocusDistance(request, photographer, camera.GetOwner());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Same ray as the client's autofocus (WP_CameraComponent.MeasureFocusDistance), from the validated transform.
+	//! The client's autofocus measurement (WP_Autofocus), from the validated transform.
 	protected float MeasureFocusDistance(WP_ShutterRequest request, IEntity photographer, IEntity cameraEntity)
 	{
 		vector mat[4];
@@ -243,14 +245,7 @@ class WP_PhotoService
 		if (cameraEntity)
 			exclude.Insert(cameraEntity);
 
-		TraceParam trace = new TraceParam();
-		trace.Start = mat[3];
-		trace.End = mat[3] + mat[2] * FOCUS_RANGE;
-		trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-		trace.LayerMask = EPhysicsLayerPresets.Projectile;
-		trace.ExcludeArray = exclude;
-
-		return GetGame().GetWorld().TraceMove(trace, null) * FOCUS_RANGE;
+		return WP_Autofocus.Measure(mat, request.m_fVerticalFov, exclude);
 	}
 
 	//------------------------------------------------------------------------------------------------

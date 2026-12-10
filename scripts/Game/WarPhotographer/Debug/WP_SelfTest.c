@@ -530,6 +530,7 @@ class WP_SelfTest
 	protected IEntity m_NearSubject;
 	protected static const float NEAR_SUBJECT_DISTANCE = 3;
 	protected static const float NEAR_SUBJECT_CHEST = 1.3;
+	protected float m_fHeldFocus = -1;
 
 	//------------------------------------------------------------------------------------------------
 	//! Put the look tunables back as they were before the look shots, and re-attach the passes if a slot moved.
@@ -665,6 +666,12 @@ class WP_SelfTest
 		else if (index == 4)
 			ap = last;
 
+		// Focus button: held for the first aperture shot (autofocus on the soldier), let go from the next one on, so
+		// the rest also check that the focus stays put.
+		camera.SetFocusButton(index == 3);
+		if (index == 4)
+			m_fHeldFocus = camera.GetFocusDistance();
+
 		if (index >= 3 && index <= 8 && index != 5)
 		{
 			SpawnNearSubject();
@@ -710,15 +717,18 @@ class WP_SelfTest
 		Print(string.Format("[WarPhotographer] SELFTEST %1: %2 | meter %3 EV | screenshot %4", name, described, meter.ToString(-1, 1), System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp")), LogLevel.NORMAL);
 
 		// The first aperture shot: autofocus should be on the soldier, not the background
-		if (index == 3 && m_NearSubject)
+		if (index == 3 && m_NearSubject && camera)
 		{
-			float focus = WP_PhotoLookDriver.GetFocusDistance();
+			float focus = camera.GetFocusDistance();
 			vector viewMat[4];
 			GetGame().GetWorld().GetCurrentCamera(viewMat);
 			float toSubject = vector.Distance(viewMat[3], m_NearSubject.GetOrigin() + Vector(0, NEAR_SUBJECT_CHEST, 0));
 			Print(string.Format("[WarPhotographer] SELFTEST photo look: view pitch %1 deg, soldier %2 m away, focus %3 m", GetViewPitch().ToString(-1, 1), toSubject.ToString(-1, 1), focus.ToString(-1, 1)), LogLevel.NORMAL);
-			Check(focus > 0 && focus < toSubject + 1.5 && WP_PhotoLookDriver.IsFocusLocked(), string.Format("photo look: autofocus locks on the soldier %1 m away (focus %2 m)", toSubject.ToString(-1, 1), focus.ToString(-1, 1)));
+			Check(focus > 0 && focus < toSubject + 1.5 && camera.IsFocusLocked(), string.Format("photo look: autofocus locks on the soldier %1 m away (focus %2 m)", toSubject.ToString(-1, 1), focus.ToString(-1, 1)));
 		}
+
+		if (index == 4 && camera && WP_Settings.Get().m_bAutofocusNeedsButton)
+			Check(!camera.IsAutofocusing() && camera.GetFocusDistance() == m_fHeldFocus, string.Format("focus stays where it was after letting go of the focus button (%1 m)", camera.GetFocusDistance().ToString(-1, 1)));
 		Step4c2b_LookShot(index + 1);
 	}
 
