@@ -5,8 +5,14 @@
 // with it: a photographer who dies drops the roll (see WP_PhotoStore.OnControllableDestroyed), anyone can pick it
 // up, and whoever carries it to a press point files it under the original photographer's name.
 //
-// Records are server-only. Clients only see the replicated photo count and the photographer's name, which is
-// enough for the filing action to know whether there is anything to file.
+// A roll is in one of three states:
+//   fresh    no photos, not in a camera. Photographers carry spares; the press point hands them out.
+//   loaded   in the photographer's camera (still an inventory item, flagged m_bLoaded). New photos go here.
+//   exposed  has photos, not in a camera. Sits in inventory until filed; drops on death.
+// The camera owns when a roll is swapped (WP_PhotoStore.LoadFreshRoll / UnloadRoll); this item only holds state.
+//
+// Records are server-only. Clients see the replicated photo count, loaded flag and photographer's name, which is
+// enough for the filing action and a frame counter.
 
 [ComponentEditorProps(category: "GameScripted/WarPhotographer", description: "Film roll that holds unfiled photos")]
 class WP_FilmRollComponentClass : ScriptComponentClass
@@ -36,6 +42,14 @@ class WP_FilmRollComponent : ScriptComponent
 
 	[RplProp()]
 	protected string m_sPhotographerName;
+
+	//! In a camera. Set and cleared by WP_PhotoStore on the server.
+	[RplProp()]
+	protected bool m_bLoaded;
+
+	//! Filed and about to be deleted. Never counts as fresh or loaded again.
+	[RplProp()]
+	protected bool m_bDeveloped;
 
 	//------------------------------------------------------------------------------------------------
 	override void OnPostInit(IEntity owner)
@@ -98,10 +112,42 @@ class WP_FilmRollComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The roll in character's camera, or null. Works on clients too.
+	static WP_FilmRollComponent FindLoadedRoll(IEntity character)
+	{
+		array<WP_FilmRollComponent> rolls = {};
+		FindRollsCarriedBy(character, rolls);
+		foreach (WP_FilmRollComponent roll : rolls)
+		{
+			if (roll.IsLoaded())
+				return roll;
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Spare rolls character carries. Works on clients too.
+	static int CountFreshRolls(IEntity character)
+	{
+		array<WP_FilmRollComponent> rolls = {};
+		FindRollsCarriedBy(character, rolls);
+
+		int count;
+		foreach (WP_FilmRollComponent roll : rolls)
+		{
+			if (roll.IsFresh())
+				count++;
+		}
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: put a photo on the roll. The first photo claims the roll for its photographer.
 	bool AddRecord(notnull WP_PhotoRecord record)
 	{
-		if (IsFull())
+		if (IsFull() || m_bDeveloped)
 			return false;
 
 		if (m_iPhotographerId == 0)
@@ -114,6 +160,26 @@ class WP_FilmRollComponent : ScriptComponent
 		m_iPhotoCount = m_aRecords.Count();
 		Replication.BumpMe();
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: mark the roll as in (or out of) a camera.
+	void SetLoaded(bool loaded)
+	{
+		if (m_bLoaded == loaded)
+			return;
+
+		m_bLoaded = loaded;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the roll has been filed. Deletion can take a moment, so make sure nothing reuses it meanwhile.
+	void MarkDeveloped()
+	{
+		m_bDeveloped = true;
+		m_bLoaded = false;
+		Replication.BumpMe();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -168,10 +234,35 @@ class WP_FilmRollComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A roll nobody has shot on yet.
+	//! A spare roll nobody has shot on and that is not in a camera.
 	bool IsFresh()
 	{
-		return m_iPhotographerId == 0 && m_iPhotoCount == 0;
+		return m_iPhotoCount == 0 && !m_bLoaded && !m_bDeveloped;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsLoaded()
+	{
+		return m_bLoaded && !m_bDeveloped;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Has photos and is out of the camera: ready to file.
+	bool IsExposed()
+	{
+		return m_iPhotoCount > 0 && !m_bLoaded;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetFramesLeft()
+	{
+		return Math.Max(m_iCapacity - m_iPhotoCount, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetCapacity()
+	{
+		return m_iCapacity;
 	}
 
 	//------------------------------------------------------------------------------------------------

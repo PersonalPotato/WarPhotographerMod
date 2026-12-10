@@ -4,8 +4,9 @@
 // Unfiled photos live on WP_FilmRollComponent items, so they drop with the photographer and can be carried home by
 // someone else. Filed photos live in WP_GalleryManager, which writes them to JSON.
 //
-// Public API used by WP_PhotoService (Core): NextPhotoId, AddUnfiled. Also kept from the prototype: FileAll,
-// GetFiled, GetUnfiledCount.
+// Public API used by WP_PhotoService (Core): NextPhotoId, AddUnfiled. For the camera's reload: LoadFreshRoll,
+// UnloadRoll (the roll's replicated loaded flag is the single source of truth for "the roll in the camera").
+// For the press point and Loadout: GiveFreshRolls. Also kept from the prototype: FileAll, GetFiled, GetUnfiledCount.
 
 class WP_PhotoStore
 {
@@ -55,61 +56,94 @@ class WP_PhotoStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: put a freshly scored photo on the photographer's roll.
-	//! Uses, in order: the roll this photographer is already exposing, a fresh roll from their inventory, a new roll
-	//! spawned into their inventory (or at their feet if it is full).
-	void AddUnfiled(int playerId, notnull WP_PhotoRecord record)
+	//! Server: put a freshly scored photo on the roll in the photographer's camera. roll, if given and usable, wins
+	//! over the lookup. If no roll is loaded, a spare is loaded first. With no spare either, a roll is spawned when
+	//! m_bSpawnRollWhenOutOfFilm is on; otherwise the photo is lost (the camera should have refused the shot).
+	void AddUnfiled(int playerId, notnull WP_PhotoRecord record, WP_FilmRollComponent roll = null)
 	{
 		EnsureHooked();
 
 		IEntity photographer = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
-		WP_FilmRollComponent roll = FindRollToExpose(photographer, playerId);
-		if (!roll)
-			roll = SpawnRollFor(photographer);
+		if (!roll || roll.IsFull() || !roll.IsLoaded())
+			roll = WP_FilmRollComponent.FindLoadedRoll(photographer);
+
+		if (!roll || roll.IsFull())
+			roll = LoadFreshRoll(photographer);
+
+		if (!roll && WP_Settings.Get().m_bSpawnRollWhenOutOfFilm)
+		{
+			GiveFreshRolls(photographer, 1);
+			roll = LoadFreshRoll(photographer);
+		}
 
 		if (!roll || !roll.AddRecord(record))
 		{
-			WP_Log.Error(string.Format("Photo #%1 by player %2 lost: no film roll could take it.", record.m_iPhotoId, playerId));
+			WP_Log.Warning(string.Format("Photo #%1 by player %2 lost: no film loaded and no spare roll.", record.m_iPhotoId, playerId));
 			return;
 		}
 
-		WP_Log.Debug(string.Format("Photo #%1 on roll (%2 photos)", record.m_iPhotoId, roll.GetPhotoCount()));
+		WP_Log.Debug(string.Format("Photo #%1 on roll (%2 of %3)", record.m_iPhotoId, roll.GetPhotoCount(), roll.GetCapacity()));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected WP_FilmRollComponent FindRollToExpose(IEntity photographer, int playerId)
+	//! Server: take the roll out of character's camera. It becomes an exposed roll in their inventory (or a fresh
+	//! one again if nothing was shot on it). Returns the unloaded roll, or null if none was loaded.
+	WP_FilmRollComponent UnloadRoll(IEntity character)
 	{
-		array<WP_FilmRollComponent> rolls = {};
-		WP_FilmRollComponent.FindRollsCarriedBy(photographer, rolls);
+		WP_FilmRollComponent loaded = WP_FilmRollComponent.FindLoadedRoll(character);
+		if (loaded)
+			loaded.SetLoaded(false);
 
-		WP_FilmRollComponent fresh;
+		return loaded;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: unload the current roll (if any) and load a spare. For the camera's reload. Returns the newly
+	//! loaded roll, or null if character has no spare (the old roll stays unloaded either way).
+	WP_FilmRollComponent LoadFreshRoll(IEntity character)
+	{
+		UnloadRoll(character);
+
+		array<WP_FilmRollComponent> rolls = {};
+		WP_FilmRollComponent.FindRollsCarriedBy(character, rolls);
 		foreach (WP_FilmRollComponent roll : rolls)
 		{
-			if (roll.GetPhotographerId() == playerId && !roll.IsFull())
-				return roll;
+			if (!roll.IsFresh())
+				continue;
 
-			if (!fresh && roll.IsFresh())
-				fresh = roll;
+			roll.SetLoaded(true);
+			return roll;
 		}
 
-		return fresh;
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected WP_FilmRollComponent SpawnRollFor(IEntity photographer)
+	//! Server: spawn count fresh rolls into character's inventory (at their feet if there is no room).
+	//! Returns how many were spawned; outRolls, if given, receives them.
+	int GiveFreshRolls(IEntity character, int count, array<WP_FilmRollComponent> outRolls = null)
 	{
-		if (!photographer)
-			return null;
+		if (!character || count <= 0)
+			return 0;
 
-		IEntity rollEntity = SpawnRollAt(photographer.GetOrigin() + "0 0.3 0");
-		if (!rollEntity)
-			return null;
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(character.FindComponent(InventoryStorageManagerComponent));
+		int given;
+		for (int i = 0; i < count; i++)
+		{
+			IEntity rollEntity = SpawnRollAt(character.GetOrigin() + "0 0.3 0");
+			if (!rollEntity)
+				break;
 
-		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(photographer.FindComponent(InventoryStorageManagerComponent));
-		if (!inventory || !inventory.TryInsertItem(rollEntity))
-			WP_Log.Warning("No room for a new film roll; it was left at the photographer's feet.");
+			if (!inventory || !inventory.TryInsertItem(rollEntity))
+				WP_Log.Warning("No room for a fresh film roll; it was left at the player's feet.");
 
-		return WP_FilmRollComponent.FromEntity(rollEntity);
+			if (outRolls)
+				outRolls.Insert(WP_FilmRollComponent.FromEntity(rollEntity));
+
+			given++;
+		}
+
+		return given;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -129,7 +163,7 @@ class WP_PhotoStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: a photographer died. Every roll with photos on it leaves the body and lands on the ground as a pickup.
+	//! Server: a photographer died. Every roll with photos on it (the one in the camera too) leaves the body and lands on the ground as a pickup.
 	protected void OnControllableDestroyed(notnull SCR_InstigatorContextData data)
 	{
 		if (!WP_Settings.Get().m_bDropRollsOnDeath)
@@ -150,6 +184,7 @@ class WP_PhotoStore
 			if (!roll.HasPhotos())
 				continue;
 
+			roll.SetLoaded(false);
 			IEntity rollEntity = roll.GetOwner();
 			if (inventory && inventory.TryRemoveItemFromInventory(rollEntity))
 			{
@@ -170,8 +205,9 @@ class WP_PhotoStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: file every roll with photos that character carries. filedById is who handed them in.
-	//! Returns the filed records (empty if there was nothing to file).
+	//! Server: file every roll with photos that character carries, including a part-shot roll in their camera.
+	//! filedById is who handed them in. Returns the filed records (empty if there was nothing to file).
+	//! Fresh rolls are handed out separately (WP_PressPointComponent.FileFilm).
 	array<ref WP_PhotoRecord> FileRollsCarriedBy(IEntity character, int filedById)
 	{
 		array<ref WP_PhotoRecord> filed = {};
@@ -188,6 +224,7 @@ class WP_PhotoStore
 				continue;
 
 			roll.TakeRecords(filed);
+			roll.MarkDeveloped();
 			DeleteRoll(inventory, roll.GetOwner());
 		}
 

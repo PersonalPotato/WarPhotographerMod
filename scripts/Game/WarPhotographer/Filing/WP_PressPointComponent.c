@@ -5,7 +5,9 @@
 // WP_FileFilmAction. The action does the filing on the server through WP_PhotoStore; this component tells the
 // player who filed how it went.
 //
-// Still to come: spare camera bodies and fresh rolls from the press point, faction restrictions (game-mode layer).
+// Filing hands in every roll with photos and tops the player's spare rolls up to m_iPressPointFreshRolls, so the
+// press point is also where photographers get film. Still to come: spare camera bodies, faction restrictions
+// (game-mode layer).
 
 [ComponentEditorProps(category: "GameScripted/WarPhotographer", description: "Press point: file film rolls here")]
 class WP_PressPointComponentClass : ScriptComponentClass
@@ -18,18 +20,42 @@ class WP_PressPointComponent : ScriptComponent
 	protected string m_sDisplayName;
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: file every roll with photos that user carries.
+	//! How many fresh rolls the press point would give user right now. Works on clients too.
+	static int CountRollsToGive(IEntity user)
+	{
+		return Math.Max(WP_Settings.Get().m_iPressPointFreshRolls - WP_FilmRollComponent.CountFreshRolls(user), 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: file every roll with photos that user carries, then top up their fresh rolls. If their camera's
+	//! roll was filed, a fresh one is loaded in its place.
 	void FileFilm(IEntity user)
 	{
 		if (!WP_PhotoStore.IsAuthority() || !user)
 			return;
 
+		WP_PhotoStore store = WP_PhotoStore.Get();
 		int filerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(user);
-		array<ref WP_PhotoRecord> filed = WP_PhotoStore.Get().FileRollsCarriedBy(user, filerId);
-		if (filed.IsEmpty())
-			return;
+		array<ref WP_PhotoRecord> filed = store.FileRollsCarriedBy(user, filerId);
 
-		SendResult(filerId, FormatResult(filed));
+		array<WP_FilmRollComponent> given = {};
+		store.GiveFreshRolls(user, CountRollsToGive(user), given);
+
+		bool hadLoadedRoll = WP_FilmRollComponent.FindLoadedRoll(user) != null;
+		if (!hadLoadedRoll && !store.LoadFreshRoll(user) && !given.IsEmpty() && given[0])
+			given[0].SetLoaded(true);	// new rolls may not show in the inventory until the insert completes
+
+		string text;
+		if (!filed.IsEmpty())
+			text = FormatResult(filed);
+		else
+			text = string.Format("Nothing to file at %1.", m_sDisplayName);
+
+		if (!given.IsEmpty())
+			text += string.Format("\nCollected %1 fresh rolls.", given.Count());
+
+		if (!filed.IsEmpty() || !given.IsEmpty())
+			SendResult(filerId, text);
 	}
 
 	//------------------------------------------------------------------------------------------------

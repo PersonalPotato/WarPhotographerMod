@@ -3,7 +3,7 @@
 //
 // Set Duration on the action in the prefab (plan: about 10 seconds, hold to file). The action can be interrupted by
 // letting go, which files nothing. On completion the server files every roll with photos that the user carries,
-// whoever shot them.
+// whoever shot them (the part-shot roll in their camera too), and tops up their fresh rolls.
 
 class WP_FileFilmAction : ScriptedUserAction
 {
@@ -31,9 +31,9 @@ class WP_FileFilmAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBePerformedScript(IEntity user)
 	{
-		if (CountCarriedPhotos(user) <= 0)
+		if (CountCarriedPhotos(user) <= 0 && WP_PressPointComponent.CountRollsToGive(user) <= 0)
 		{
-			SetCannotPerformReason("No exposed film");
+			SetCannotPerformReason("No film to file");
 			return false;
 		}
 
@@ -47,6 +47,8 @@ class WP_FileFilmAction : ScriptedUserAction
 		int count = CountCarriedPhotos(user);
 		if (count > 0)
 			outName = string.Format("File film (%1 photos)", count);
+		else if (WP_PressPointComponent.CountRollsToGive(user) > 0)
+			outName = "Collect fresh film";
 		else
 			outName = "File film";
 
