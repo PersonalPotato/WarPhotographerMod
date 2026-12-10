@@ -456,18 +456,23 @@ class WP_Viewfinder
 		AddText(WP_LensData.GetName(m_Camera.GetLens()), x, y, 20 * s, COLOR_LED_DIM);
 		y += 52 * s;
 
-		// Frame counter: blinks when the roll is nearly out
+		// Frame counter: blinks when the roll is nearly out. The loaded roll item is the source of truth; the
+		// count from the last shutter result covers the moment before the roll's replicated count catches up.
+		int framesLeft = m_Camera.GetFramesLeftClient();
+		if (framesLeft < 0)
+			framesLeft = m_iFramesLeft;
+
 		string frames = "--";
 		int framesColor = COLOR_LED;
-		if (m_iFramesLeft == 0)
+		if (framesLeft == 0)
 		{
 			frames = "E";
 			framesColor = COLOR_WARN;
 		}
-		else if (m_iFramesLeft > 0)
+		else if (framesLeft > 0)
 		{
-			frames = m_iFramesLeft.ToString();
-			if (m_iFramesLeft <= WP_Settings.Get().m_iViewfinderLowFrames && !blinkOn)
+			frames = framesLeft.ToString();
+			if (framesLeft <= WP_Settings.Get().m_iViewfinderLowFrames && !blinkOn)
 				framesColor = COLOR_LED_DIM;
 		}
 
@@ -476,7 +481,12 @@ class WP_Viewfinder
 		y += 64 * s;
 
 		// Status lights
-		if (m_Camera.IsSwappingLens())
+		if (m_Camera.IsChangingRoll())
+		{
+			if (blinkOn)
+				AddText("FILM", x, y, 22 * s, COLOR_WARN);
+		}
+		else if (m_Camera.IsSwappingLens())
 		{
 			if (blinkOn)
 				AddText("LENS", x, y, 22 * s, COLOR_WARN);
