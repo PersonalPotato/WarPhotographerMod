@@ -18,3 +18,6 @@ the stock binocular optics HUD is hidden for that time.
   `m_fMeterCorrectBandEv`, blinking at the end mark when off the scale. Same number as the photo look and the scorer
   (`WP_Exposure.GetExposureError`, sign flipped so + is over-exposed).
 - **Shutter:** a short blackout (`m_iViewfinderBlackoutMs`); refusals ("OUT OF FILM") show above the scale.
+- **Readability:** every line has a dark edge and every text a dark drop shadow (`m_fViewfinderOutline`), and the top
+  bar and the exposure scale sit on translucent dark bands (`m_iViewfinderBandColor`), so the readouts stay legible
+  on a blown-out or very dark picture. The overlay is a UI widget, so the photo look's exposure doesn't touch it.
