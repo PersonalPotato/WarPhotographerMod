@@ -119,6 +119,10 @@ class WP_SelfTest
 		if (pc)
 		{
 			Check(pc.SetControlledEntity(m_Photographer), "possess press character");
+			// The Game Master world starts in the editor; close it so the view is the photographer's own eyes.
+			SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
+			if (editor && editor.IsOpened())
+				editor.Close(false, false);
 			m_iPlayerId = pc.GetPlayerId();
 		}
 
@@ -246,34 +250,83 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The binoculars key raises the camera only if the gadget manager knows it. Check that, then take it in hand.
+	protected CharacterControllerComponent GetController()
+	{
+		return CharacterControllerComponent.Cast(m_Photographer.FindComponent(CharacterControllerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The camera is a sidearm: draw it, check it counts as held, then aim down sights and check it is raised.
 	protected void Step4b_RaiseCamera()
 	{
 		WP_CameraComponent camera = FindCamera();
-		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
-		Check(gadgets != null, "photographer has a gadget manager");
-		if (!camera || !gadgets)
+		CharacterControllerComponent controller = GetController();
+		if (!camera || !controller)
 		{
+			Check(false, "camera and character controller for the draw test");
 			Step5_Combat();
 			return;
 		}
 
-		Print(string.Format("[WarPhotographer] SELFTEST camera gadget mode %1, binoculars-key gadget %2", typename.EnumToString(EGadgetMode, camera.GetMode()), gadgets.GetGadgetByType(EGadgetType.BINOCULARS)), LogLevel.NORMAL);
-		Check(gadgets.GetGadgetByType(EGadgetType.BINOCULARS) == camera.GetOwner(), "binoculars key finds the camera");
-		gadgets.SetGadgetMode(camera.GetOwner(), EGadgetMode.IN_HAND);
-		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 2500);
+		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(camera.GetOwner().FindComponent(BaseWeaponComponent));
+		Check(weapon != null, "camera is a weapon item (two-handed sidearm)");
+		Check(controller.SelectWeapon(weapon), "draw the camera like a pistol");
+		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 3000);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void Step4c_CheckHeld()
 	{
 		WP_CameraComponent camera = FindCamera();
-		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
-		if (camera && gadgets)
-		{
-			Check(gadgets.GetHeldGadget() == camera.GetOwner(), "camera is held in hand");
-		}
+		Check(camera && camera.IsHeld(), "camera counts as held once drawn");
+		GetController().SetInThirdPersonView(true);
+		GetGame().GetCallqueue().CallLater(Step4c1_ThirdPersonShot, 1500);
+	}
 
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1_ThirdPersonShot()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot third person " + System.MakeScreenshot("$profile:WarPhotographer/selftest_third.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(true);
+		GetGame().GetCallqueue().CallLater(Step4c1b_ThirdPersonRaised, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1b_ThirdPersonRaised()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot third person raised " + System.MakeScreenshot("$profile:WarPhotographer/selftest_third_raised.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(false);
+		GetController().SetInThirdPersonView(false);
+		GetGame().GetCallqueue().CallLater(Step4c1c_FirstPerson, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1c_FirstPerson()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_held.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(true);
+		GetGame().GetCallqueue().CallLater(Step4c2_CheckRaised, 2000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2_CheckRaised()
+	{
+		WP_CameraComponent camera = FindCamera();
+		Check(camera && camera.IsRaised(), "aiming down sights raises the camera to the eye");
+		if (camera)
+			Print(string.Format("[WarPhotographer] SELFTEST raised: lens %1, lens FOV %2, camera FOV %3", WP_LensData.GetName(camera.GetLens()), camera.GetLensFov(), GetGame().GetCameraManager().CurrentCamera().GetVerticalFOV()), LogLevel.NORMAL);
+		SightsComponent sights = GetController().GetWeaponManagerComponent().GetCurrentSights();
+		if (sights)
+			Print(string.Format("[WarPhotographer] SELFTEST sights FOV info %1, fov %2", sights.GetFOVInfo(), sights.GetFOVInfo() != null), LogLevel.NORMAL);
+
+		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_raised.bmp"), LogLevel.NORMAL);
+		GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c3_Lower()
+	{
+		GetController().SetWeaponADS(false);
 		Step4d_LeverAxis(0);
 	}
 
@@ -355,11 +408,6 @@ class WP_SelfTest
 			WP_AdvanceLever.s_iAxis = m_iLeverAxisFound;
 			WP_AdvanceLever.s_fSign = m_fLeverSignFound;
 		}
-
-		// Put it back so a hands-on session starts with the camera stowed
-		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
-		if (gadgets && System.IsCLIParam("wpSelfTestStay"))
-			gadgets.RemoveHeldGadget();
 
 		Step5_Combat();
 	}
