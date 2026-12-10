@@ -141,6 +141,7 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   so the `.meta` and GUID are real.
 - **Every `.meta` lists all six platform configurations**: PC, XBOX_ONE, XBOX_SERIES, PS4, PS5, HEADLESS. A PC-only
   `.meta` breaks the mod on console and dedicated servers.
+- **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
 - UI is built from script widgets (`CanvasWidget` + `FrameSlot`), with no `.layout` files, so it needs no Workbench GUIDs.
   Keep it that way unless the UI owner decides otherwise.
 
