@@ -12,7 +12,9 @@ them (captioned frame). Capture runs only on the photographer's own machine, nev
 transform, so the picture and the score describe the same instant. It returns this machine's shot id, or -1 if no
 image will be made.
 
-1. Hide the viewfinder overlay (`WP_Viewfinder.SetHiddenForCapture`) and the game HUD. The photo look (exposure,
+1. Hide the viewfinder overlay (`WP_Viewfinder.SetHiddenForCapture`), the game HUD and, with
+   `m_bCaptureHideAllUi` (on by default), every other visible top-level widget in the workspace: the hint box with the
+   last shot's score, the Game Master editor, other mods' UI. Only the widgets the grab hid are shown again. The photo look (exposure,
    depth of field, blur, grain) is post-process on the main camera, so it stays in the picture.
 2. Next frame, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
    always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring

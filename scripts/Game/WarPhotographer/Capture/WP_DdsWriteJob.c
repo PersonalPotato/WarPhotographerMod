@@ -17,7 +17,7 @@ enum WP_EDdsFormat
 
 class WP_DdsWriteJob
 {
-	protected WP_Image m_Image;
+	protected ref WP_Image m_Image;
 	protected WP_EDdsFormat m_eFormat;
 	protected ref FileHandle m_File;
 	protected int m_iNextRow;			//!< pixel row for RGBA, block row for BC1

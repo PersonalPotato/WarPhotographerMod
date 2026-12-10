@@ -245,6 +245,9 @@ class WP_Settings
 	int m_iCaptureFileWaitMs = 5000;
 	//! Keep the full-screen BMP of each shot next to its image (debugging only: about 11 MB a shot at 1440p).
 	bool m_bCaptureKeepRaw = false;
+	//! Hide every visible top-level UI widget for the 2 to 4 frames of a grab (hints, Game Master editor, other mods'
+	//! UI), not only the viewfinder and the HUD manager's layer.
+	bool m_bCaptureHideAllUi = true;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
