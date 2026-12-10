@@ -25,7 +25,7 @@ The first version shifted the engine's own exposure (`BaseWorld.AdjustCameraEV`)
 - Hold the focus button (middle mouse, right stick click; action `WP_CameraFocus` in `Configs/System/chimeraInputCommon.conf`) and the camera autofocuses on the nearest thing in the focus area in the middle of the frame (`WP_Autofocus`: five rays, so gaps between branches don't send it to the horizon), easing like a focus motor.
 - Let go and the lens stays focused there, so you can focus on a subject and reframe. The shutter takes the photo at that focus.
 - The first raise of a camera that has never been focused focuses once on its own.
-- Viewfinder brackets: faint while holding focus, white while autofocus hunts, green once it locks.
+- Viewfinder autofocus square: faint while holding focus, white while autofocus hunts, green once it locks; it follows the locked subject on screen (see VIEWFINDER.md).
 - `m_bAutofocusNeedsButton = false` brings back always-on centre autofocus. The server takes the client's focus distance (`m_bTrustClientFocus`), because it can't see a focus-and-reframe; turn that off to have it measure the centre at the shutter.
 
 ## Exposure triangle
@@ -35,7 +35,7 @@ Shutter speeds run 1/8000 to 1/8, so f/2 works in full sun on ISO 100 (sunny 16:
 ## Photo capture
 
 - Screenshot capture (tier 1) gets the look for free, because it is drawn on the main camera. Hide the viewfinder widgets for that frame.
-- Re-shoot through a `RenderTargetWidget` camera (tier 2): `new WP_PhotoLook().Apply(cameraIndex, WP_PhotoLookParams.FromRequest(request, sceneEv))`, then `Clear()` after.
+- Re-shoot through a `RenderTargetWidget` camera (tier 2): `new WP_PhotoLook().Apply(cameraIndex, WP_PhotoLookParams.FromRequest(request, sceneEv))`, then `Clear()` after. The front page does this for a lead photo with no image (`UI/WP_PhotoReshoot.c`). It renders the place as it is now, with the photo's settings and its exposure error at the time it was taken. The people in the shot have moved on.
 - `WP_PhotoLookDriver.GetOnScreen()` gives the look currently on screen.
 
 ## Workbench checks (written without Workbench)

@@ -150,17 +150,32 @@ class WP_Settings
 	int m_iLookPriorityGrain = 14;
 
 	// --- Viewfinder and front page (owned by UI) ---
-	//! Faint rule-of-thirds grid on the focusing screen.
+	//! Faint rule-of-thirds grid in the viewfinder.
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
 	int m_iViewfinderBlackoutMs = 110;
 	//! Frame counter blinks at or below this many frames left.
 	int m_iViewfinderLowFrames = 3;
-	//! Light meter scale: full needle deflection, in stops either side of correct.
-	float m_fMeterRangeEv = 2.0;
-	//! Readings within this many stops light the correct-exposure notch.
+	//! Corner brackets: size as a fraction of the frame width and height.
+	float m_fViewfinderBracketWidth = 0.34;
+	float m_fViewfinderBracketHeight = 0.42;
+	//! The autofocus square follows the subject the camera holds focus on (back to the centre when the lock ends).
+	bool m_bViewfinderTrackSubject = true;
+	//! How fast the autofocus square eases to its target; higher = snappier.
+	float m_fViewfinderTrackRate = 14;
+	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
+	//! when the picture is blown out.
+	float m_fViewfinderOutline = 1.5;
+	//! Solid black strips above and below the image for the top bar and the exposure scale, in 1080p pixels. The
+	//! image keeps its 3:2 shape and shrinks to fit (about 87% of the rendered height at 1080p, like the coverage
+	//! of a real finder).
+	float m_fViewfinderTopStrip = 66;
+	float m_fViewfinderBottomStrip = 80;
+	//! Exposure scale: stops either side of correct (whole stops; the scale is labelled -3 .. +3 at 3).
+	float m_fMeterRangeEv = 3.0;
+	//! Readings within this many stops turn the scale marker green.
 	float m_fMeterCorrectBandEv = 0.5;
-	//! Needle spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little, like a real needle.
+	//! Marker spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little.
 	float m_fMeterNeedleStiffness = 90;
 	float m_fMeterNeedleDamping = 14;
 	//! Supporting photos on the front page, besides the lead.
@@ -172,6 +187,16 @@ class WP_Settings
 	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
 	//! in milliseconds.
 	int m_iFrontPageDelayMs = 1500;
+	//! When the lead photo has no captured image, render the spot it was taken from live, through the photo look
+	//! (WP_PhotoReshoot). Off: the captioned placeholder frame until the screenshot arrives. Off by default: Simon
+	//! (10 Dec 2026) prefers the caption, because a live render of the place isn't the photo.
+	bool m_bFrontPageReshoot = false;
+	//! Render camera index for the re-shoot (0-31). Not 0 (the main view) and not 8 (the default for scope
+	//! picture-in-picture).
+	int m_iFrontPageReshootCamera = 14;
+	//! Re-shoot render resolution as a fraction of the widget size, and its frame-rate cap (it is a still).
+	float m_fFrontPageReshootResolution = 1.0;
+	int m_iFrontPageReshootMaxFps = 15;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.
@@ -217,6 +242,37 @@ class WP_Settings
 	bool m_bPlayerCaptions = true;
 	//! Longest caption a player may write, in characters.
 	int m_iMaxCaptionLength = 100;
+
+	// --- Photo capture (added by Capture) ---
+	//! Width and height of a stored photo in pixels, 3:2 like 35mm film. Both multiples of 4 (BC1 blocks).
+	int m_iPhotoWidth = 960;
+	int m_iPhotoHeight = 640;
+	//! Milliseconds of script work per frame for decoding, scaling and encoding a photo, so capture never hitches.
+	int m_iCaptureSliceMs = 3;
+	//! Source pixels averaged per output pixel along each axis when shrinking a screenshot (2 = 2x2). Keeps the cost
+	//! the same at any screen resolution; raise for smoother photos from 4K screens at the cost of time.
+	int m_iCaptureSamples = 2;
+	//! Folder for capture files on this machine.
+	string m_sCaptureFolder = "$profile:WarPhotographer/capture";
+	//! Take a real image at every shutter press on this machine. Off: every photo keeps its captioned frame.
+	bool m_bCaptureEnabled = true;
+	//! Shots waiting to be shrunk and encoded; a shot beyond this gets no image (a long burst on a slow PC).
+	int m_iCaptureQueueMax = 4;
+	//! Give up on a screenshot file after this long and stop capturing on this machine.
+	int m_iCaptureFileWaitMs = 5000;
+	//! Keep the full-screen BMP of each shot next to its image (debugging only: about 11 MB a shot at 1440p).
+	bool m_bCaptureKeepRaw = false;
+	//! Hide every visible top-level UI widget for the 2 to 4 frames of a grab (hints, Game Master editor, other mods'
+	//! UI), not only the viewfinder and the HUD manager's layer.
+	bool m_bCaptureHideAllUi = true;
+	//! Wait between hiding the UI and taking the screenshot: all three must pass (world frames, ticks of the capture
+	//! service, milliseconds), capped at m_iCaptureHideMaxMs. A shorter wait left the viewfinder lines, name tags and
+	//! GM panels in the picture on the PC. Launch parameters -wpCaptureHideMs=, -wpCaptureHideTicks= and
+	//! -wpCaptureHideFrames= override these for tuning.
+	int m_iCaptureHideFrames = 2;
+	int m_iCaptureHideTicks = 2;
+	int m_iCaptureHideMs = 60;
+	int m_iCaptureHideMaxMs = 400;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

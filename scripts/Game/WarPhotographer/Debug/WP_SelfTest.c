@@ -17,6 +17,10 @@ modded class SCR_BaseGameMode
 
 		if (System.IsCLIParam("wpSelfTest"))
 			GetGame().GetCallqueue().CallLater(WP_SelfTest.Start, 8000);
+
+		// Capture format test (Capture/WP_CaptureSpike.c)
+		if (System.IsCLIParam("wpCaptureSpike"))
+			GetGame().GetCallqueue().CallLater(WP_CaptureSpike.Start, 8000);
 	}
 }
 
@@ -251,6 +255,9 @@ class WP_SelfTest
 
 		// Exposure modes and the mode button (Camera)
 		m_iFailures += WP_ExposureTests.Run();
+
+		// Front page wire format and re-shoot inputs (UI)
+		m_iFailures += WP_FrontPageTests.Run();
 
 		Step4a_PoseModels();
 	}

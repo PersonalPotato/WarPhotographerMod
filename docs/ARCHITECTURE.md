@@ -13,13 +13,14 @@ All script lives under `scripts/Game/WarPhotographer/`, one folder per module. E
 | Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
 | UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
 | GameMode | `GameMode/` | Round-level server logic: `WP_FrontPageDesk` sends the front page to every player at round end and collects their votes | UI (page data), Filing (gallery), Network |
+| Capture | `Capture/` | Real photo images on the photographer's machine: screenshot, crop to the film frame, shrink, encode to DDS (see [CAPTURE](CAPTURE.md)). Client-only, optional: nothing in scoring or filing waits on it | UI (`WP_PhotoThumbnail.Register`), Camera |
 | Debug | `Debug/` | `WP_SelfTest`, the automated in-game smoke test (diag builds and `-wpSelfTest` only) | calls each module's own test file |
 
 Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
 ## Shutter flow
 
-1. `WP_CameraComponent.ActivateAction` (gadget fire input while raised) waits the shutter lag, reads the rendered camera transform and FOV, autofocuses on the centre, builds a `WP_ShutterRequest`.
+1. `WP_CameraComponent.ActivateAction` (gadget fire input while raised) waits the shutter lag, reads the rendered camera transform and FOV, autofocuses on the centre, builds a `WP_ShutterRequest`. `WP_CaptureService.Capture` takes the real image on the photographer's machine in the same frame (Capture, optional).
 2. `SCR_PlayerController.WP_SendShutter` sends it to the server (or calls straight through in single player / on a listen host).
 3. `WP_PhotoService.HandleShutter` validates (rate limit, camera held, camera near eyes, FOV within the lens range, frames left).
 4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.
@@ -37,6 +38,7 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 2. At round end it composes the page from the selects (`WP_PictureDesk.GetFrontPageCandidates`, then `WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
 3. Each client shows it through `WP_FrontPageUI.ShowFromWire`. Single player and a listen host take the same path without the RPC.
 4. A vote goes back with `SCR_PlayerController.WP_SendFrontPageVote` to `WP_FrontPageDesk.HandleVote`: one vote per player, and the counts are saved on the gallery records (`m_iFrontPageVotes`).
+5. Pictures: each photo shows its captured image if this machine has one (`WP_PhotoThumbnail`). If the lead photo has none, it shows a captioned frame, or, with `m_bFrontPageReshoot` on, `WP_PhotoReshoot` renders the spot it was taken from, live, on its own render camera (`m_iFrontPageReshootCamera`) with the photo's lens and `WP_PhotoLook`. The page carries the camera position, angles, lens and exposure for this (wire `WPFP3`). When an image arrives (`WP_PhotoThumbnail.GetOnRegistered`) the page rebuilds in place, keeping focus and vote. Lever: `m_bFrontPageReshoot`, off by default (Simon prefers the captioned frame until the screenshot arrives).
 
 ## Rules for parallel work
 

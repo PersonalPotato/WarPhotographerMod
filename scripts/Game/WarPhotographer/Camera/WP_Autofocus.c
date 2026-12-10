@@ -116,8 +116,9 @@ class WP_Autofocus
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Is a world point inside the film frame of a view? mat: view transform, verticalFov in degrees.
-	static bool IsInFrame(vector mat[4], float verticalFov, vector point)
+	//! Is a world point inside the film frame of a view? mat: view transform, verticalFov in degrees, aspect: frame
+	//! width / height (WP_LensData.GetFrameAspect: 1.5 level, 2/3 portrait).
+	static bool IsInFrame(vector mat[4], float verticalFov, vector point, float aspect = 1.5)
 	{
 		vector dir = point - mat[3];
 		float forward = vector.Dot(dir, mat[2]);
@@ -125,7 +126,7 @@ class WP_Autofocus
 			return false;
 
 		float halfHeight = Math.Tan(Math.Max(verticalFov, 1) * Math.DEG2RAD * 0.5);
-		float halfWidth = halfHeight * WP_LensData.FRAME_ASPECT;
+		float halfWidth = halfHeight * aspect;
 		return Math.AbsFloat(vector.Dot(dir, mat[1]) / forward) <= halfHeight && Math.AbsFloat(vector.Dot(dir, mat[0]) / forward) <= halfWidth;
 	}
 }

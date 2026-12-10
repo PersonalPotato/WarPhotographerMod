@@ -31,6 +31,29 @@ class WP_LensData
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Width / height of the frame as it sits on screen: 3:2 (1.5) held level, 2:3 turned to portrait.
+	static float GetFrameAspect(bool portrait)
+	{
+		if (portrait)
+			return 1 / FRAME_ASPECT;
+
+		return FRAME_ASPECT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Vertical field of view in degrees of the frame as held. Level: the 24 mm side. Portrait: the 36 mm side is
+	//! vertical, so the view is 1.5x as tall (in frame size; about 1.4-1.5x in degrees) and the long side still covers
+	//! the lens's full angle. The camera renders this, and the server checks a portrait shutter request against it.
+	static float GetFrameVerticalFov(WP_ELens lens, bool portrait)
+	{
+		if (!portrait)
+			return GetVerticalFov(lens);
+
+		float f = GetFocalLength(lens);
+		return 2 * Math.Atan2(WP_Const.FILM_FRAME_HEIGHT_MM * FRAME_ASPECT * 0.5, f) * Math.RAD2DEG;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Multiplier on the Proximity score: telephoto shots from safety earn less (plan: 200mm trade-off).
 	static float GetProximityFactor(WP_ELens lens)
 	{
