@@ -1,4 +1,5 @@
-// War Photographer: checks for the exposure modes and the mode button. Diag builds only; WP_SelfTest runs them.
+// War Photographer: checks for the exposure modes, the mode button and the autofocus frame test. Diag builds only;
+// WP_SelfTest runs them.
 // Owned by: Camera.
 
 #ifdef ENABLE_DIAG
@@ -15,6 +16,7 @@ class WP_ExposureTests
 		tests.TestAperturePriority();
 		tests.TestSelection();
 		tests.TestServerModeCheck();
+		tests.TestFrameCheck();
 		tests.TestLookBrightness();
 		return tests.m_iFailures;
 	}
@@ -123,6 +125,23 @@ class WP_ExposureTests
 		Check(WP_Exposure.IsValidMode(WP_EExposureMode.APERTURE_PRIORITY), "server accepts Aperture priority");
 		Check(!WP_Exposure.IsValidMode(99), "server refuses an unknown mode");
 		Check(WP_Exposure.PlayerSetsAperture(WP_EExposureMode.APERTURE_PRIORITY) && !WP_Exposure.PlayerSetsShutter(WP_EExposureMode.APERTURE_PRIORITY), "Aperture priority sends the aperture, not the shutter");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The locked subject drops when it leaves the 3:2 frame (WP_Autofocus.IsInFrame).
+	protected void TestFrameCheck()
+	{
+		vector mat[4];
+		mat[0] = "1 0 0";
+		mat[1] = "0 1 0";
+		mat[2] = "0 0 1";
+		mat[3] = "0 0 0";
+		float vfov = WP_LensData.GetVerticalFov(WP_ELens.STANDARD_50); // about 27 degrees, half-height tan ~0.24
+
+		Check(WP_Autofocus.IsInFrame(mat, vfov, "0 0 10"), "autofocus: a subject dead ahead is in frame");
+		Check(WP_Autofocus.IsInFrame(mat, vfov, "3 0 10"), "autofocus: a subject inside the wide side of the 3:2 frame is in frame");
+		Check(!WP_Autofocus.IsInFrame(mat, vfov, "0 3 10"), "autofocus: the same offset upwards is out of frame");
+		Check(!WP_Autofocus.IsInFrame(mat, vfov, "0 0 -10"), "autofocus: a subject behind the camera is out of frame");
 	}
 }
 #endif

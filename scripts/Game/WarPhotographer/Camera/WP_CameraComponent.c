@@ -134,6 +134,9 @@ class WP_CameraComponent : ScriptComponent
 	protected float m_fNextFocusTraceMs;
 	protected bool m_bFocusHeld;
 
+	//! Client: the character or vehicle autofocus locked on to; focus follows it while it stays locked.
+	protected IEntity m_FocusSubject;
+
 	//! Client: mouse wheel edge detection. A direction is armed once its value has dropped back to (near) zero.
 	protected bool m_bWheelUpArmed = true;
 	protected bool m_bWheelDownArmed = true;
@@ -326,6 +329,7 @@ class WP_CameraComponent : ScriptComponent
 		{
 			StopShake();
 			StopTick();
+			m_FocusSubject = null;
 		}
 
 		GetOnFocusChanged().Invoke(this, enable);
@@ -458,6 +462,33 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Does autofocus keep a lock on a subject right now? While the focus button is held, or always with
+	//! m_bAutofocusNeedsButton off. Letting go of the button keeps the focus distance but drops the subject.
+	protected bool IsTrackingSubject()
+	{
+		return m_bFocused && (m_bFocusHeld || !WP_Settings.Get().m_bAutofocusNeedsButton);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The character or vehicle autofocus is locked on to, or null. Locked when the focus area finds one; dropped when
+	//! the focus button is let go, the camera comes down, or the subject dies, is deleted or leaves the frame.
+	IEntity GetFocusSubject()
+	{
+		return m_FocusSubject;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! World point to focus on and draw the brackets at for the locked subject (chest, or vehicle centre).
+	//! Only meaningful while GetFocusSubject() is not null.
+	vector GetFocusSubjectPoint()
+	{
+		if (!m_FocusSubject)
+			return vector.Zero;
+
+		return WP_Autofocus.GetSubjectPoint(m_FocusSubject);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Is autofocus driving the lens right now? While the focus button is held, always on with
 	//! m_bAutofocusNeedsButton off, and once on a camera that has never been focused.
 	bool IsAutofocusing()
@@ -492,6 +523,8 @@ class WP_CameraComponent : ScriptComponent
 	{
 		m_bFocusHeld = held;
 		m_fNextFocusTraceMs = 0;
+		if (!held)
+			m_FocusSubject = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -511,7 +544,8 @@ class WP_CameraComponent : ScriptComponent
 
 			vector mat[4];
 			view.GetWorldCameraTransform(mat);
-			m_fFocusTarget = MeasureFocusDistance(mat, view.GetVerticalFOV());
+			float verticalFov = view.GetVerticalFOV();
+			m_fFocusTarget = UpdateFocusTarget(mat, verticalFov);
 			m_fNextFocusTraceMs = now + FOCUS_TRACE_INTERVAL_MS;
 		}
 
@@ -524,6 +558,43 @@ class WP_CameraComponent : ScriptComponent
 		float blend = 1 - Math.Pow(2, -timeSlice * WP_Settings.Get().m_fAutofocusRate);
 		float logFocus = Math.Lerp(Math.Log2(Math.Max(m_fFocusDistance, 0.1)), Math.Log2(Math.Max(m_fFocusTarget, 0.1)), blend);
 		m_fFocusDistance = Math.Pow(2, logFocus);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where autofocus should head: the locked subject while there is one and it is still in the frame, otherwise the
+	//! focus area (which locks on to a new subject if it finds one).
+	protected float UpdateFocusTarget(vector mat[4], float verticalFov)
+	{
+		bool tracking = IsTrackingSubject();
+		if (!tracking)
+			m_FocusSubject = null;
+
+		if (m_FocusSubject)
+		{
+			if (!WP_Autofocus.IsSubjectAlive(m_FocusSubject))
+			{
+				m_FocusSubject = null;
+			}
+			else
+			{
+				vector point = WP_Autofocus.GetSubjectPoint(m_FocusSubject);
+				if (WP_Autofocus.IsInFrame(mat, verticalFov, point))
+					return Math.Clamp(vector.Distance(mat[3], point), WP_Autofocus.MIN_DISTANCE, WP_Autofocus.RANGE);
+
+				m_FocusSubject = null;
+			}
+		}
+
+		array<IEntity> exclude = {GetOwner()};
+		if (m_CharacterOwner)
+			exclude.Insert(m_CharacterOwner);
+
+		IEntity subject;
+		float distance = WP_Autofocus.MeasureWithSubject(mat, verticalFov, exclude, subject);
+		if (tracking && subject && WP_Autofocus.IsSubjectAlive(subject))
+			m_FocusSubject = subject;
+
+		return distance;
 	}
 
 	//------------------------------------------------------------------------------------------------
