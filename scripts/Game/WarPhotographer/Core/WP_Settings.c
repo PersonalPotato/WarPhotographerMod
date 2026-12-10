@@ -39,6 +39,14 @@ class WP_Settings
 	float m_fWeightComposition = 0.15;
 	float m_fWeightProximity = 0.15;
 
+	// --- Filing (added by Filing) ---
+	//! Drop rolls with photos on them as pickups when the carrier dies.
+	bool m_bDropRollsOnDeath = true;
+	//! Write the gallery to JSON after each filing.
+	bool m_bSaveGallery = true;
+	//! Folder for gallery JSON files. $profile is the game or server profile folder.
+	string m_sGalleryFolder = "$profile:WarPhotographer";
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

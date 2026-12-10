@@ -1,0 +1,28 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "5D95B30652F0AF5E"
+ components {
+  InventoryItemComponent "{E220EFB3ADC62B97}" {
+   Attributes SCR_ItemAttributeCollection "{F51EF651A6793395}" {
+    ItemDisplayName UIInfo "{09EC0B4506E8B6D5}" {
+     Name "35mm Film Roll"
+     Description "36 exposures. Shoot it, then carry it to a press point to file."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes "{DA5FAD4A0735CCA3}" {
+     Weight 0.03
+     SizeSetupStrategy Manual
+     ItemDimensions 4 4 4
+     ItemVolume 50
+    }
+   }
+  }
+  MeshObject "{7AFF71B023580259}" {
+   Object "{8838D0FE9D8142AE}Assets/Items/Equipment/Binoculars/Binoculars_B8/Binoculars_B8.xob"
+  }
+  RigidBody "{24030DF23B2C399C}" {
+   Mass 0.03
+   ModelGeometry 1
+  }
+  WP_FilmRollComponent "{31F19D9F975B406E}" {
+  }
+ }
+}
