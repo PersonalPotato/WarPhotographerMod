@@ -17,6 +17,7 @@ class WP_ShutterRequest
 	int m_iIso;					//!< film speed: 100, 400 or 1600
 	float m_fCameraShake;		//!< how fast the view was wobbling at the shutter (sway + suppression), degrees per second
 	bool m_bPortrait;			//!< camera turned on its side: a 2:3 frame, m_fAspect = 2/3 (added by Camera)
+	int m_iClientShotId;		//!< the photographer's own capture id for this shot's image, 0 if none (added by Capture)
 
 	//------------------------------------------------------------------------------------------------
 	//! Rebuild the camera transform from position and angles.

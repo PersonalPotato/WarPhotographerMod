@@ -49,7 +49,7 @@ class WP_PhotoService
 		if (result != WP_EShutterResult.OK)
 		{
 			WP_Log.Debug(string.Format("Shutter from player %1 refused: %2", playerId, typename.EnumToString(WP_EShutterResult, result)));
-			Reply(playerId, result, 0, string.Empty);
+			Reply(playerId, result, 0, string.Empty, 0, request.m_iClientShotId);
 			return;
 		}
 
@@ -68,6 +68,7 @@ class WP_PhotoService
 		record.m_vCameraAngles = request.m_vAngles;
 		record.m_eLens = request.m_eLens;
 		record.m_bPortrait = request.m_bPortrait;
+		record.m_iClientShotId = request.m_iClientShotId;
 
 		// Photos already on the roll feed the scorer's tag variety rule
 		WP_FilmRollComponent roll = camera.GetLoadedRoll();
@@ -85,7 +86,7 @@ class WP_PhotoService
 		if (WP_Settings.Get().m_bShowScoreOnShutter)
 			breakdown = string.Format("%1\n%2", record.m_sMainSubject, record.FormatBreakdown());
 
-		Reply(playerId, WP_EShutterResult.OK, camera.GetFramesLeft(), breakdown);
+		Reply(playerId, WP_EShutterResult.OK, camera.GetFramesLeft(), breakdown, record.m_iPhotoId, request.m_iClientShotId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -253,10 +254,11 @@ class WP_PhotoService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Reply(int playerId, WP_EShutterResult result, int framesLeft, string breakdown)
+	//! photoId and clientShotId let the photographer's machine match its image to the photo (0: no photo / no image).
+	protected void Reply(int playerId, WP_EShutterResult result, int framesLeft, string breakdown, int photoId, int clientShotId)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 		if (controller)
-			controller.WP_SendShutterResult(result, framesLeft, breakdown);
+			controller.WP_SendShutterResult(result, framesLeft, breakdown, photoId, clientShotId);
 	}
 }

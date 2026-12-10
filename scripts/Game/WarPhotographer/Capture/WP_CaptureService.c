@@ -54,6 +54,8 @@ class WP_CaptureService
 	protected int m_iProcessStarted;
 
 	protected ref map<int, string> m_mReady = new map<int, string>();
+	protected ref map<int, int> m_mPhotoOfShot = new map<int, int>();	//!< shot id -> photo id, from the shutter result
+	protected ref set<int> m_sRefused = new set<int>();					//!< shots the server refused: no photo, drop the image
 	protected ref ScriptInvokerBase<WP_ShotReady> m_OnShotReady = new ScriptInvokerBase<WP_ShotReady>();
 
 	//------------------------------------------------------------------------------------------------
@@ -138,6 +140,50 @@ class WP_CaptureService
 		string path;
 		m_mReady.Find(shotId, path);
 		return path;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The server's answer to a shutter press, from the shutter result (Network). photoId 0: the shot was refused, so
+	//! its image is dropped. Otherwise the image is registered for that photo (WP_PhotoThumbnail) as soon as it is
+	//! ready, so the contact sheet and front page show it.
+	void LinkShot(int shotId, int photoId)
+	{
+		if (shotId <= 0)
+			return;
+
+		if (photoId <= 0)
+		{
+			m_sRefused.Insert(shotId);
+			string refusedPath;
+			if (m_mReady.Find(shotId, refusedPath))
+			{
+				m_mReady.Remove(shotId);
+				FileIO.DeleteFile(refusedPath);
+			}
+
+			return;
+		}
+
+		m_mPhotoOfShot.Set(shotId, photoId);
+		string path;
+		if (m_mReady.Find(shotId, path))
+			RegisterImage(shotId, photoId, path);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Photo id this machine's shot became, or 0 if not known (yet).
+	int GetPhotoId(int shotId)
+	{
+		int photoId;
+		m_mPhotoOfShot.Find(shotId, photoId);
+		return photoId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RegisterImage(int shotId, int photoId, string path)
+	{
+		WP_PhotoThumbnail.Register(photoId, path);
+		WP_Log.Debug(string.Format("Capture: shot %1 is photo #%2: %3", shotId, photoId, path));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -363,9 +409,20 @@ class WP_CaptureService
 			done.Close();
 		}
 
+		if (m_sRefused.Contains(shotId))
+		{
+			FileIO.DeleteFile(path);
+			FileIO.DeleteFile(donePath);
+			return;
+		}
+
 		m_mReady.Set(shotId, path);
 		WP_Log.Debug(string.Format("Capture: shot %1 ready in %2 ms: %3", shotId, took, path));
 		m_OnShotReady.Invoke(shotId, path);
+
+		int photoId;
+		if (m_mPhotoOfShot.Find(shotId, photoId))
+			RegisterImage(shotId, photoId, path);
 	}
 
 	//------------------------------------------------------------------------------------------------

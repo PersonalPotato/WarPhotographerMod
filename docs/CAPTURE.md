@@ -30,7 +30,15 @@ If a screenshot never appears (a platform that can't write files), capture switc
 every photo keeps its captioned frame. Capture never runs on a headless server. Files from the last session are
 deleted at start, because shot ids restart.
 
-Not built yet: matching shot ids to photo ids (step 3), uploads and the front page push. See the plan's build steps.
+## Matching an image to its photo
+
+The shot id rides to the server in `WP_ShutterRequest.m_iClientShotId` and is kept on `WP_PhotoRecord.m_iClientShotId`.
+The shutter result (`WP_SendShutterResult`) brings back the photo id with it, and Network passes both to
+`WP_CaptureService.LinkShot(shotId, photoId)`. Whichever comes second, the server's answer or the finished file,
+registers the image: `WP_PhotoThumbnail.Register(photoId, path)`. From then on the photographer's own contact sheet
+and front page show the real picture. A refused shot (photo id 0) has its image deleted.
+
+Not built yet: uploads of picks and carried rolls, and the front page push to other players. See the plan's build steps.
 
 ## Format test (`-wpCaptureSpike`)
 
