@@ -311,14 +311,11 @@ class WP_PhotoScorer
 		float blurFraction = Math.Sqrt(subjectBlur * subjectBlur + cameraBlur * cameraBlur);
 		float sharpness = Math.Clamp(1 - blurFraction / Math.Max(WP_Settings.Get().m_fBlurLimit, 0.0001), 0, 1);
 
-		// Exposure: auto is always right; otherwise compare camera EV to scene EV
-		float exposure = 1;
-		if (req.m_eExposureMode != WP_EExposureMode.AUTO)
-		{
-			float cameraEv = Math.Log2(n * n / Math.Max(req.m_fShutterSpeed, 0.0001)) - Math.Log2(req.m_iIso / 100.0);
-			float sceneEv = GetSceneEv(snapshot.m_fTimeOfDay);
-			exposure = Math.Clamp(1 - Math.AbsFloat(cameraEv - sceneEv) / 4, 0, 1);
-		}
+		// Exposure: camera EV against scene EV, in every mode. Auto is right whenever it can be (the server solves its
+		// values), but in poor light it runs out of aperture and shutter and under-exposes, like a real camera.
+		float cameraEv = WP_Exposure.GetCameraEv(n, req.m_fShutterSpeed, req.m_iIso);
+		float sceneEv = WP_Exposure.GetSceneEv(snapshot.m_fTimeOfDay);
+		float exposure = Math.Clamp(1 - Math.AbsFloat(cameraEv - sceneEv) / 4, 0, 1);
 
 		// Grain from fast film
 		float grain = 1;
@@ -328,25 +325,6 @@ class WP_PhotoScorer
 			grain = 0.95;
 
 		return 100 * focus * sharpness * exposure * grain;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Rough scene brightness in EV at ISO 100 from time of day. Weather and interiors come later.
-	protected static float GetSceneEv(float timeOfDay)
-	{
-		if (timeOfDay < 0)
-			return 14;
-
-		if (timeOfDay >= 8 && timeOfDay <= 17)
-			return 15;
-
-		if (timeOfDay >= 6 && timeOfDay <= 19)
-			return 11;
-
-		if (timeOfDay >= 5 && timeOfDay <= 20)
-			return 7;
-
-		return 3;
 	}
 
 	//------------------------------------------------------------------------------------------------

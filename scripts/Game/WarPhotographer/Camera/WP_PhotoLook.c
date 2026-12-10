@@ -354,33 +354,6 @@ class WP_PhotoLookDriver
 {
 	protected static ref WP_PhotoLookDriver s_Instance;
 
-	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
-	protected static const float FOCUS_RANGE = 1000;
-	//! Focus area half-size as a fraction of the half frame height. The viewfinder draws its square from this.
-	static const float FOCUS_AREA = 0.1;
-	//! Focus counts as locked when it is within this many stops (log2 of the distance ratio) of the target.
-	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
-
-	//! True while the look is running and the autofocus has arrived at what is in the focus area.
-	static bool IsFocusLocked()
-	{
-		if (!s_Instance || !s_Instance.m_bRunning)
-			return false;
-
-		float ratio = Math.Max(s_Instance.m_fFocusDistance, 0.1) / Math.Max(s_Instance.m_fFocusTarget, 0.1);
-		return Math.AbsFloat(Math.Log2(ratio)) < FOCUS_LOCK_TOLERANCE;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Autofocus distance in metres while raised, -1 when not running (self-test reads it).
-	static float GetFocusDistance()
-	{
-		if (!s_Instance || !s_Instance.m_bRunning)
-			return -1;
-
-		return s_Instance.m_fFocusDistance;
-	}
-
 	protected static bool s_bHooked;
 
 	protected BaseWorld m_World;
@@ -391,10 +364,9 @@ class WP_PhotoLookDriver
 	protected ref WP_PhotoLookParams m_OnScreen;
 
 	protected float m_fEvShift;			//!< smoothed
-	protected float m_fFocusDistance;	//!< smoothed, metres
-	protected float m_fFocusTarget;
 	protected float m_fLastUpdateMs = -1;
-	protected float m_fNextFocusTraceMs;
+	//! Depth of field needs some focus distance before the camera has ever been focused.
+	protected static const float UNFOCUSED_DISTANCE = 10;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_PhotoLookDriver Get()
@@ -464,11 +436,8 @@ class WP_PhotoLookDriver
 	{
 		m_Camera = camera;
 		m_fLastUpdateMs = -1;
-		m_fNextFocusTraceMs = 0;
 
-		// Start on the right values rather than easing in from somewhere else.
-		m_fFocusTarget = MeasureFocusDistance();
-		m_fFocusDistance = m_fFocusTarget;
+		// Start on the right exposure rather than easing in from somewhere else.
 		m_fEvShift = WP_PhotoLookParams.ExposureShift(WP_Exposure.GetExposureError(camera));
 
 		if (!m_bRunning)
@@ -512,20 +481,14 @@ class WP_PhotoLookDriver
 
 		m_fLastUpdateMs = now;
 
-		if (now >= m_fNextFocusTraceMs)
-		{
-			m_fFocusTarget = MeasureFocusDistance();
-			m_fNextFocusTraceMs = now + FOCUS_TRACE_INTERVAL_MS;
-		}
-
 		WP_Settings settings = WP_Settings.Get();
 
-		// Autofocus eases in distance ratio (log space), so near and far moves take the same time.
-		float focusBlend = 1 - Math.Pow(2, -dt * settings.m_fLookAutofocusRate);
-		float logFocus = Math.Lerp(Math.Log2(Math.Max(m_fFocusDistance, 0.1)), Math.Log2(Math.Max(m_fFocusTarget, 0.1)), focusBlend);
-		m_fFocusDistance = Math.Pow(2, logFocus);
+		// Focus is wherever the camera's lens is (WP_CameraComponent runs the autofocus).
+		float focus = m_Camera.GetFocusDistance();
+		if (focus < 0)
+			focus = UNFOCUSED_DISTANCE;
 
-		WP_PhotoLookParams look = WP_PhotoLookParams.FromCamera(m_Camera, m_fFocusDistance);
+		WP_PhotoLookParams look = WP_PhotoLookParams.FromCamera(m_Camera, focus);
 
 		// Exposure eases quickly so stepping a stop doesn't flash.
 		float evBlend = 1 - Math.Pow(2, -dt * settings.m_fLookExposureRate);
@@ -534,59 +497,5 @@ class WP_PhotoLookDriver
 
 		m_OnScreen = look;
 		m_Look.Apply(world.GetCurrentCameraId(), look);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Autofocus: nearest thing inside a small focus area in the middle of the view (centre plus four points around
-	//! it), like an SLR's centre focus point. Several rays, so a gap between branches or a thin subject doesn't send
-	//! the focus to the horizon. Same view transform as the shutter (WP_CameraComponent.FireShutter).
-	protected float MeasureFocusDistance()
-	{
-		CameraManager cameraManager = GetGame().GetCameraManager();
-		CameraBase view;
-		if (cameraManager)
-			view = cameraManager.CurrentCamera();
-
-		if (!view)
-			return Math.Max(m_fFocusTarget, 0.5);
-
-		vector mat[4];
-		view.GetWorldCameraTransform(mat);
-
-		array<IEntity> exclude = {};
-		IEntity character = SCR_PlayerController.GetLocalControlledEntity();
-		if (character)
-			exclude.Insert(character);
-
-		if (m_Camera)
-			exclude.Insert(m_Camera.GetOwner());
-
-		// Half-size of the focus area as a direction offset (small-angle), from the vertical field of view
-		float half = Math.Tan(Math.Max(view.GetVerticalFOV(), 1) * Math.DEG2RAD * 0.5) * FOCUS_AREA;
-
-		BaseWorld world = GetGame().GetWorld();
-		float nearest = FOCUS_RANGE;
-		for (int i = 0; i < 5; i++)
-		{
-			vector dir = mat[2];
-			switch (i)
-			{
-				case 1: dir = dir + mat[0] * half; break;
-				case 2: dir = dir - mat[0] * half; break;
-				case 3: dir = dir + mat[1] * half; break;
-				case 4: dir = dir - mat[1] * half; break;
-			}
-
-			TraceParam trace = new TraceParam();
-			trace.Start = mat[3];
-			trace.End = mat[3] + dir.Normalized() * FOCUS_RANGE;
-			trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-			trace.LayerMask = EPhysicsLayerPresets.Projectile;
-			trace.ExcludeArray = exclude;
-
-			nearest = Math.Min(nearest, world.TraceMove(trace, null) * FOCUS_RANGE);
-		}
-
-		return Math.Max(nearest, 0.5);
 	}
 }

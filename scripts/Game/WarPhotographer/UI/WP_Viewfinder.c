@@ -413,22 +413,26 @@ class WP_Viewfinder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_PhotoLookDriver),
-	//! white while it hunts, green once focus locks. Hidden when the photo look is off.
+	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_Autofocus).
+	//! Faint while the focus is held where it was, white while autofocus hunts, green once it locks.
 	protected void DrawFocusPoint(float cx, float cy, float frameH)
 	{
-		if (WP_PhotoLookDriver.GetFocusDistance() < 0)
+		if (!m_Camera)
 			return;
 
 		float s = m_fScale;
-		float half = frameH * 0.5 * WP_PhotoLookDriver.FOCUS_AREA;
+		float half = frameH * 0.5 * WP_Autofocus.FOCUS_AREA;
 		float arm = half * 0.4;
-		int color = COLOR_FOCUS;
+		int color = COLOR_FOCUS_FAINT;
 		float width = 1.5 * s;
-		if (WP_PhotoLookDriver.IsFocusLocked())
+		if (m_Camera.IsFocusLocked())
 		{
 			color = COLOR_GOOD;
 			width = 2 * s;
+		}
+		else if (m_Camera.IsAutofocusing())
+		{
+			color = COLOR_FOCUS;
 		}
 
 		float x0 = cx - half;
@@ -452,8 +456,8 @@ class WP_Viewfinder
 
 		bool blinkOn = (now / 350) % 2 == 0;
 
-		// The value the up/down input changes gets an underline; values the camera sets itself (Auto, Shutter
-		// priority) are drawn dimmer than the ones the player set.
+		// The value the adjust input (wheel, d-pad up/down) changes gets an underline; values the camera sets itself
+		// (both in Auto, the shutter in Aperture priority, the aperture in Shutter priority) are drawn dimmer.
 		WP_EExposureSetting selected = m_Camera.GetSelectedSetting();
 		WP_EExposureMode mode = m_Camera.GetExposureMode();
 
@@ -465,7 +469,7 @@ class WP_Viewfinder
 
 		// Shutter speed and aperture, the two numbers that matter
 		int shutterColor = COLOR_LED;
-		if (mode == WP_EExposureMode.AUTO)
+		if (!WP_Exposure.PlayerSetsShutter(mode))
 			shutterColor = COLOR_LED_DIM;
 
 		AddText(FormatShutter(m_Camera.GetShutterSpeed()), x, y, 40 * s, shutterColor);
@@ -474,7 +478,7 @@ class WP_Viewfinder
 		y += 52 * s;
 
 		int apertureColor = COLOR_LED;
-		if (mode != WP_EExposureMode.MANUAL)
+		if (!WP_Exposure.PlayerSetsAperture(mode))
 			apertureColor = COLOR_LED_DIM;
 
 		AddText(FormatAperture(m_Camera.GetAperture()), x, y, 40 * s, apertureColor);
@@ -698,6 +702,7 @@ class WP_Viewfinder
 		switch (mode)
 		{
 			case WP_EExposureMode.AUTO: return "AUTO";
+			case WP_EExposureMode.APERTURE_PRIORITY: return "A";
 			case WP_EExposureMode.SHUTTER_PRIORITY: return "S";
 			case WP_EExposureMode.MANUAL: return "M";
 		}

@@ -41,10 +41,30 @@ class WP_PhotoRecord
 	// Front page (added by GameMode)
 	int m_iFrontPageVotes;			//!< players who picked this photo as their favourite on the end-of-round front page
 
+	// Selects (added by Filing: the contact sheet at the press point)
+	int m_iSelectedById;			//!< player who picked this photo as one of their selects for the front page, 0 if nobody
+
+	// Captions (added by Filing and Scoring)
+	string m_sAutoCaption;			//!< written by WP_CaptionWriter from what was in frame when the shutter fired
+	string m_sCaption;				//!< written by the player on the contact sheet; empty means use m_sAutoCaption
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
 		return typename.EnumToString(WP_EStoryTag, m_eStoryTag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The caption to print: the player's own if they wrote one, otherwise the automatic one.
+	string GetCaptionText()
+	{
+		if (!m_sCaption.IsEmpty())
+			return m_sCaption;
+
+		if (!m_sAutoCaption.IsEmpty())
+			return m_sAutoCaption;
+
+		return m_sMainSubject;
 	}
 
 	//------------------------------------------------------------------------------------------------

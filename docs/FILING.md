@@ -20,7 +20,38 @@ Owned by the Filing module (`scripts/Game/WarPhotographer/Filing/`).
    `m_sFiledByName` record who carried them in.
 6. `WP_GalleryManager` holds the filed photos and rewrites
    `$profile:WarPhotographer/gallery_YYYYMMDD_HHMMSS.json` after each filing (one file per session).
-7. The filer gets a hint with the count, the average score and the best photo's breakdown.
+7. The filer gets a hint with the count, the average score and the best photo's breakdown, and their contact sheet
+   opens (see below).
+
+## Contact sheet and selects
+
+After filing, the filer's **contact sheet** opens: every filed photo they shot or carried in this round, in shot order,
+with this filing's frames marked NEW. Each frame shows its story tag, rating, caption and score breakdown. The player
+picks up to `m_iMaxSelects` (5) **selects**; only selects can make the front page. "Review contact sheet" at any press
+point reopens it to look again or swap picks, until the round ends.
+
+- Server: `WP_PictureDesk` (Filing) owns the rules and stores the pick on the gallery record (`m_iSelectedById`, also
+  in the gallery JSON). The client only asks (`SCR_PlayerController.WP_SendSelect`) and marks a frame once the server
+  answers (`WP_SendSelectResult`).
+- Rules: the photo is on the player's sheet; they stand within `m_fContactSheetRange` of a press point; one holder per
+  photo (if a teammate carried your roll in, whoever picks first holds it); no repeat frames; at most `m_iMaxSelects`.
+- Transport: the sheet goes as `WP_ContactSheet` wire parts of `m_iContactSheetFramesPerPart` frames
+  (`WP_SendContactSheetPart`), so 100 frames never make one huge RPC.
+- Screen: `WP_ContactSheetUI` (UI), menu actions only, so it works on a controller: browse with MenuLeft/Right/Up/Down,
+  page with MenuTabLeft/Right, pick or drop with MenuSelect, done with MenuBack. Character controls are off while it
+  is open; it closes on death and when the front page appears.
+- Front page: `WP_FrontPageDesk` composes from `WP_PictureDesk.GetFrontPageCandidates`: the selects, or every filed
+  photo if nobody picked anything all round (so a round is never blank).
+- Captions: every photo gets an automatic caption at the shutter (`WP_CaptionWriter`, Scoring), built from what was in
+  frame: side, role or vehicle type, how many, what was happening (firing, under fire, a blast, medics at work, a
+  comrade falling, a wreck, a look into the lens) and the light (dawn, dusk, night). On the contact sheet the player
+  can write their own (MenuRefresh, then type; leaving write mode keeps it). The server checks it like a pick, makes
+  it one line of at most `m_iMaxCaptionLength` (100) characters, and stores it in `m_sCaption`. An empty caption goes
+  back to the automatic one. The front page prints `WP_PhotoRecord.GetCaptionText()` plus grid, time and
+  photographer. `m_bPlayerCaptions` turns player captions off for servers that don't want free text on the page.
+- Thumbnails: every picture is drawn by `WP_PhotoThumbnail.Create`. Until capture exists it is a placeholder with the
+  subject written in it; a capture module only has to call `WP_PhotoThumbnail.Register(photoId, path)` and both the
+  contact sheet and the front page show the image.
 
 ## Hooks for other modules
 
@@ -40,6 +71,10 @@ Owned by the Filing module (`scripts/Game/WarPhotographer/Filing/`).
 - `m_iPressPointFreshRolls` (default 3)
 - `m_bSaveGallery` (default true)
 - `m_sGalleryFolder` (default `$profile:WarPhotographer`)
+- `m_iMaxSelects` (5), `m_bFrontPageSelectsOnly` (true), `m_bOpenContactSheetOnFiling` (true),
+  `m_bContactSheetShowScores` (true; off makes picking a judgement call), `m_fContactSheetRange` (8 m),
+  `m_bAllowRepeatSelects` (false), `m_iContactSheetFramesPerPart` (8), `m_bPlayerCaptions` (true),
+  `m_iMaxCaptionLength` (100)
 
 ## Not done yet
 

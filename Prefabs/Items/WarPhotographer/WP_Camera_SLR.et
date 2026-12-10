@@ -21,10 +21,19 @@ GenericEntity : "{809488C4984AC087}Prefabs/Weapons/Handguns/M9/Handgun_M9_base.e
     ItemPhysAttributes ItemPhysicalAttributes "{5534C5023A57E47F}" {
      Weight 0.9
     }
+    ItemAnimationAttributes ItemAnimationAttributes "{5284960F659FDDA7}" {
+     AnimationInstance "{F0337CBF38B9EB80}Anims/WarPhotographer/WP_Camera_Player.asi"
+     AnimationIKPose "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+    }
    }
   }
   WeaponComponent "{CFBAA4B706BA66E8}" {
    components {
+    WeaponAnimationComponent "{60B4EA76EB15F6E0}" {
+     AnimInjection AnimationAttachmentInfo "{5534C5023A57FB8F}" {
+      AnimInstance "{0B6DED8EA0B88F6C}Anims/WarPhotographer/WP_Camera_Weapon.asi"
+     }
+    }
     SightsComponent "{BB23A637957CFFF8}" {
      SightsPosition PointInfo "{BB23A63796688E69}" {
       PivotID ""

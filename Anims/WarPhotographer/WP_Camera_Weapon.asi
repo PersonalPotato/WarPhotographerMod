@@ -1,0 +1,247 @@
+AnimSetInstanceSource {
+ Template "{791895C11431FF3F}Assets/Weapons/Handguns/workspaces/M9.ast"
+ Lines {
+  AnimSetInstanceSource_Line "Reload.Erc.Fire" {
+   Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.FireLast" {
+   Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Idle" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.ReloadActionBolt" {
+   Resource "{74ACC39F801E8617}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_reloadAction_Closed_cocked.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.ReloadActionSlideRelease" {
+   Resource "{08AE4F31D9E7D2F7}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_reloadAction_Open.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Reload_InsertMag" {
+   Resource "{430EB433A8CB9A4D}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_insert_mag.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Reload_RemoveMag" {
+   Resource "{886ACBC76EBDA827}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_remove_mag.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Trigger" {
+   Resource "{5E58EDF90722F46B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_trigger.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Fire" {
+   Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.FireLast" {
+   Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Idle" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.ReloadActionBolt" {
+   Resource "{CB1D0B95BA1AAD9E}Assets/Weapons/Handguns/M9/anims/anm/p_pst_pne_m9_reloadAction_Closed_cocked.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.ReloadActionSlideRelease" {
+   Resource "{DBACFCBB13572CA8}Assets/Weapons/Handguns/M9/anims/anm/p_pst_pne_m9_reloadAction_Open.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Reload_InsertMag" {
+   Resource "{E4E507BD4B218BCA}Assets/Weapons/Handguns/M9/anims/anm/p_pst_pne_m9_insert_mag.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Reload_RemoveMag" {
+   Resource "{2F8178498D57B9A0}Assets/Weapons/Handguns/M9/anims/anm/p_pst_pne_m9_remove_mag.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Trigger" {
+   Resource "{5E58EDF90722F46B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_trigger.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Finger_trigger_in" {
+   Resource "{D932CF32B107862A}Assets/Weapons/Handguns/M9/anims/anm/p_pst_m9_finger_trigger_in.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Finger_trigger_in" {
+   Resource "{D932CF32B107862A}Assets/Weapons/Handguns/M9/anims/anm/p_pst_m9_finger_trigger_in.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Finger_trigger_out" {
+   Resource "{2CCBE8A0CB0F29FF}Assets/Weapons/Handguns/M9/anims/anm/p_pst_m9_finger_trigger_out.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Finger_trigger_out" {
+   Resource "{2CCBE8A0CB0F29FF}Assets/Weapons/Handguns/M9/anims/anm/p_pst_m9_finger_trigger_out.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Idle_finger" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Idle_finger" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Cocked" {
+   Resource "{1C00EE5306C91A4B}Assets/Weapons/Handguns/M9/anims/anm/p_m9_empty.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Cocked" {
+   Resource "{1C00EE5306C91A4B}Assets/Weapons/Handguns/M9/anims/anm/p_m9_empty.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Safety" {
+   Resource "{8054271D49A52C1A}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_safety.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Safety" {
+   Resource "{8054271D49A52C1A}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_safety.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Switch_Mode_Off" {
+   Resource "{6943706582F5EE99}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_off.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Switch_Mode_Off" {
+   Resource "{6943706582F5EE99}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_off.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.Switch_Mode_On" {
+   Resource "{7EC4179F7E576539}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_on.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.IKOffset" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Pne.IKOffset" {
+   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+  }
+  AnimSetInstanceSource_Line "Reload.Erc.Switch_Mode_On" {
+   Resource "{7EC4179F7E576539}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_on.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.LeftInspectionIn" {
+   Resource "{14AB68FF24AF913F}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.LeftInspectionOut" {
+   Resource "{003689C44F6B69EE}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.LeftInspectionLoop" {
+   Resource "{13DE4F10AE13A2A8}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.LeftInspectionIn" {
+   Resource "{C762038EF85BBDFD}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.LeftInspectionOut" {
+   Resource "{448E450E46C62056}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.LeftInspectionLoop" {
+   Resource "{3824E149E774D758}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.LeftInspectionIn" {
+   Resource "{45F1B044992D0FDE}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.LeftInspectionOut" {
+   Resource "{A426A9781E921ABD}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.LeftInspectionLoop" {
+   Resource "{704D813B05D36264}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.LeftInspectionIn" {
+   Resource "{14AB68FF24AF913F}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.LeftInspectionLoop" {
+   Resource "{13DE4F10AE13A2A8}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.LeftInspectionOut" {
+   Resource "{003689C44F6B69EE}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.Left2Right" {
+   Resource "{5771CC9B0A666E39}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.Left2Right" {
+   Resource "{5771CC9B0A666E39}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.RightInspectionIn" {
+   Resource "{564670CB5B556A1B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.RightInspectionIn" {
+   Resource "{564670CB5B556A1B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.RightInspectionLoop" {
+   Resource "{36775D4472BF3C72}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.RightInspectionLoop" {
+   Resource "{36775D4472BF3C72}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.RightInspectionOut" {
+   Resource "{B2CA7C790C2801E7}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.RightInspectionOut" {
+   Resource "{B2CA7C790C2801E7}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Cro.Right2Left" {
+   Resource "{664107523D25436C}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_to_left.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.CroRas.Right2Left" {
+   Resource "{664107523D25436C}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_cro_ras_right_to_left.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.LeftInspectionIn" {
+   Resource "{C762038EF85BBDFD}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.LeftInspectionLoop" {
+   Resource "{3824E149E774D758}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.LeftInspectionOut" {
+   Resource "{448E450E46C62056}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.Left2Right" {
+   Resource "{F628E675887285C6}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.Left2Right" {
+   Resource "{F628E675887285C6}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.RightInspectionIn" {
+   Resource "{12FEBC0152F823A3}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.RightInspectionIn" {
+   Resource "{12FEBC0152F823A3}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.RightInspectionLoop" {
+   Resource "{55D41B44D2B245A7}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.RightInspectionLoop" {
+   Resource "{55D41B44D2B245A7}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.RightInspectionOut" {
+   Resource "{9930D220454F7417}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.RightInspectionOut" {
+   Resource "{9930D220454F7417}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Erc.Right2Left" {
+   Resource "{C7182DBCBF31A893}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_to_left.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.ErcRas.Right2Left" {
+   Resource "{C7182DBCBF31A893}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_erc_ras_right_to_left.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.LeftInspectionIn" {
+   Resource "{45F1B044992D0FDE}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.LeftInspectionLoop" {
+   Resource "{704D813B05D36264}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.LeftInspectionOut" {
+   Resource "{A426A9781E921ABD}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.Left2Right" {
+   Resource "{A86D81D5F4AAF12B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.Left2Right" {
+   Resource "{A86D81D5F4AAF12B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_left_to_right.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.RightInspectionIn" {
+   Resource "{F25650770AAC1948}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.RightInspectionIn" {
+   Resource "{F25650770AAC1948}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_in.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.RightInspectionLoop" {
+   Resource "{74D7A73983EE8136}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.RightInspectionLoop" {
+   Resource "{74D7A73983EE8136}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_loop.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.RightInspectionOut" {
+   Resource "{D159B252A7E8C12B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.RightInspectionOut" {
+   Resource "{D159B252A7E8C12B}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_out.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.Pne.Right2Left" {
+   Resource "{995D4A1CC3E9DC7E}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_to_left.anm"
+  }
+  AnimSetInstanceSource_Line "Inspection.PneRas.Right2Left" {
+   Resource "{995D4A1CC3E9DC7E}Assets/Weapons/Handguns/M9/anims/anm/p_pst_M9_weapon_inspection_pne_ras_right_to_left.anm"
+  }
+ }
+ RBF AnimSetInstanceSourceRBFArray "{59EAD848FF77A6B9}" {
+ }
+}

@@ -1,7 +1,7 @@
 // War Photographer: the server's side of the end-of-round front page (plan: "The front page").
 // Owned by: GameMode (round-level server logic that sits above the other modules).
 //
-// At SCR_BaseGameMode.GetOnGameModeEnd the server composes the page from the filed photos, sends it to every
+// At SCR_BaseGameMode.GetOnGameModeEnd the server composes the page from the photographers' selects, sends it to every
 // connected player through their player controller (SCR_PlayerController.WP_SendFrontPage), and from then on collects
 // one vote per player for a favourite photo. Vote counts are written onto the gallery records, so they end up in the
 // gallery JSON.
@@ -109,7 +109,14 @@ class WP_FrontPageDesk
 
 		WP_Settings settings = WP_Settings.Get();
 
-		m_Page = WP_FrontPage.Compose(WP_PhotoStore.Get().GetFiled(), settings.m_iFrontPageSupporting);
+		// Only the photographers' selects run, unless nobody picked any (WP_PictureDesk)
+		array<ref WP_PhotoRecord> filed = WP_PhotoStore.Get().GetFiled();
+		array<ref WP_PhotoRecord> candidates = {};
+		WP_PictureDesk.GetFrontPageCandidates(filed, candidates);
+
+		m_Page = WP_FrontPage.Compose(candidates, settings.m_iFrontPageSupporting);
+		if (filed)
+			m_Page.m_iPhotosFiled = filed.Count();
 		m_mVotes.Clear();
 		m_aPagePhotoIds.Clear();
 

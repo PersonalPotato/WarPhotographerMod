@@ -11,7 +11,7 @@
 //   MenuSelect            vote for the highlighted photo (sent to the server; GetOnVote() also fires locally)
 //   MenuBack              close the page
 //
-// No thumbnails yet: each photo is a captioned placeholder frame until image capture lands (research thread).
+// No thumbnails yet: each photo is a captioned placeholder frame (WP_PhotoThumbnail) until image capture lands.
 
 void WP_FrontPageVote(int photoId);
 typedef func WP_FrontPageVote;
@@ -24,7 +24,6 @@ class WP_FrontPageUI
 	protected static const int COLOR_PAPER = 0xFFEEE7D5;
 	protected static const int COLOR_INK = 0xFF161616;
 	protected static const int COLOR_INK_SOFT = 0xFF4A4740;
-	protected static const int COLOR_PHOTO = 0xFF2A2A2A;
 	protected static const int COLOR_PHOTO_TEXT = 0xFFD8D8D8;
 	protected static const int COLOR_HIGHLIGHT = 0xFFB3121F;
 
@@ -115,7 +114,13 @@ class WP_FrontPageUI
 	//! WP_FrontPageUI.ShowLocal();  Votes cast on a page shown this way are ignored by the server.
 	static void ShowLocal()
 	{
-		WP_FrontPage page = WP_FrontPage.Compose(WP_PhotoStore.Get().GetFiled(), WP_Settings.Get().m_iFrontPageSupporting);
+		array<ref WP_PhotoRecord> filed = WP_PhotoStore.Get().GetFiled();
+		array<ref WP_PhotoRecord> candidates = {};
+		WP_PictureDesk.GetFrontPageCandidates(filed, candidates);
+
+		WP_FrontPage page = WP_FrontPage.Compose(candidates, WP_Settings.Get().m_iFrontPageSupporting);
+		if (filed)
+			page.m_iPhotosFiled = filed.Count();
 		WP_Log.Info(string.Format("Front page: %1 | %2 photos filed", page.GetHeadline(), page.m_iPhotosFiled));
 		Get().Show(page);
 	}
@@ -279,15 +284,13 @@ class WP_FrontPageUI
 		highlight.SetVisible(false);
 		m_aHighlights.Insert(highlight);
 
-		FrameWidget photo = WP_UIHelper.CreateFrame(paper);
-		WP_UIHelper.Place(photo, x, y, w, h);
-		Widget fill = WP_UIHelper.CreateRect(photo, COLOR_PHOTO);
-		WP_UIHelper.FillParent(fill);
-
 		float inset = 12 * k;
 		float labelSize = 16 * k;
 		if (lead)
 			labelSize = 20 * k;
+
+		// The picture, or a placeholder with the subject until image capture lands (WP_PhotoThumbnail)
+		FrameWidget photo = WP_PhotoThumbnail.Create(paper, entry.m_iPhotoId, entry.m_sSubject, x, y, w, h, labelSize * 1.2);
 
 		TextWidget tag = WP_UIHelper.CreateText(photo, entry.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, labelSize, COLOR_PHOTO_TEXT);
 		WP_UIHelper.Place(tag, inset, inset, w * 0.6, labelSize * 1.4);
@@ -296,15 +299,6 @@ class WP_FrontPageUI
 		TextWidget score = WP_UIHelper.CreateText(photo, string.Format("RATED %1", rating), WP_UIHelper.FONT_CONDENSED, labelSize, COLOR_PHOTO_TEXT);
 		WP_UIHelper.Place(score, w * 0.55, inset, w * 0.45 - inset, labelSize * 1.4);
 		score.SetFlags(WidgetFlags.RALIGN);
-
-		// Placeholder until thumbnails exist: what is in the picture
-		string subject = entry.m_sSubject;
-		if (subject.IsEmpty())
-			subject = "Untitled";
-
-		TextWidget what = WP_UIHelper.CreateText(photo, subject, WP_UIHelper.FONT_BODY, labelSize * 1.2, COLOR_PHOTO_TEXT, true);
-		WP_UIHelper.Place(what, inset, h * 0.42, w - 2 * inset, h * 0.3);
-		what.SetFlags(WidgetFlags.CENTER);
 
 		Widget voteMark = WP_UIHelper.CreateText(photo, "YOUR PICK", WP_UIHelper.FONT_HEADLINE, labelSize, COLOR_HIGHLIGHT);
 		WP_UIHelper.Place(voteMark, inset, h - inset - labelSize * 1.4, w * 0.5, labelSize * 1.4);

@@ -5,11 +5,19 @@ While the camera is raised, the view looks the way the photo will come out. Code
 | Setting | What you see | How |
 | --- | --- | --- |
 | Exposure (shutter, aperture, ISO vs the light) | Over-exposed: brighter, highlights blow out, colour washes out. Under-exposed: darker, shadows go murky and muddy. | `BaseWorld.AdjustCameraEV` shifts the engine's own exposure by the meter's error in stops, so the tone mapper clips highlights for real. A `ColorsEffect` pass lowers saturation a little per stop (contrast changes are off: they made under-exposure milky). |
-| Aperture | Wide open: shallow depth of field, background (or foreground) out of focus. Stopped down: more in focus. Like a real lens, it shows most with a near subject (a soldier at 3 m at f/2 on the 50mm, or anything on the 200mm); at 15 m and beyond a 50mm stays fairly sharp. | `DepthOfFieldBokeh` pass with the lens focal length, the f-number and the autofocus distance: the nearest thing in a small focus area in the centre of the frame (five rays, so gaps between branches don't send it to the horizon), eased like an autofocus motor. The viewfinder draws the focus area as corner brackets: white while focusing, green when focus has locked. |
+| Aperture | Wide open: shallow depth of field, background (or foreground) out of focus. Stopped down: more in focus. Like a real lens, it shows most with a near subject (a soldier at 3 m at f/2 on the 50mm, or anything on the 200mm); at 15 m and beyond a 50mm stays fairly sharp. | `DepthOfFieldBokeh` pass with the lens focal length, the f-number and where the lens is focused (see Focus below). |
 | Shutter speed | Slow shutter smears the picture when the camera moves (hand sway, panning, suppression shake). A still camera stays sharp. | `RotBlur` pass, power grows with shutter time. Subjects moving across a still frame are not blurred: the engine has no per-object motion blur pass to drive. Scoring still counts subject blur. |
 | Film speed | ISO 100 clean, 400 light grain, 1600 heavy grain. Under-exposing adds grain. | `FilmGrain` pass. |
 
 The exposure error is the same number the meter needle shows (`WP_Exposure.GetExposureError`), so needle centred = normal picture. Auto mode at night runs out of aperture and shutter and shows dark, as a real camera would; the scorer still gives Auto full exposure marks (follow-up for Scoring).
+
+## Focus
+
+- Hold the focus button (middle mouse, right stick click; action `WP_CameraFocus` in `Configs/System/chimeraInputCommon.conf`) and the camera autofocuses on the nearest thing in the focus area in the middle of the frame (`WP_Autofocus`: five rays, so gaps between branches don't send it to the horizon), easing like a focus motor.
+- Let go and the lens stays focused there, so you can focus on a subject and reframe. The shutter takes the photo at that focus.
+- The first raise of a camera that has never been focused focuses once on its own.
+- Viewfinder brackets: faint while holding focus, white while autofocus hunts, green once it locks.
+- `m_bAutofocusNeedsButton = false` brings back always-on centre autofocus. The server takes the client's focus distance (`m_bTrustClientFocus`), because it can't see a focus-and-reframe; turn that off to have it measure the centre at the shutter.
 
 ## Exposure triangle
 

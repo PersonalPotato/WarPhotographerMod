@@ -126,6 +126,128 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: one part of this player's contact sheet (WP_PictureDesk.SendSheet). The client opens the sheet once
+	//! every part of sheetId is in.
+	void WP_SendContactSheetPart(int sheetId, int part, int partCount, string data)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.ReceivePart(sheetId, part, partCount, data);
+			return;
+		}
+
+		Rpc(RpcDo_WP_ContactSheetPart, sheetId, part, partCount, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_ContactSheetPart(int sheetId, int part, int partCount, string data)
+	{
+		WP_ContactSheetUI.ReceivePart(sheetId, part, partCount, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a short message from the picture desk instead of a sheet (e.g. nothing filed yet).
+	void WP_SendContactSheetNotice(string text)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.ShowNotice(text);
+			return;
+		}
+
+		Rpc(RpcDo_WP_ContactSheetNotice, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_ContactSheetNotice(string text)
+	{
+		WP_ContactSheetUI.ShowNotice(text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: pick photoId as a select (pick true) or drop it. The server decides (WP_PictureDesk.HandleSelect).
+	void WP_SendSelect(int photoId, bool pick)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_PictureDesk.Get().HandleSelect(GetPlayerId(), photoId, pick);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_Select, photoId, pick);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_Select(int photoId, bool pick)
+	{
+		WP_PictureDesk.Get().HandleSelect(GetPlayerId(), photoId, pick);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the outcome of a pick or drop. result is a WP_ESelectResult.
+	void WP_SendSelectResult(int photoId, int selectedById, int result, int selectsUsed)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.OnSelectResult(photoId, selectedById, result, selectsUsed);
+			return;
+		}
+
+		Rpc(RpcDo_WP_SelectResult, photoId, selectedById, result, selectsUsed);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_SelectResult(int photoId, int selectedById, int result, int selectsUsed)
+	{
+		WP_ContactSheetUI.OnSelectResult(photoId, selectedById, result, selectsUsed);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: write a caption for photoId (empty goes back to the automatic one). The server decides
+	//! (WP_PictureDesk.HandleCaption).
+	void WP_SendCaption(int photoId, string text)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_PictureDesk.Get().HandleCaption(GetPlayerId(), photoId, text);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_Caption, photoId, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_Caption(int photoId, string text)
+	{
+		WP_PictureDesk.Get().HandleCaption(GetPlayerId(), photoId, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the outcome of a caption. caption is the player's caption now stored (empty = automatic).
+	void WP_SendCaptionResult(int photoId, string caption, int result)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+			return;
+		}
+
+		Rpc(RpcDo_WP_CaptionResult, photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_CaptionResult(int photoId, string caption, int result)
+	{
+		WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool WP_IsAuthority()
 	{
 		return !Replication.IsRunning() || Replication.IsServer();

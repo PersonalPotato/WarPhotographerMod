@@ -94,6 +94,17 @@ class WP_Settings
 	float m_fSuppressionPerEvent = 0.25;
 	//! Suppression lost per second.
 	float m_fSuppressionDecay = 0.4;
+	//! Autofocus only runs while the focus button is held (focus, let go, reframe). Off = always focusing on the
+	//! centre of the frame while raised.
+	bool m_bAutofocusNeedsButton = true;
+	//! How fast autofocus moves the lens to a new distance (per second; higher = snappier).
+	float m_fAutofocusRate = 6;
+	//! A locked character subject is focused (and bracketed) this far below eye height, about the chest, in metres.
+	float m_fFocusSubjectChestDrop = 0.35;
+	//! Server takes the focus distance the photographer's lens was at, so focus-and-reframe works. The server can't
+	//! see where the lens was focused; a cheat could claim perfect focus, which only affects the Technical score.
+	//! Off = the server measures the centre of the frame at the shutter.
+	bool m_bTrustClientFocus = true;
 
 	// --- Photo look: what the exposure settings do to the picture (owned by Camera, WP_PhotoLook) ---
 	//! Show exposure, depth of field, slow-shutter blur and grain in the raised viewfinder, the way the photo comes out.
@@ -114,8 +125,6 @@ class WP_Settings
 	bool m_bLookDepthOfField = true;
 	//! Multiplier on the focal length handed to the depth-of-field shader (calibration: more = shallower).
 	float m_fLookDofScale = 1.0;
-	//! How fast the viewfinder's autofocus moves to a new distance (per second; higher = snappier).
-	float m_fLookAutofocusRate = 6;
 	//! Slow-shutter blur: rotation-blur power per 1/60 s of shutter time, and its cap.
 	float m_fLookBlurPerSixtieth = 0.35;
 	float m_fLookBlurMax = 1.2;
@@ -179,6 +188,28 @@ class WP_Settings
 	int m_iMaxPressSlotsPerFaction = 3;
 	//! Factions whose arsenals get the press vest, camera and film rolls.
 	ref array<string> m_aPressArsenalFactions = {"US", "USSR", "FIA"};
+
+	// --- Contact sheet and selects (added by Filing) ---
+	//! Photos each player may pick as selects for the front page per round. They can swap picks at any press point.
+	int m_iMaxSelects = 5;
+	//! Only selects can make the front page. If nobody picked anything all round, every filed photo is eligible,
+	//! so a round where nobody opened the contact sheet still gets a page.
+	bool m_bFrontPageSelectsOnly = true;
+	//! Open the contact sheet for the filer as soon as their film is filed.
+	bool m_bOpenContactSheetOnFiling = true;
+	//! Show scores and the breakdown on the contact sheet. Off makes picking a judgement call (playtest lever).
+	bool m_bContactSheetShowScores = true;
+	//! Picks only count while the player stands within this many metres of a press point. 0 or less: anywhere.
+	float m_fContactSheetRange = 8;
+	//! Let players pick repeat frames (the spare shots of a burst, which score nothing).
+	bool m_bAllowRepeatSelects = false;
+	//! Frames per RPC when the server sends a contact sheet, to keep each message small.
+	int m_iContactSheetFramesPerPart = 8;
+	//! Players may write their own captions on the contact sheet. They show on everyone's front page, so a server
+	//! that doesn't want free text can turn this off; photos then use the automatic caption.
+	bool m_bPlayerCaptions = true;
+	//! Longest caption a player may write, in characters.
+	int m_iMaxCaptionLength = 100;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

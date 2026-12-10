@@ -13,6 +13,7 @@ All script lives under `scripts/Game/WarPhotographer/`, one folder per module. E
 | Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
 | UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
 | GameMode | `GameMode/` | Round-level server logic: `WP_FrontPageDesk` sends the front page to every player at round end and collects their votes | UI (page data), Filing (gallery), Network |
+| Debug | `Debug/` | `WP_SelfTest`, the automated in-game smoke test (diag builds and `-wpSelfTest` only) | calls each module's own test file |
 
 Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
@@ -24,18 +25,26 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.
 5. `SCR_PlayerController.WP_SendShutterResult` → `WP_PhotoFeedback.ShowShutterResult` on the photographer's client.
 
+## Contact sheet flow
+
+1. Server: `WP_PressPointComponent.FileFilm` files the rolls, then `WP_PictureDesk.SendSheet` sends the filer their contact sheet in parts (`SCR_PlayerController.WP_SendContactSheetPart`). "Review contact sheet" at a press point does the same later.
+2. Client: `WP_ContactSheetUI.ReceivePart` reassembles the `WP_ContactSheet` and opens the screen.
+3. A pick or drop goes to the server with `WP_SendSelect`; `WP_PictureDesk.HandleSelect` applies the rules, writes `m_iSelectedById` on the gallery record and answers with `WP_SendSelectResult`.
+
 ## Front page flow
 
 1. Server: `WP_FrontPageDesk` listens to `SCR_BaseGameMode.GetOnGameModeEnd` (hooked from `WP_PhotoStore.EnsureHooked`, so it runs on dedicated servers too).
-2. At round end it composes the page (`WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
+2. At round end it composes the page from the selects (`WP_PictureDesk.GetFrontPageCandidates`, then `WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
 3. Each client shows it through `WP_FrontPageUI.ShowFromWire`. Single player and a listen host take the same path without the RPC.
 4. A vote goes back with `SCR_PlayerController.WP_SendFrontPageVote` to `WP_FrontPageDesk.HandleVote`: one vote per player, and the counts are saved on the gallery records (`m_iFrontPageVotes`).
 
 ## Rules for parallel work
 
+The full rules for agents (git, the shared PC checkout, testing, Enforce Script gotchas) are in [AGENTS.md](../AGENTS.md).
+
 - Stay inside your module's folder. If you need a change in another module, keep it to a small, named API addition and say so in the PR.
 - `Core/WP_Types.c` and `Core/WP_PhotoRecord.c` are shared: add fields and enum values at the end, don't rename or reorder.
-- Use `modded class` only in `Network/` (and later in a game-mode layer), and keep each modded class thin.
+- Keep each `modded class` thin and in the module that owns the behaviour (today Network, Snapshot, Loadout and Debug).
 - Tunables go in `WP_Settings`, not as literals in module code.
 - Singletons reset themselves when the world changes, because statics survive between Workbench play sessions.
 

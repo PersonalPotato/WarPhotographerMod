@@ -10,14 +10,19 @@
 // controller (Network module). Also owns the hand-held state: mounted lens and lens changes, exposure mode and values,
 // the film advance lever, and sway / suppression shake (WP_CameraShake).
 //
-// Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
-//   right mouse                 raise to the eye (aim down sights)
-//   left mouse (raised)         shutter
-//   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
-//   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
-//   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
-//   fire mode, hold             change to the next carried lens (about 3 s, can't shoot meanwhile)
-//   zoom in / zoom out (raised) change that value
+// Controls while the camera is in hand (docs/CAMERA.md has the table; WP_ actions are defined in
+// Configs/System/chimeraInputCommon.conf and can be rebound in the game's control settings; the action names are
+// attributes here, so a prefab can point at others):
+//   right mouse / LT               raise to the eye (aim down sights)
+//   left mouse / RT (raised)       shutter
+//   R / X, tap                     work the film advance lever (needed after every shot); on an empty roll, change film
+//   R / X, hold                    change film early, leaving a part-used roll to file (about 4 s, can't shoot)
+//   V / d-pad right                exposure mode: Auto -> Aperture priority -> Shutter priority -> Manual -> Auto
+//   N / d-pad left, tap            pick which value the wheel changes (only Manual has two: shutter or aperture)
+//   H, or N / d-pad left held      change to the next carried lens (about 3 s, can't shoot meanwhile)
+//   mouse wheel / d-pad up, down   change the selected value (raised)
+//   middle mouse / R3, hold        autofocus on the centre of the frame; let go and the focus stays there, so you can
+//   (raised)                       focus on a subject and then reframe (WP_CameraFocus)
 //
 // The film in the camera is a WP_FilmRollComponent item in the photographer's inventory, marked loaded by the Filing
 // module (WP_FilmRollComponent.FindLoadedRoll). The first shot loads a spare on its own (the camera comes loaded);
@@ -50,7 +55,7 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: WP_EExposureMode.AUTO.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Exposure mode at spawn", enums: ParamEnumArray.FromEnum(WP_EExposureMode), category: "WarPhotographer")]
 	protected WP_EExposureMode m_eExposureMode;
 
-	[Attribute(defvalue: "5.6", desc: "Aperture at spawn (f-number), used in Manual", params: "1.4 22 0.1", category: "WarPhotographer")]
+	[Attribute(defvalue: "5.6", desc: "Aperture at spawn (f-number), used in Manual and Aperture priority", params: "1.4 22 0.1", category: "WarPhotographer")]
 	protected float m_fAperture;
 
 	[Attribute(defvalue: "0.004", desc: "Shutter speed at spawn in seconds (0.004 = 1/250), used in Manual and Shutter priority", params: "0.0005 1 0.0001", category: "WarPhotographer")]
@@ -65,17 +70,35 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early", category: "WarPhotographer Input")]
 	protected string m_sActionAdvance;
 
-	[Attribute(defvalue: "CharacterFireMode", desc: "Input action: tap (raised) = select which exposure value to change, hold = change lens", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraSetting", desc: "Input action: tap = select which exposure value the adjust input changes, hold = change lens", category: "WarPhotographer Input")]
 	protected string m_sActionSelectSetting;
 
-	[Attribute(defvalue: "WeaponOpticsZoomIn", desc: "Input action (raised): exposure value up", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraMode", desc: "Input action: next exposure mode (Auto, Aperture priority, Shutter priority, Manual)", category: "WarPhotographer Input")]
+	protected string m_sActionMode;
+
+	[Attribute(defvalue: "WP_CameraLens", desc: "Input action: change to the next carried lens", category: "WarPhotographer Input")]
+	protected string m_sActionLens;
+
+	[Attribute(defvalue: "WP_CameraRaisedContext", desc: "Input context the camera activates every frame while raised; holds the adjust actions so the wheel changes exposure instead of movement speed", category: "WarPhotographer Input")]
+	protected string m_sAdjustContext;
+
+	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up, one step per press (gamepad d-pad up)", category: "WarPhotographer Input")]
 	protected string m_sActionValueUp;
 
-	[Attribute(defvalue: "WeaponOpticsZoomOut", desc: "Input action (raised): exposure value down", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down, one step per press (gamepad d-pad down)", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
+
+	[Attribute(defvalue: "WP_CameraWheelUp", desc: "Input action (raised), polled every frame: mouse wheel up, one step per notch", category: "WarPhotographer Input")]
+	protected string m_sActionWheelUp;
+
+	[Attribute(defvalue: "WP_CameraWheelDown", desc: "Input action (raised), polled every frame: mouse wheel down, one step per notch", category: "WarPhotographer Input")]
+	protected string m_sActionWheelDown;
 
 	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
 	protected string m_sActionShutter;
+
+	[Attribute(defvalue: "WP_CameraFocus", desc: "Input action (raised): hold to autofocus on the centre of the frame; let go to keep that focus", category: "WarPhotographer Input")]
+	protected string m_sActionFocus;
 
 	//! Whoever carries the camera (updated every frame), and whether it is drawn and raised.
 	protected IEntity m_CharacterOwner;
@@ -105,6 +128,21 @@ class WP_CameraComponent : ScriptComponent
 	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
 	protected float m_fReadyTime;
 
+	//! Client: where the lens is focused (metres, -1 = not yet), where autofocus is heading, and the focus button.
+	protected float m_fFocusDistance = -1;
+	protected float m_fFocusTarget = -1;
+	protected float m_fNextFocusTraceMs;
+	protected bool m_bFocusHeld;
+
+	//! Client: the character or vehicle autofocus locked on to; focus follows it while it stays locked.
+	protected IEntity m_FocusSubject;
+
+	//! Client: mouse wheel edge detection. A direction is armed once its value has dropped back to (near) zero.
+	protected bool m_bWheelUpArmed = true;
+	protected bool m_bWheelDownArmed = true;
+	protected static const float WHEEL_STEP_THRESHOLD = 0.5;
+	protected static const float WHEEL_REARM_THRESHOLD = 0.2;
+
 	//! Client: exposure state (mode, selected value, stops).
 	protected ref WP_ExposureState m_Exposure = new WP_ExposureState();
 
@@ -113,7 +151,6 @@ class WP_CameraComponent : ScriptComponent
 	protected float m_fSuppression;			//!< 0-1
 	protected float m_fLastTickTime = -1;	//!< world time in ms
 	protected vector m_vLastTickPos;
-	protected float m_fLastValueInputTime;	//!< world time in ms, for repeat on held inputs
 	protected bool m_bInputsHooked;
 	protected bool m_bTicking;
 
@@ -121,7 +158,9 @@ class WP_CameraComponent : ScriptComponent
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnShutterFired;
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnCameraStateChanged;
 
-	protected static const float VALUE_REPEAT_MS = 180;
+	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
+	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
+	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
 	protected static const float SUPPRESSION_POLL_WINDOW_MS = 250;
 
 	//------------------------------------------------------------------------------------------------
@@ -224,6 +263,24 @@ class WP_CameraComponent : ScriptComponent
 
 		if (raised != m_bFocused)
 			OnRaisedChanged(raised);
+
+		// While at the eye, turn on the camera's own input context (Configs/System/chimeraInputCommon.conf). It sits
+		// above the movement context, so the wheel adjusts exposure instead of movement speed. Contexts have to be
+		// asked for every frame.
+		if (m_bFocused && m_bInputsHooked && !m_sAdjustContext.IsEmpty())
+		{
+			InputManager input = GetGame().GetInputManager();
+			if (input)
+			{
+				input.ActivateContext(m_sAdjustContext);
+				PollWheel(input);
+			}
+		}
+		else
+		{
+			m_bWheelUpArmed = true;
+			m_bWheelDownArmed = true;
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -267,12 +324,12 @@ class WP_CameraComponent : ScriptComponent
 			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
 			StartShake();
 			StartTick();
-			ShowStatusHint();
 		}
 		else
 		{
 			StopShake();
 			StopTick();
+			m_FocusSubject = null;
 		}
 
 		GetOnFocusChanged().Invoke(this, enable);
@@ -370,7 +427,10 @@ class WP_CameraComponent : ScriptComponent
 		request.m_fAspect = WP_LensData.FRAME_ASPECT;
 		request.m_eLens = m_eLens;
 		request.m_eExposureMode = GetExposureMode();
-		request.m_fFocusDistance = MeasureFocusDistance(mat);
+		// The lens stays where it was focused (focus, then reframe); a camera never focused yet measures now.
+		request.m_fFocusDistance = m_fFocusDistance;
+		if (request.m_fFocusDistance < 0)
+			request.m_fFocusDistance = MeasureFocusDistance(mat, camera.GetVerticalFOV());
 		request.m_fAperture = GetAperture();
 		request.m_fShutterSpeed = GetShutterSpeed();
 		request.m_iIso = GetIso();
@@ -389,18 +449,152 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Autofocus: distance to whatever sits under the centre of the frame.
-	protected float MeasureFocusDistance(vector mat[4])
+	// Autofocus
+	//------------------------------------------------------------------------------------------------
+	//! Distance to the nearest thing in the focus area of the view (WP_Autofocus).
+	protected float MeasureFocusDistance(vector mat[4], float verticalFov)
 	{
-		TraceParam trace = new TraceParam();
-		trace.Start = mat[3];
-		trace.End = mat[3] + mat[2] * 1000;
-		trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-		trace.LayerMask = EPhysicsLayerPresets.Projectile;
-		trace.Exclude = m_CharacterOwner;
+		array<IEntity> exclude = {GetOwner()};
+		if (m_CharacterOwner)
+			exclude.Insert(m_CharacterOwner);
 
-		float fraction = GetGame().GetWorld().TraceMove(trace, null);
-		return fraction * 1000;
+		return WP_Autofocus.Measure(mat, verticalFov, exclude);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does autofocus keep a lock on a subject right now? While the focus button is held, or always with
+	//! m_bAutofocusNeedsButton off. Letting go of the button keeps the focus distance but drops the subject.
+	protected bool IsTrackingSubject()
+	{
+		return m_bFocused && (m_bFocusHeld || !WP_Settings.Get().m_bAutofocusNeedsButton);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The character or vehicle autofocus is locked on to, or null. Locked when the focus area finds one; dropped when
+	//! the focus button is let go, the camera comes down, or the subject dies, is deleted or leaves the frame.
+	IEntity GetFocusSubject()
+	{
+		return m_FocusSubject;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! World point to focus on and draw the brackets at for the locked subject (chest, or vehicle centre).
+	//! Only meaningful while GetFocusSubject() is not null.
+	vector GetFocusSubjectPoint()
+	{
+		if (!m_FocusSubject)
+			return vector.Zero;
+
+		return WP_Autofocus.GetSubjectPoint(m_FocusSubject);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Is autofocus driving the lens right now? While the focus button is held, always on with
+	//! m_bAutofocusNeedsButton off, and once on a camera that has never been focused.
+	bool IsAutofocusing()
+	{
+		if (!m_bFocused)
+			return false;
+
+		return m_bFocusHeld || !WP_Settings.Get().m_bAutofocusNeedsButton || m_fFocusDistance < 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Autofocus has arrived at what is in the focus area (the viewfinder brackets go green).
+	bool IsFocusLocked()
+	{
+		if (!IsAutofocusing() || m_fFocusDistance < 0 || m_fFocusTarget < 0)
+			return false;
+
+		float ratio = Math.Max(m_fFocusDistance, 0.1) / Math.Max(m_fFocusTarget, 0.1);
+		return Math.AbsFloat(Math.Log2(ratio)) < FOCUS_LOCK_TOLERANCE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the lens is focused, in metres; -1 if it has never been focused.
+	float GetFocusDistance()
+	{
+		return m_fFocusDistance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Press or release the focus button. The input does this; the self-test calls it directly.
+	void SetFocusButton(bool held)
+	{
+		m_bFocusHeld = held;
+		m_fNextFocusTraceMs = 0;
+		if (!held)
+			m_FocusSubject = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client, every frame while raised: trace the focus area every FOCUS_TRACE_INTERVAL_MS and ease the lens there
+	//! in distance ratio (log space), so near and far moves take the same time, like a focus motor.
+	protected void UpdateAutofocus(float timeSlice)
+	{
+		if (!IsAutofocusing())
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now >= m_fNextFocusTraceMs || m_fFocusTarget < 0)
+		{
+			CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+			if (!view)
+				return;
+
+			vector mat[4];
+			view.GetWorldCameraTransform(mat);
+			float verticalFov = view.GetVerticalFOV();
+			m_fFocusTarget = UpdateFocusTarget(mat, verticalFov);
+			m_fNextFocusTraceMs = now + FOCUS_TRACE_INTERVAL_MS;
+		}
+
+		if (m_fFocusDistance < 0)
+		{
+			m_fFocusDistance = m_fFocusTarget;
+			return;
+		}
+
+		float blend = 1 - Math.Pow(2, -timeSlice * WP_Settings.Get().m_fAutofocusRate);
+		float logFocus = Math.Lerp(Math.Log2(Math.Max(m_fFocusDistance, 0.1)), Math.Log2(Math.Max(m_fFocusTarget, 0.1)), blend);
+		m_fFocusDistance = Math.Pow(2, logFocus);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where autofocus should head: the locked subject while there is one and it is still in the frame, otherwise the
+	//! focus area (which locks on to a new subject if it finds one).
+	protected float UpdateFocusTarget(vector mat[4], float verticalFov)
+	{
+		bool tracking = IsTrackingSubject();
+		if (!tracking)
+			m_FocusSubject = null;
+
+		if (m_FocusSubject)
+		{
+			if (!WP_Autofocus.IsSubjectAlive(m_FocusSubject))
+			{
+				m_FocusSubject = null;
+			}
+			else
+			{
+				vector point = WP_Autofocus.GetSubjectPoint(m_FocusSubject);
+				if (WP_Autofocus.IsInFrame(mat, verticalFov, point))
+					return Math.Clamp(vector.Distance(mat[3], point), WP_Autofocus.MIN_DISTANCE, WP_Autofocus.RANGE);
+
+				m_FocusSubject = null;
+			}
+		}
+
+		array<IEntity> exclude = {GetOwner()};
+		if (m_CharacterOwner)
+			exclude.Insert(m_CharacterOwner);
+
+		IEntity subject;
+		float distance = WP_Autofocus.MeasureWithSubject(mat, verticalFov, exclude, subject);
+		if (tracking && subject && WP_Autofocus.IsSubjectAlive(subject))
+			m_FocusSubject = subject;
+
+		return distance;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -495,7 +689,7 @@ class WP_CameraComponent : ScriptComponent
 		if (m_bFocused)
 			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
 
-		ShowStatusHint();
+		ShowHint(string.Format("%1 lens on.", WP_LensData.GetName(m_eLens)), 1.5);
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -652,8 +846,27 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void SelectNextSetting()
 	{
+		WP_EExposureSetting before = m_Exposure.m_eSelected;
 		m_Exposure.SelectNext();
-		ShowStatusHint();
+		if (m_Exposure.m_eSelected == before)
+		{
+			// Auto and the priority modes have one value (or none) to set; say so rather than do nothing.
+			if (m_Exposure.m_eMode == WP_EExposureMode.AUTO)
+				ShowHint("Auto sets shutter and aperture. Press the mode button for more control.", 2.5);
+			return;
+		}
+
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mode button: Auto -> Aperture priority -> Shutter priority -> Manual -> Auto. Works with the camera lowered too.
+	void CycleExposureMode()
+	{
+		m_Exposure.CycleMode(m_eLens);
+		if (!m_bFocused)
+			ShowHint(WP_Exposure.FormatMode(m_Exposure.m_eMode), 1.5);
+
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -663,11 +876,6 @@ class WP_CameraComponent : ScriptComponent
 		if (!m_Exposure.Step(direction, m_eLens))
 			return;
 
-		// A mode change can make the selected value read-only (e.g. Manual -> Auto).
-		if (!m_Exposure.IsEditable(m_Exposure.m_eSelected))
-			m_Exposure.m_eSelected = WP_EExposureSetting.MODE;
-
-		ShowStatusHint();
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -687,9 +895,13 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
-		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		input.AddActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+		input.AddActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
+		input.AddActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
+		input.AddActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
+		input.AddActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
+		input.AddActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
 		m_bInputsHooked = true;
 	}
 
@@ -707,15 +919,32 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
-			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
+			input.RemoveActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
+			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
+			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
+			input.RemoveActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
 		}
 
 		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
 		GetGame().GetCallqueue().Remove(OnSelectHeld);
 		m_bAdvanceHeld = false;
 		m_bSelectHeld = false;
+		m_bFocusHeld = false;
 		m_bInputsHooked = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFocusDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		SetFocusButton(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFocusUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		SetFocusButton(false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -791,8 +1020,7 @@ class WP_CameraComponent : ScriptComponent
 		// Released before the hold time: a tap, so pick the next exposure value.
 		m_bSelectHeld = false;
 		GetGame().GetCallqueue().Remove(OnSelectHeld);
-		if (m_bFocused)
-			SelectNextSetting();
+		SelectNextSetting();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -806,30 +1034,65 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void OnModeDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		CycleExposureMode();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLensDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		StartLensSwap();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OnValueUp(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, 1);
+		HandleValueInput(1);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnValueDown(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, -1);
+		HandleValueInput(-1);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mouse wheel ticks and held gamepad buttons both arrive as values; step at most every VALUE_REPEAT_MS.
-	protected void HandleValueInput(float value, int direction)
+	//! Mouse wheel, every frame while raised: one step each time a direction's value rises past the threshold, and
+	//! not again until it has dropped back near zero. Listeners didn't work for the wheel: VALUE fired every frame
+	//! while the value lingered (one scroll ran to the end of the range), and DOWN fired once per raise.
+	protected void PollWheel(InputManager input)
 	{
-		if (!m_bFocused || Math.AbsFloat(value) < 0.5)
-			return;
+		m_bWheelUpArmed = PollWheelDirection(input, m_sActionWheelUp, m_bWheelUpArmed, 1);
+		m_bWheelDownArmed = PollWheelDirection(input, m_sActionWheelDown, m_bWheelDownArmed, -1);
+	}
 
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now - m_fLastValueInputTime < VALUE_REPEAT_MS)
-			return;
+	//------------------------------------------------------------------------------------------------
+	//! Returns the new armed state for one wheel direction.
+	protected bool PollWheelDirection(InputManager input, string action, bool armed, int direction)
+	{
+		if (action.IsEmpty())
+			return armed;
 
-		m_fLastValueInputTime = now;
-		StepSelectedSetting(direction);
+		float value = Math.AbsFloat(input.GetActionValue(action));
+		if (armed && value >= WHEEL_STEP_THRESHOLD)
+		{
+			HandleValueInput(direction);
+			return false;
+		}
+
+		if (!armed && value <= WHEEL_REARM_THRESHOLD)
+			return true;
+
+		return armed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One step per d-pad press (DOWN edge).
+	protected void HandleValueInput(int direction)
+	{
+		if (m_bFocused)
+			StepSelectedSetting(direction);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -885,6 +1148,7 @@ class WP_CameraComponent : ScriptComponent
 		m_fLastTickTime = now;
 		UpdateSuppression(timeSlice);
 		UpdateShakeInputs(timeSlice);
+		UpdateAutofocus(timeSlice);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -978,30 +1242,6 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void ShowStatusHint()
-	{
-		string selected = typename.EnumToString(WP_EExposureSetting, m_Exposure.m_eSelected);
-		float meter = -m_Exposure.GetExposureError(m_eLens); // + = more light than needed
-		string text = string.Format("%1 lens | %2\n%3  %4  ISO %5\nAdjusting: %6 | meter %7 EV",
-			WP_LensData.GetName(m_eLens),
-			WP_Exposure.FormatMode(GetExposureMode()),
-			WP_Exposure.FormatShutter(GetShutterSpeed()),
-			WP_Exposure.FormatAperture(GetAperture()),
-			GetIso(),
-			selected,
-			meter.ToString(-1, 1));
-
-		int framesLeft = GetFramesLeftClient();
-		if (framesLeft >= 0)
-			text += string.Format("\nFrames left: %1", framesLeft);
-
-		if (!m_bFilmAdvanced)
-			text += "\nWind the film on.";
-
-		ShowHint(text, 2.5);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	// Server-side frame count
 	//------------------------------------------------------------------------------------------------
 	//! Server: is there a frame to shoot? The photo itself lands on the loaded roll through WP_PhotoStore.AddUnfiled.
@@ -1051,7 +1291,7 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Shutter speed in use (seconds), resolved for Auto.
+	//! Shutter speed in use (seconds), resolved for Auto and Aperture priority.
 	float GetShutterSpeed()
 	{
 		return m_Exposure.GetShutterSpeed(m_eLens);
