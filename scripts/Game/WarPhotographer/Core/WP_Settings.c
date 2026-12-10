@@ -95,6 +95,44 @@ class WP_Settings
 	//! Suppression lost per second.
 	float m_fSuppressionDecay = 0.4;
 
+	// --- Photo look: what the exposure settings do to the picture (owned by Camera, WP_PhotoLook) ---
+	//! Show exposure, depth of field, slow-shutter blur and grain in the raised viewfinder, the way the photo comes out.
+	bool m_bLookEnabled = true;
+	//! Brightness change per stop of exposure error. 1 = true to life.
+	float m_fLookExposureScale = 1.0;
+	//! Most the picture is brightened or darkened, in stops.
+	float m_fLookMaxEv = 4.0;
+	//! How fast the brightness follows a settings change (per second; higher = snappier).
+	float m_fLookExposureRate = 14;
+	//! Colour lost per stop over (washed out) or under (murky), 0-1.
+	float m_fLookSaturationPerStop = 0.1;
+	//! Contrast lost per stop under and gained per stop over. Off: in the PC test a lower contrast lifted the blacks
+	//! and made under-exposure look milky grey instead of dark, and the engine's exposure already clips highlights.
+	float m_fLookContrastPerStopUnder = 0;
+	float m_fLookContrastPerStopOver = 0;
+	//! Depth of field from the lens, aperture and autofocus distance.
+	bool m_bLookDepthOfField = true;
+	//! Multiplier on the focal length handed to the depth-of-field shader (calibration: more = shallower).
+	float m_fLookDofScale = 1.0;
+	//! How fast the viewfinder's autofocus moves to a new distance (per second; higher = snappier).
+	float m_fLookAutofocusRate = 6;
+	//! Slow-shutter blur: rotation-blur power per 1/60 s of shutter time, and its cap.
+	float m_fLookBlurPerSixtieth = 0.35;
+	float m_fLookBlurMax = 1.2;
+	//! Film grain at ISO 100 and ISO 1600 (in between by stops), and extra grain per stop under-exposed.
+	float m_fLookGrainIso100 = 0.02;
+	float m_fLookGrainIso1600 = 0.22;
+	float m_fLookGrainPerStopUnder = 0.25;
+	//! Grain size at ISO 100 and ISO 1600.
+	float m_fLookGrainSizeIso100 = 1.0;
+	float m_fLookGrainSizeIso1600 = 2.4;
+	//! Post-process slots (0-19, lower renders first). Vanilla uses 2, 4-10, 16 and 19; change these if a world's
+	//! own effects sit here.
+	int m_iLookPriorityDof = 11;
+	int m_iLookPriorityBlur = 12;
+	int m_iLookPriorityColors = 13;
+	int m_iLookPriorityGrain = 14;
+
 	// --- Viewfinder and front page (owned by UI) ---
 	//! Faint rule-of-thirds grid on the focusing screen.
 	bool m_bViewfinderGrid = false;
@@ -113,6 +151,11 @@ class WP_Settings
 	int m_iFrontPageSupporting = 4;
 	//! Newspaper name on the front page.
 	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
+	//! Show the front page at round end even when nothing was filed (it then says so).
+	bool m_bFrontPageShowEmpty = true;
+	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
+	//! in milliseconds.
+	int m_iFrontPageDelayMs = 1500;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.

@@ -12,6 +12,7 @@ All script lives under `scripts/Game/WarPhotographer/`, one folder per module. E
 | Filing | `Filing/` | `WP_PhotoStore` (prototype stand-in), then film roll item, press point, gallery, Public Support, JSON persistence | Core |
 | Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
 | UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
+| GameMode | `GameMode/` | Round-level server logic: `WP_FrontPageDesk` sends the front page to every player at round end and collects their votes | UI (page data), Filing (gallery), Network |
 
 Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
@@ -22,6 +23,13 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 3. `WP_PhotoService.HandleShutter` validates (rate limit, camera held, camera near eyes, FOV within the lens range, frames left).
 4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.
 5. `SCR_PlayerController.WP_SendShutterResult` → `WP_PhotoFeedback.ShowShutterResult` on the photographer's client.
+
+## Front page flow
+
+1. Server: `WP_FrontPageDesk` listens to `SCR_BaseGameMode.GetOnGameModeEnd` (hooked from `WP_PhotoStore.EnsureHooked`, so it runs on dedicated servers too).
+2. At round end it composes the page (`WP_FrontPage.Compose`) and calls `SCR_PlayerController.WP_SendFrontPage` for every connected player.
+3. Each client shows it through `WP_FrontPageUI.ShowFromWire`. Single player and a listen host take the same path without the RPC.
+4. A vote goes back with `SCR_PlayerController.WP_SendFrontPageVote` to `WP_FrontPageDesk.HandleVote`: one vote per player, and the counts are saved on the gallery records (`m_iFrontPageVotes`).
 
 ## Rules for parallel work
 
