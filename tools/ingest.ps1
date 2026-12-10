@@ -10,6 +10,8 @@
 #   2. Registers and builds the textures (WP_RegisterResourcesPlugin), retrying any whose .edds didn't appear.
 #   3. Rewrites path-only texture references in the .emat files with the new GUIDs (check_assets.py --fix-refs).
 #   4. Registers and builds the rest (materials, models, animations, prefabs), retrying the same way.
+#   4b. Fixes model settings Workbench's defaults get wrong (skinning off on models with bones, a missing collider
+#      material) with check_assets.py --fix-meta, and rebuilds those models.
 #   5. Checks the result: every model's .xob has geometry, the Workbench log has no "Collider is not valid" or import
 #      errors, check_assets.py passes. Then lists the files to commit.
 # Close Workbench first: a second Workbench on the same project fights over the resource database.
@@ -22,6 +24,7 @@ param(
     [string]$Python,
     [int]$Retries = 4,
     [int]$StallSec = 180,
+    [string]$Physmat = "{439C1A3B5A3C7EE6}Common/Materials/Physics/metal.physmat",
     [switch]$Force,
     [switch]$SkipBlenderCheck
 )
@@ -192,11 +195,22 @@ function Close-OurWorkbench($p) {
     if (-not $p.WaitForExit(15000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $null = $p.WaitForExit(10000) }
 }
 
-function Invoke-Register($batch, $label) {
-    # Every file goes into the first run (new or changed); later runs retry only files still not built.
+function Test-Rebuilt($file, $since) {
+    # With $since (file -> time before the rebuild): its output has been written again since then.
+    if (-not $since) { return Test-Done $file }
+    $out = Get-Output $file
+    if (-not $out -or -not (Test-Path $out)) { return $false }
+    return (Get-Item $out).LastWriteTime -gt $since[$file]
+}
+
+function Invoke-Register($batch, $label, $since = $null) {
+    # Every file goes into the first run (new or changed); later runs retry only files still not built. With $since
+    # (a forced rebuild of registered files) "built" means the output was rewritten after that time.
     $runs = [Math]::Max($Retries, $batch.Count + 1)
     for ($run = 1; $run -le $runs; $run++) {
-        if ($run -eq 1) { $left = @($batch) } else { $left = @($batch | Where-Object { -not (Test-Built $_) }) }
+        if ($run -eq 1) { $left = @($batch) }
+        elseif ($since) { $left = @($batch | Where-Object { -not (Test-Rebuilt $_ $since) }) }
+        else { $left = @($batch | Where-Object { -not (Test-Built $_) }) }
         if ($left.Count -eq 0) { return }
         Say "`n== $label, run $run ($($left.Count) files)" Cyan
         $list = ($left | ForEach-Object { $_ -replace '\\', '/' }) -join ";"
@@ -211,14 +225,15 @@ function Invoke-Register($batch, $label) {
         while (-not $p.HasExited) {
             Start-Sleep -Milliseconds 1500
             if ($fbxLeft.Count -gt 0) { $null = Invoke-ImportPrompt $p.Id $answer }
-            $built = @($left | Where-Object { Test-Done $_ }).Count
+            $built = @($left | Where-Object { Test-Rebuilt $_ $since }).Count
             if ($built -ne $lastCount) { $lastCount = $built; $lastChange = Get-Date; Say "  built $built of $($left.Count)" }
             if ($built -eq $left.Count) { Start-Sleep -Seconds 5; break }  # let the last file finish writing
             if (((Get-Date) - $lastChange).TotalSeconds -gt $StallSec) { Say "  nothing new for $StallSec s: closing this run" Yellow; break }
         }
         Close-OurWorkbench $p
     }
-    $left = @($batch | Where-Object { -not (Test-Built $_) })
+    if ($since) { $left = @($batch | Where-Object { -not (Test-Rebuilt $_ $since) }) }
+    else { $left = @($batch | Where-Object { -not (Test-Built $_) }) }
     if ($left.Count -gt 0) {
         $left | ForEach-Object { Say ("  not built: " + $_.Substring($addon.Length + 1)) Red }
         Fail "$($left.Count) files still not built after $runs runs. Check the Workbench log (listed below) for why."
@@ -245,6 +260,23 @@ if ($rest.Count -gt 0) {
     Invoke-Register $rest "Materials, models, animations and the rest"
 }
 
+# --- 4b. model settings Workbench's defaults get wrong, then rebuild those models ----------------------------------------
+# A new model's .meta lacks ExportSkinning/ExportSceneHierarchy (the bones are dropped) and gives colliders the
+# non-existent material/metal.gamemat. check_assets.py --fix-meta corrects both (metal.physmat unless -Physmat), and the
+# models it touched are built again.
+$resourceErrorsSince = $started
+$changedList = Join-Path $env:TEMP "wp_ingest_changed.txt"
+Say "`n== Model settings" Cyan
+$null = Invoke-Python @("--fix-meta", "--quiet", "--physmat", $Physmat, "--changed-list", $changedList)
+$changedFbx = @()
+if (Test-Path $changedList) { $changedFbx = @(Get-Content $changedList | Where-Object { $_ } | ForEach-Object { Join-Path $addon ($_ -replace '/', '\') }) }
+if ($changedFbx.Count -gt 0) {
+    $since = @{}
+    foreach ($f in $changedFbx) { $since[$f] = (Get-Item (Get-Output $f)).LastWriteTime }
+    $resourceErrorsSince = Get-Date  # the first build's resource errors are the ones just fixed
+    Invoke-Register $changedFbx "Rebuild models with corrected settings" $since
+}
+
 # --- 5. check the result ----------------------------------------------------------------------------------------------
 Say "`n== Result" Cyan
 $problems = 0
@@ -262,7 +294,10 @@ $logs = foreach ($root in $logRoots) {
 $logs = @($logs | Sort-Object LastWriteTime)
 if ($logs.Count -eq 0) { Say "  No Workbench log found under $($logRoots -join ', '): check collider and import errors by hand." Yellow }
 foreach ($log in $logs) {
-    $hits = Select-String -Path $log.FullName -Pattern "Collider is not valid", "without geometry", "Convex is not", "WPREG (FAIL|TIMEOUT)" -ErrorAction SilentlyContinue
+    $patterns = @("Collider is not valid", "without geometry", "Convex is not", "WPREG (FAIL|TIMEOUT)")
+    # Wrong GUID/name for a resource (e.g. a missing collider material). Only from runs after the model settings fix.
+    if ($log.CreationTime -ge $resourceErrorsSince) { $patterns += "RESOURCES \(E\)" }
+    $hits = Select-String -Path $log.FullName -Pattern $patterns -ErrorAction SilentlyContinue
     foreach ($h in $hits) { Say "  LOG: $($h.Line.Trim())" Red; $problems++ }
 }
 

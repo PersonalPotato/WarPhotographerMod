@@ -9,7 +9,9 @@ PR 19 several Workbench round trips:
   * the same GUID in two .meta files;
   * a source with no built result: an .fbx with no .xob or .anm, a texture with no .edds, a .txa with no .anm;
   * a reference to one of our own files by path only, with no {GUID} (the material renders black), or with a GUID that
-    belongs to another file.
+    belongs to another file;
+  * a model .meta for an FBX with bones that lacks ExportSkinning 1 / ExportSceneHierarchy 1 (the bones are dropped);
+  * collider SurfaceProperties that aren't a .physmat (Workbench's default, material/metal.gamemat, doesn't exist).
 
 Usage:
   python tools/check_assets.py                 check the whole addon (exit 1 on any error)
@@ -17,6 +19,9 @@ Usage:
                                                GUID from their .meta (run after registering textures, before models)
   python tools/check_assets.py --fix-platforms  add the missing platforms to a .meta whose PC configuration is empty
                                                (prefabs, configs, materials); others must be re-registered
+  python tools/check_assets.py --fix-meta       set ExportSkinning/ExportSceneHierarchy on models with bones and replace
+                                               non-.physmat collider surfaces with --physmat (default metal); the
+                                               model must be rebuilt afterwards (tools/ingest.ps1 does that)
   python tools/check_assets.py --root <addon>  check another checkout or worktree
 
 Vanilla references ({GUID}path where the path isn't in this addon) are left alone: their GUIDs come from the game.
@@ -233,6 +238,71 @@ def own_prefixes(root):
     return _prefix_cache[root]
 
 
+DEFAULT_PHYSMAT = "{439C1A3B5A3C7EE6}Common/Materials/Physics/metal.physmat"
+PC_FBX = re.compile(r'^( *)FBXResourceClass PC \{\r?\n', re.M)
+SURFACE = re.compile(r'(SurfaceProperties \{\s*\n\s*)"([^"]*)"')
+
+
+def fbx_has_bones(path):
+    """True if a binary or ASCII FBX has skeleton nodes (bones). Cheap: looks for the LimbNode attribute type."""
+    try:
+        with open(path, "rb") as f:
+            return b"LimbNode" in f.read()
+    except OSError:
+        return False
+
+
+def check_model_metas(root, report, fix, physmat):
+    """Model .meta settings Workbench's defaults get wrong. Returns the FBX files whose .meta was changed."""
+    changed = []
+    for path in walk_resources(root):
+        if not path.endswith(".xob.meta"):
+            continue
+        rpath = rel(root, path)
+        fbx = path[:-len(".xob.meta")] + ".fbx"
+        text = read_text(path)
+        new = text
+        newline = "\r\n" if "\r\n" in text else "\n"
+
+        pc = PC_FBX.search(new)
+        if pc and os.path.exists(fbx) and fbx_has_bones(fbx):
+            block_end = new.find(newline + pc.group(1) + "}", pc.end())
+            block = new[pc.end():block_end if block_end > 0 else len(new)]
+            missing = [k for k in ("ExportSkinning", "ExportSceneHierarchy")
+                       if not re.search(r'^\s*%s 1\s*$' % k, block, re.M)]
+            if missing:
+                if fix:
+                    indent = pc.group(1) + " "
+                    for k in missing:
+                        new = re.sub(r'^\s*%s \d\s*\r?\n' % k, "", new, count=1, flags=re.M)
+                    pc = PC_FBX.search(new)
+                    lines = "".join("%s%s 1%s" % (indent, k, newline) for k in ("ExportSkinning", "ExportSceneHierarchy")
+                                    if k in missing)
+                    new = new[:pc.end()] + lines + new[pc.end():]
+                    report.fixed.append("%s: set %s" % (rpath, ", ".join(k + " 1" for k in missing)))
+                else:
+                    report.error(rpath, "the FBX has bones but the PC configuration lacks %s, so the bones are dropped "
+                                        "(run --fix-meta, then rebuild)" % ", ".join(k + " 1" for k in missing))
+
+        def surface(m):
+            value = m.group(2)
+            if value.lower().endswith(".physmat"):
+                return m.group(0)
+            if fix:
+                report.fixed.append("%s: collider surface %s -> %s" % (rpath, value or "(empty)", physmat))
+                return m.group(1) + '"%s"' % physmat
+            report.error(rpath, "collider surface %s is not a .physmat (Workbench's default doesn't exist; run "
+                                "--fix-meta, then rebuild)" % (value or "(empty)"))
+            return m.group(0)
+
+        new = SURFACE.sub(surface, new)
+        if fix and new != text:
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(new)
+            changed.append(rel(root, fbx))
+    return changed
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -241,6 +311,11 @@ def main(argv):
                         help="rewrite path-only and stale references to our own files with their GUID")
     parser.add_argument("--fix-platforms", action="store_true",
                         help="add missing platform configurations to simple .meta files (empty PC configuration)")
+    parser.add_argument("--fix-meta", action="store_true",
+                        help="fix model .meta settings (skinning on models with bones, .physmat collider surfaces)")
+    parser.add_argument("--physmat", default=DEFAULT_PHYSMAT,
+                        help="collider surface for --fix-meta (default: %(default)s)")
+    parser.add_argument("--changed-list", help="with --fix-meta: write the FBX files whose .meta changed to this file")
     parser.add_argument("--quiet", action="store_true", help="print errors only")
     args = parser.parse_args(argv)
 
@@ -249,6 +324,10 @@ def main(argv):
     by_guid, by_path = load_metas(root, report, args.fix_platforms)
     check_files(root, by_path, report)
     check_refs(root, by_guid, by_path, report, args.fix_refs)
+    changed = check_model_metas(root, report, args.fix_meta, args.physmat)
+    if args.changed_list:
+        with open(args.changed_list, "w", encoding="utf-8") as f:
+            f.write("".join(c + "\n" for c in changed))
 
     for line in report.fixed:
         print("FIXED   " + line)

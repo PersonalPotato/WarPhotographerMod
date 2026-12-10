@@ -73,8 +73,11 @@ It finds Workbench, the game's addons folder, Python and Blender itself (pass `-
 2. registers and builds the textures, re-running Workbench for any whose `.edds` didn't appear;
 3. rewrites path-only texture references in the `.emat` files with the new GUIDs (`check_assets.py --fix-refs`);
 4. registers and builds materials, then models, animations and everything else, re-running the same way;
-5. checks that every `.xob` has geometry, that the Workbench log has no `Collider is not valid`, and that
-   `check_assets.py` passes, then lists the files to commit.
+5. fixes model settings Workbench's defaults get wrong: `ExportSkinning 1` and `ExportSceneHierarchy 1` on a model
+   with bones, and collider surfaces set to `metal.physmat` in place of the default `material/metal.gamemat`, which
+   doesn't exist (`-Physmat` picks another). Then it rebuilds those models;
+6. checks that every `.xob` has geometry, and that the Workbench log has no `Collider is not valid` or
+   `RESOURCES (E)` lines. It also checks that `check_assets.py` passes, then lists the files to commit.
 
 A brand-new FBX makes Workbench ask "as Model / as Animation". `ingest.ps1` answers it for you: Model, or Animation
 for an FBX under `Anims\`.
@@ -88,6 +91,7 @@ files every checkout gets new GUIDs and every reference breaks.
 python tools/check_assets.py                  # errors: missing .meta, missing platforms, not imported, bad refs
 python tools/check_assets.py --fix-refs       # put GUIDs into path-only references to our own files
 python tools/check_assets.py --fix-platforms  # add missing platforms to simple .meta files (prefabs, configs, emats)
+python tools/check_assets.py --fix-meta       # skinning on models with bones, .physmat collider surfaces (rebuild after)
 ```
 
 ## Why each check exists (PR 19)
@@ -107,5 +111,9 @@ python tools/check_assets.py --fix-platforms  # add missing platforms to simple 
   queueing them leaves only the first one. `WP_RegisterResourcesPlugin` queues everything and, with `-wpStay=1`, stays
   open; `ingest.ps1` waits until every output exists and then closes the Workbench it started. If nothing new appears
   for 3 minutes it starts another run with what's left, so the worst case is one file per run, and it still finishes.
+- **Camera bones dropped, collider material missing (PC run, 10 Dec):** Workbench's default model `.meta` has no
+  `ExportSkinning`/`ExportSceneHierarchy` and points colliders at a `.gamemat` that doesn't exist. The log said
+  `RESOURCES (E): Wrong GUID/name`, but nothing read it. `check_assets.py` fails both, and `ingest.ps1` fixes them,
+  rebuilds and reads the log.
 - **"Import as Model or Animation" stops an unattended run:** `ingest.ps1` answers it with UI Automation (Animation only
   for FBX files under `Anims\`).
