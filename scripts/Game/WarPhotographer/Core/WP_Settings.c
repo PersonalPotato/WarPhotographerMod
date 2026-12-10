@@ -19,6 +19,9 @@ class WP_Settings
 	float m_fMinShutterInterval = 0.25;
 	//! Reported FOV may differ from the lens FOV by this factor either way before it is rejected.
 	float m_fFovTolerance = 3.0;
+	//! The server never scores a frame tighter than the longest carried lens gives, times this allowance for
+	//! rounding. A narrower reported FOV is widened to that limit.
+	float m_fFovZoomSlack = 1.05;
 
 	// --- Snapshot ---
 	//! Max distance at which subjects are considered, in metres.

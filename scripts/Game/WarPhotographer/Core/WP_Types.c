@@ -48,7 +48,8 @@ enum WP_EShutterResult
 	TOO_FAR_FROM_CAMERA,
 	BAD_FOV,
 	NO_FRAMES_LEFT,
-	RATE_LIMITED
+	RATE_LIMITED,
+	BAD_REQUEST		//!< a number in the request is missing, not a number or far outside what a camera can report
 }
 
 class WP_Const
