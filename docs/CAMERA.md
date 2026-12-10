@@ -25,9 +25,15 @@ Notes:
 - V is the vanilla fire-mode key. The camera has one fire mode and one muzzle, so the vanilla action does nothing while
   the camera is in hand.
 - The adjust actions (`WP_CameraAdjustUp/Down` on the d-pad, `WP_CameraWheelUp/Down` on the wheel) live in their own context,
-  `WP_CameraRaisedContext` (Priority 40, Flags `0xa 0`, the same as vanilla `CharacterWeaponMagnificationContext`). The camera
+  `WP_CameraRaisedContext` (Priority 45, Flags `0xa 0`, written the way vanilla writes context flags). The camera
   activates it every frame while raised. It sits above `CharacterMovementContext` (Priority 10), where vanilla binds the
   plain wheel to movement speed, so while aiming the wheel changes exposure instead.
+- The focus, mode, setting and lens actions are in `WP_CameraRaisedContext` as well as `CharacterGeneralContext`.
+  While aiming, vanilla `CharacterWeaponAimContext` (Priority 40) is on, and it binds middle mouse and d-pad right to
+  `WeaponSwitchOptics`, R3 to `CharacterLeanToggleADSRight` and d-pad up/down to `WeaponZeroingADS`. In
+  `CharacterGeneralContext` (Priority 10) alone, the camera never heard those buttons while raised (the focus button did
+  nothing by hand, though the self-test, which presses it in script, passed). Priority 45 puts the camera's context above
+  the aim context.
 - Vanilla scope zoom is RB + d-pad up/down in the magnification context, which the camera never activates, so the plain
   d-pad here doesn't clash with it.
 - The wheel has its own actions, `WP_CameraWheelUp/Down` (`Type AnalogRelative`, same context). The camera polls their
