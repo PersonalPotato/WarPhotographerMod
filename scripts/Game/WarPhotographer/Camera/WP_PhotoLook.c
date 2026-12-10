@@ -2,8 +2,9 @@
 // Owned by: Camera. Client only.
 //
 //   exposure      camera EV vs scene EV (the same numbers the meter needle and scoring use) shifts the engine's own
-//                 exposure (BaseWorld.AdjustCameraEV), so over-exposure blows the highlights through the real tone
-//                 mapper and under-exposure goes dark. Colour fades a little either way (washed out / muddy).
+//                 exposure (BaseWorld.AdjustCameraEV), so over-exposure clips to white and under-exposure goes dark.
+//                 m_bLookExposureInPostProcess moves it into the ColorsEffect Brightness instead; the PC test of PR 34
+//                 showed that pass works in HDR before auto exposure, so it is off. Colour fades a little either way.
 //   aperture      bokeh depth of field from the lens focal length, the f-number and the autofocus distance.
 //   shutter       slow shutter smears the picture while the camera moves (rotation blur, so hand sway and panning
 //                 show; a still camera stays sharp, and subjects moving across a still frame are not blurred: the
@@ -12,7 +13,7 @@
 //
 // Three parts:
 //   WP_PhotoLookParams  what the photo should look like: plain numbers, built from a camera or from a shutter request.
-//   WP_PhotoLook        puts a WP_PhotoLookParams on a render camera (post-process slots + EV shift).
+//   WP_PhotoLook        puts a WP_PhotoLookParams on a render camera (four post-process slots).
 //   WP_PhotoLookDriver  runs it on the main camera while the local player's camera is raised.
 //
 // Photo capture (see the photo-capture research): a screenshot of the main view (tier 1) already carries the look,
@@ -92,6 +93,29 @@ class WP_PhotoLookParams
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! ColorsEffect Brightness for the exposure shift (m_bLookExposureInPostProcess). A stop is 2^(1/gamma). The PC
+	//! test showed the shader adds (0 = unchanged) in HDR before auto exposure, so this route is off by default.
+	float GetBrightness()
+	{
+		WP_Settings settings = WP_Settings.Get();
+		float factor = Math.Pow(2, m_fEvShift / Math.Max(settings.m_fLookDisplayGamma, 0.1));
+		if (settings.m_bLookBrightnessIsOffset)
+			return factor - 1;
+
+		return factor;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! ColorsEffect Brightness that leaves the picture unchanged.
+	static float GetNeutralBrightness()
+	{
+		if (WP_Settings.Get().m_bLookBrightnessIsOffset)
+			return 0;
+
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! ColorsEffect contrast, 1 = unchanged.
 	float GetContrast()
 	{
@@ -142,7 +166,7 @@ class WP_PhotoLookParams
 	//------------------------------------------------------------------------------------------------
 	string Describe()
 	{
-		return string.Format("ev %1, %2, %3mm at %4 m, %5, ISO %6", m_fEvShift.ToString(-1, 2), WP_Exposure.FormatAperture(m_fAperture), m_fFocalLength, m_fFocusDistance.ToString(-1, 1), WP_Exposure.FormatShutter(m_fShutterSpeed), m_iIso);
+		return string.Format("ev %1 (brightness %7), %2, %3mm at %4 m, %5, ISO %6", m_fEvShift.ToString(-1, 2), WP_Exposure.FormatAperture(m_fAperture), m_fFocalLength, m_fFocusDistance.ToString(-1, 1), WP_Exposure.FormatShutter(m_fShutterSpeed), m_iIso, GetBrightness().ToString(-1, 3));
 	}
 }
 
@@ -246,6 +270,8 @@ class WP_PhotoLook
 	protected BaseWorld m_World;
 	protected int m_iCamera = -1;
 	protected bool m_bApplied;
+	//! The EV shift went through BaseWorld.AdjustCameraEV (m_bLookExposureInPostProcess off), so Clear resets it.
+	protected bool m_bUsedCameraEv;
 	protected bool m_bDofHasFStop = true;
 
 	//------------------------------------------------------------------------------------------------
@@ -265,7 +291,22 @@ class WP_PhotoLook
 		if (!m_bApplied || camera != m_iCamera || world != m_World)
 			Attach(world, camera);
 
-		world.AdjustCameraEV(camera, look.m_fEvShift);
+		if (WP_Settings.Get().m_bLookExposureInPostProcess)
+		{
+			if (m_bUsedCameraEv)
+			{
+				world.AdjustCameraEV(camera, 0);
+				m_bUsedCameraEv = false;
+			}
+
+			m_Colors.Set("Brightness", look.GetBrightness());
+		}
+		else
+		{
+			m_Colors.Set("Brightness", WP_PhotoLookParams.GetNeutralBrightness());
+			world.AdjustCameraEV(camera, look.m_fEvShift);
+			m_bUsedCameraEv = true;
+		}
 
 		m_Colors.Set("Saturation", look.GetSaturation());
 		m_Colors.Set("Contrast", look.GetContrast());
@@ -295,7 +336,7 @@ class WP_PhotoLook
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Take the look off again: free the slots and reset the EV shift.
+	//! Take the look off again: free the slots, and reset the camera EV if the look used it.
 	void Clear()
 	{
 		if (!m_bApplied)
@@ -306,7 +347,10 @@ class WP_PhotoLook
 		if (!world || world != m_World)
 			return;
 
-		world.AdjustCameraEV(m_iCamera, 0);
+		if (m_bUsedCameraEv)
+			world.AdjustCameraEV(m_iCamera, 0);
+
+		m_bUsedCameraEv = false;
 		m_Dof.Detach(world, m_iCamera);
 		m_Blur.Detach(world, m_iCamera);
 		m_Colors.Detach(world, m_iCamera);

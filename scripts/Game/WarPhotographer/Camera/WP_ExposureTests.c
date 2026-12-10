@@ -18,6 +18,7 @@ class WP_ExposureTests
 		tests.TestServerModeCheck();
 		tests.TestFrameCheck();
 		tests.TestPortrait();
+		tests.TestLookBrightness();
 		return tests.m_iFailures;
 	}
 
@@ -33,6 +34,24 @@ class WP_ExposureTests
 			Print("[WarPhotographer] SELFTEST FAIL exposure: " + what, LogLevel.ERROR);
 			m_iFailures++;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The ColorsEffect Brightness for the exposure look (used when m_bLookExposureInPostProcess is on): neutral when
+	//! correctly exposed, brighter over, darker under, and never negative as a multiplier.
+	protected void TestLookBrightness()
+	{
+		WP_PhotoLookParams look = new WP_PhotoLookParams();
+		float neutral = WP_PhotoLookParams.GetNeutralBrightness();
+		look.m_fEvShift = 0;
+		Check(Math.AbsFloat(look.GetBrightness() - neutral) < 0.001, string.Format("photo look: correct exposure leaves brightness at %1 (got %2)", neutral, look.GetBrightness()));
+
+		look.m_fEvShift = 2;
+		float over = look.GetBrightness();
+		look.m_fEvShift = -3;
+		float under = look.GetBrightness();
+		Check(over > neutral && under < neutral, string.Format("photo look: 2 over brightens (%1), 3 under darkens (%2)", over.ToString(-1, 3), under.ToString(-1, 3)));
+		Check(WP_Settings.Get().m_bLookBrightnessIsOffset || under > 0, "photo look: brightness multiplier stays above 0 at 3 under");
 	}
 
 	//------------------------------------------------------------------------------------------------
