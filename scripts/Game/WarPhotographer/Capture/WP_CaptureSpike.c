@@ -18,10 +18,12 @@
 #ifdef ENABLE_DIAG
 class WP_CaptureSpike
 {
+	protected static const string RAW_NAME = "raw";
 	protected static const string RAW = "raw.bmp";
 	protected static const string BC1 = "spike_bc1.dds";
 	protected static const string RGBA = "spike_rgba.dds";
 	protected static const string BC1_SQUARE = "spike_bc1_512.dds";
+	protected static const string SHOWN_NAME = "spike_shown";
 	protected static const string SHOWN = "spike_shown.bmp";
 	protected static const int FILE_WAIT_MS = 10000;
 
@@ -101,13 +103,15 @@ class WP_CaptureSpike
 		FileIO.DeleteFile(PathOf(RAW));
 		FileIO.DeleteFile(PathOf(SHOWN));
 
+		// The BMP header is the truth for the size: windowed, GetNativeResolution reports the monitor, not the window
 		int width;
 		int height;
 		System.GetNativeResolution(width, height);
-		Print(string.Format("[WarPhotographer] CAPTURESPIKE screen %1x%2, folder %3", width, height, m_sFolder), LogLevel.NORMAL);
+		Print(string.Format("[WarPhotographer] CAPTURESPIKE native resolution %1x%2, folder %3", width, height, m_sFolder), LogLevel.NORMAL);
 
 		m_iStageStart = System.GetTickCount();
-		Check(System.MakeScreenshot(PathOf(RAW)), "MakeScreenshot accepted the path");
+		// MakeScreenshot always appends ".bmp", so pass the name without it
+		Check(System.MakeScreenshot(PathOf(RAW_NAME)), "MakeScreenshot accepted the path");
 		m_iWaitStart = System.GetTickCount();
 		m_iStage = 1;
 		GetGame().GetCallqueue().CallLater(Tick, 0, true);
@@ -201,7 +205,7 @@ class WP_CaptureSpike
 		Print(string.Format("[WarPhotographer] CAPTURESPIKE crop %1x%2 at %3,%4", cropW, cropH, cropX, cropY), LogLevel.NORMAL);
 
 		WP_Settings settings = WP_Settings.Get();
-		m_ScaleJob = new WP_ImageScaleJob(m_Reader, cropX, cropY, cropW, cropH, settings.m_iPhotoWidth, settings.m_iPhotoHeight);
+		m_ScaleJob = new WP_ImageScaleJob(m_Reader, cropX, cropY, cropW, cropH, settings.m_iPhotoWidth, settings.m_iPhotoHeight, settings.m_iCaptureSamples);
 		m_iStage = 2;
 	}
 
@@ -288,7 +292,7 @@ class WP_CaptureSpike
 	//------------------------------------------------------------------------------------------------
 	protected void ScreenshotShown()
 	{
-		Check(System.MakeScreenshot(PathOf(SHOWN)), "screenshot of the loaded images requested (" + SHOWN + ", check the colours by eye)");
+		Check(System.MakeScreenshot(PathOf(SHOWN_NAME)), "screenshot of the loaded images requested (" + SHOWN + ", check the colours by eye)");
 		GetGame().GetCallqueue().CallLater(Finish, 3000);
 	}
 

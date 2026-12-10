@@ -17,8 +17,9 @@ class WP_Image
 	}
 }
 
-//! Crops a rectangle out of a BMP and box-filters it down to the target size, a few rows per Step() so the work
-//! spreads over frames. Every source pixel inside the crop is read once.
+//! Crops a rectangle out of a BMP and shrinks it to the target size, a few rows per Step() so the work spreads over
+//! frames. Each output pixel averages up to samples x samples source pixels spread evenly over its box, so the cost
+//! depends on the output size, not the screen: a 1440p or 4K screenshot takes about as long as a 720p one.
 class WP_ImageScaleJob
 {
 	protected ref WP_BmpReader m_Reader;
@@ -29,9 +30,10 @@ class WP_ImageScaleJob
 	protected int m_iSrcH;
 	protected int m_iNextRow;
 
-	protected ref array<int> m_aColStart = {};
-	protected ref array<int> m_aColEnd = {};
-	protected ref array<int> m_aRow = {};
+	protected int m_iSamples;
+	protected ref array<int> m_aSampleCols = {};	//!< m_iSamples source columns per output column
+	protected ref array<int> m_aSampleColCount = {};
+	protected ref array<int> m_aSampleRows = {};
 	protected ref array<int> m_aSumR = {};
 	protected ref array<int> m_aSumG = {};
 	protected ref array<int> m_aSumB = {};
@@ -39,31 +41,49 @@ class WP_ImageScaleJob
 
 	//------------------------------------------------------------------------------------------------
 	//! srcX/srcY/srcW/srcH: crop rectangle in the BMP, top-left origin. The reader must already be open.
-	void WP_ImageScaleJob(notnull WP_BmpReader reader, int srcX, int srcY, int srcW, int srcH, int dstW, int dstH)
+	void WP_ImageScaleJob(notnull WP_BmpReader reader, int srcX, int srcY, int srcW, int srcH, int dstW, int dstH, int samples = 2)
 	{
 		m_Reader = reader;
 		m_iSrcX = srcX;
 		m_iSrcY = srcY;
 		m_iSrcW = srcW;
 		m_iSrcH = srcH;
+		m_iSamples = Math.ClampInt(samples, 1, 8);
 		m_Image = new WP_Image(dstW, dstH);
 
-		m_aColStart.Resize(dstW);
-		m_aColEnd.Resize(dstW);
+		m_aSampleCols.Resize(dstW * m_iSamples);
+		m_aSampleColCount.Resize(dstW);
 		for (int tx = 0; tx < dstW; tx++)
 		{
 			int start = srcX + (tx * srcW) / dstW;
 			int end = srcX + ((tx + 1) * srcW) / dstW;
-			if (end <= start)
-				end = start + 1;
-
-			m_aColStart[tx] = start;
-			m_aColEnd[tx] = end;
+			m_aSampleColCount[tx] = PickSamples(start, end, m_aSampleCols, tx * m_iSamples);
 		}
 
+		m_aSampleRows.Resize(m_iSamples);
 		m_aSumR.Resize(dstW);
 		m_aSumG.Resize(dstW);
 		m_aSumB.Resize(dstW);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Up to m_iSamples positions spread evenly over [start, end), written to positions from offset. Returns how many.
+	protected int PickSamples(int start, int end, notnull array<int> positions, int offset)
+	{
+		int span = end - start;
+		if (span < 1)
+			span = 1;
+
+		int count = m_iSamples;
+		if (span < count)
+			count = span;
+
+		for (int k = 0; k < count; k++)
+		{
+			positions[offset + k] = start + ((2 * k + 1) * span) / (2 * count);
+		}
+
+		return count;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -94,8 +114,7 @@ class WP_ImageScaleJob
 		int dstH = m_Image.m_iHeight;
 		int rowStart = m_iSrcY + (ty * m_iSrcH) / dstH;
 		int rowEnd = m_iSrcY + ((ty + 1) * m_iSrcH) / dstH;
-		if (rowEnd <= rowStart)
-			rowEnd = rowStart + 1;
+		int rows = PickSamples(rowStart, rowEnd, m_aSampleRows, 0);
 
 		for (int clear = 0; clear < dstW; clear++)
 		{
@@ -104,9 +123,9 @@ class WP_ImageScaleJob
 			m_aSumB[clear] = 0;
 		}
 
-		for (int sy = rowStart; sy < rowEnd; sy++)
+		for (int ri = 0; ri < rows; ri++)
 		{
-			if (!m_Reader.ReadRow(sy, m_aRow))
+			if (!m_Reader.LoadRow(m_aSampleRows[ri]))
 				return false;
 
 			for (int tx = 0; tx < dstW; tx++)
@@ -114,10 +133,11 @@ class WP_ImageScaleJob
 				int r = 0;
 				int g = 0;
 				int b = 0;
-				int colEnd = m_aColEnd[tx];
-				for (int sx = m_aColStart[tx]; sx < colEnd; sx++)
+				int first = tx * m_iSamples;
+				int last = first + m_aSampleColCount[tx];
+				for (int si = first; si < last; si++)
 				{
-					int c = m_aRow[sx];
+					int c = m_Reader.GetPixel(m_aSampleCols[si]);
 					r += (c >> 16) & 255;
 					g += (c >> 8) & 255;
 					b += c & 255;
@@ -129,11 +149,10 @@ class WP_ImageScaleJob
 			}
 		}
 
-		int rows = rowEnd - rowStart;
 		int outBase = ty * dstW;
 		for (int ox = 0; ox < dstW; ox++)
 		{
-			int n = rows * (m_aColEnd[ox] - m_aColStart[ox]);
+			int n = rows * m_aSampleColCount[ox];
 			int outR = m_aSumR[ox] / n;
 			int outG = m_aSumG[ox] / n;
 			int outB = m_aSumB[ox] / n;

@@ -142,6 +142,12 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   so the `.meta` and GUID are real.
 - **Every `.meta` lists all six platform configurations**: PC, XBOX_ONE, XBOX_SERIES, PS4, PS5, HEADLESS. A PC-only
   `.meta` breaks the mod on console and dedicated servers.
+- **`System.MakeScreenshot` always appends `.bmp`.** Pass the path without an extension (`.../raw` writes
+  `raw.bmp`); `raw.bmp` writes `raw.bmp.bmp`. The file lands a frame or two later, so wait for it to exist and stop
+  growing. In a window, `System.GetNativeResolution` reports the monitor, not the screenshot: read the size from the
+  BMP header.
+- **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
+  BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
 - UI is built from script widgets (`CanvasWidget` + `FrameSlot`), with no `.layout` files, so it needs no Workbench GUIDs.
   Keep it that way unless the UI owner decides otherwise.
 

@@ -69,8 +69,8 @@ class WP_BmpReader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Read row y (0 = top of the picture) into outRgb as 0xRRGGBB, outRgb.Count() == width afterwards.
-	bool ReadRow(int y, notnull array<int> outRgb)
+	//! Load row y (0 = top of the picture) for GetPixel. Cheaper than ReadRow when only some pixels are needed.
+	bool LoadRow(int y)
 	{
 		if (!m_File || y < 0 || y >= m_iHeight)
 			return false;
@@ -81,7 +81,22 @@ class WP_BmpReader
 
 		m_File.Seek(m_iDataOffset + fileRow * m_iRowBytes);
 		int count = m_iWidth * m_iBytesPerPixel;
-		if (m_File.ReadArray(m_aBytes, 1, count) < count)
+		return m_File.ReadArray(m_aBytes, 1, count) >= count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Pixel x of the row last loaded with LoadRow, as 0xRRGGBB.
+	int GetPixel(int x)
+	{
+		int src = x * m_iBytesPerPixel;
+		return ((m_aBytes[src + 2] & 255) << 16) | ((m_aBytes[src + 1] & 255) << 8) | (m_aBytes[src] & 255);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Read row y (0 = top of the picture) into outRgb as 0xRRGGBB, outRgb.Count() == width afterwards.
+	bool ReadRow(int y, notnull array<int> outRgb)
+	{
+		if (!LoadRow(y))
 			return false;
 
 		outRgb.Resize(m_iWidth);

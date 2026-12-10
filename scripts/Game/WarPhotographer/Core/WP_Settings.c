@@ -215,6 +215,9 @@ class WP_Settings
 	int m_iPhotoHeight = 640;
 	//! Milliseconds of script work per frame for decoding, scaling and encoding a photo, so capture never hitches.
 	int m_iCaptureSliceMs = 3;
+	//! Source pixels averaged per output pixel along each axis when shrinking a screenshot (2 = 2x2). Keeps the cost
+	//! the same at any screen resolution; raise for smoother photos from 4K screens at the cost of time.
+	int m_iCaptureSamples = 2;
 	//! Folder for capture files on this machine.
 	string m_sCaptureFolder = "$profile:WarPhotographer/capture";
 
