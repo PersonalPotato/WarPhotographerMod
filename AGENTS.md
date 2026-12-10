@@ -154,6 +154,8 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   The Game Master editor fades its panels by opacity, so also call `SCR_MenuEditorComponent.SetVisible(false, true)`.
   A widget hidden this frame can still be in a screenshot taken a few frames later. World frame numbers run faster
   than rendered frames, so wait in ticks and milliseconds too (`m_iCaptureHideMs`).
+- **`FileHandle.ReadArray(arr, elementSize, count)` returns bytes read, not elements.** With 4-byte ints, a full read
+  returns `count * 4`.
 - **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
   BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
 - **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).

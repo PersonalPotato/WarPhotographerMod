@@ -70,9 +70,10 @@ class WP_DdsHeader
 		}
 
 		ints.Resize(length / 4);
+		// ReadArray returns bytes read, not elements
 		int read = file.ReadArray(ints, 4, length / 4);
 		file.Close();
-		return read == length / 4;
+		return read == length;
 	}
 
 	//------------------------------------------------------------------------------------------------
