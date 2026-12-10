@@ -128,7 +128,10 @@ class WP_PhotoReshoot
 		m_Look.Apply(camera, m_Params);
 
 		// A second camera has no auto-exposure worth having (the first PC test came out very dark), so borrow the
-		// main view's, as vanilla PIP scopes do (SCR_2DPIPSightsComponent). The photo look's EV shift sits on top.
+		// main view's, as vanilla PIP scopes do (SCR_2DPIPSightsComponent). That puts the camera in manual exposure,
+		// where AdjustCameraEV barely shows (PC test: 7 stops over came out 25% brighter), so the photo's EV shift
+		// is folded into the manual brightness instead and the look's own shift is zeroed to avoid counting it twice.
+		world.AdjustCameraEV(camera, 0);
 		SyncExposure();
 		GetGame().GetCallqueue().CallLater(SyncExposure, EXPOSURE_SYNC_MS, true);
 		return true;
@@ -142,9 +145,11 @@ class WP_PhotoReshoot
 		if (!world || m_iCamera < 0)
 			return;
 
+		// HDR brightness is a multiplier on the image (higher = brighter), so +1 EV doubles it. m_fEvShift is the
+		// same clamped shift the viewfinder shows (WP_PhotoLookParams.ExposureShift).
 		float brightness = world.GetCameraHDRBrightness(world.GetCurrentCameraId());
 		if (brightness > 0)
-			world.SetCameraHDRBrightness(m_iCamera, brightness);
+			world.SetCameraHDRBrightness(m_iCamera, brightness * Math.Pow(2, m_Params.m_fEvShift));
 	}
 
 	//------------------------------------------------------------------------------------------------
