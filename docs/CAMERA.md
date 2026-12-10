@@ -19,21 +19,44 @@ prefab can point them somewhere else.
 | Pick the value to adjust (shutter or aperture, Manual only) | N (tap) | D-pad left (tap) | Drawn |
 | Change lens (next carried lens, about 3 s) | H, or hold N | Hold d-pad left | Drawn |
 | Adjust the selected value | Mouse wheel | D-pad up / down | Raised |
+| Turn the camera on its side (2:3 portrait) or back level (3:2) | O | Y | Raised |
 
 Notes:
 
 - V is the vanilla fire-mode key. The camera has one fire mode and one muzzle, so the vanilla action does nothing while
   the camera is in hand.
 - The adjust actions (`WP_CameraAdjustUp/Down` on the d-pad, `WP_CameraWheelUp/Down` on the wheel) live in their own context,
-  `WP_CameraRaisedContext` (Priority 40, Flags `0xa 0`, the same as vanilla `CharacterWeaponMagnificationContext`). The camera
+  `WP_CameraRaisedContext` (Priority 45, Flags `0xa 0`, written the way vanilla writes context flags). The camera
   activates it every frame while raised. It sits above `CharacterMovementContext` (Priority 10), where vanilla binds the
   plain wheel to movement speed, so while aiming the wheel changes exposure instead.
+- The focus, mode, setting and lens actions are in `WP_CameraRaisedContext` as well as `CharacterGeneralContext`.
+  While aiming, vanilla `CharacterWeaponAimContext` (Priority 40) is on, and it binds middle mouse and d-pad right to
+  `WeaponSwitchOptics`, R3 to `CharacterLeanToggleADSRight` and d-pad up/down to `WeaponZeroingADS`. In
+  `CharacterGeneralContext` (Priority 10) alone, the camera never heard those buttons while raised (the focus button did
+  nothing by hand, though the self-test, which presses it in script, passed). Priority 45 puts the camera's context above
+  the aim context.
 - Vanilla scope zoom is RB + d-pad up/down in the magnification context, which the camera never activates, so the plain
   d-pad here doesn't clash with it.
 - The wheel has its own actions, `WP_CameraWheelUp/Down` (`Type AnalogRelative`, same context). The camera polls their
   values every frame while raised and steps once each time a value rises past 0.5, then waits for it to drop below 0.2
   before stepping again. (Action listeners didn't work for the wheel: `VALUE` stepped every frame while the value
   lingered, `DOWN` fired once per raise.) The d-pad keeps a `DOWN` listener: one step per press, no repeat when held.
+
+- The orientation action (`WP_CameraOrientation`) is only in `WP_CameraRaisedContext`, so Y keeps its vanilla meaning
+  with the camera lowered. Whether the raised context also stops the vanilla Y action while raised needs checking on the
+  PC.
+
+## Portrait
+
+The orientation button turns the camera on its side. The frame becomes 2:3 (`WP_LensData.GetFrameAspect(true)`), and
+the view gets 1.5x taller in frame size (`WP_LensData.GetFrameVerticalFov`) so the long side, now vertical, keeps the
+lens's full 36 mm angle. The 50mm goes from 27.0 to 39.6 degrees tall; the short side across is the old 27.0 degrees.
+The scale is on the tangent, not the angle, so it is exact for every lens (the 28mm goes from 46.4 to 65.5 degrees).
+
+`WP_CameraComponent.IsPortrait()` tells the UI which frame to draw, and `GetOnCameraStateChanged` fires when it flips.
+The shutter request carries `m_bPortrait`, and the aspect 2/3. Over the network the orientation rides on the aspect
+(below 1 means portrait). The server sets the aspect again from `m_bPortrait`, checks the FOV against the portrait FOV
+of the lens, and works out the lens from it. The photo record keeps `m_bPortrait` for Scoring and the UI.
 
 ## Exposure modes
 
