@@ -38,6 +38,9 @@ class WP_PhotoRecord
 	bool m_bRepeat;					//!< not the best shot of a burst of the same subject, so it scores (almost) nothing
 	string m_sScoreNotes;			//!< why m_fTotal is below m_fBaseTotal, for the breakdown; empty if it isn't
 
+	// Front page (added by GameMode)
+	int m_iFrontPageVotes;			//!< players who picked this photo as their favourite on the end-of-round front page
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{

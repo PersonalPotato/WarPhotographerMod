@@ -107,6 +107,11 @@ class WP_Settings
 	int m_iFrontPageSupporting = 4;
 	//! Newspaper name on the front page.
 	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
+	//! Show the front page at round end even when nothing was filed (it then says so).
+	bool m_bFrontPageShowEmpty = true;
+	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
+	//! in milliseconds.
+	int m_iFrontPageDelayMs = 1500;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.
