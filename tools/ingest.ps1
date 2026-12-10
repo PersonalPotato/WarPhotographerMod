@@ -296,7 +296,8 @@ if ($logs.Count -eq 0) { Say "  No Workbench log found under $($logRoots -join '
 foreach ($log in $logs) {
     $patterns = @("Collider is not valid", "without geometry", "Convex is not", "WPREG (FAIL|TIMEOUT)")
     # Wrong GUID/name for a resource (e.g. a missing collider material). Only from runs after the model settings fix.
-    if ($log.CreationTime -ge $resourceErrorsSince) { $patterns += "RESOURCES \(E\)" }
+    # Not every "RESOURCES (E)" line: Workbench prints a "==== Resource leaks ====" block under that tag on every exit.
+    if ($log.CreationTime -ge $resourceErrorsSince) { $patterns += "RESOURCES \(E\): Wrong GUID" }
     $hits = Select-String -Path $log.FullName -Pattern $patterns -ErrorAction SilentlyContinue
     foreach ($h in $hits) { Say "  LOG: $($h.Line.Trim())" Red; $problems++ }
 }

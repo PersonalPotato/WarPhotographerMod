@@ -77,7 +77,7 @@ It finds Workbench, the game's addons folder, Python and Blender itself (pass `-
    with bones, and collider surfaces set to `metal.physmat` in place of the default `material/metal.gamemat`, which
    doesn't exist (`-Physmat` picks another). Then it rebuilds those models;
 6. checks that every `.xob` has geometry, and that the Workbench log has no `Collider is not valid` or
-   `RESOURCES (E)` lines. It also checks that `check_assets.py` passes, then lists the files to commit.
+   `RESOURCES (E): Wrong GUID` lines. It also checks that `check_assets.py` passes, then lists the files to commit.
 
 A brand-new FBX makes Workbench ask "as Model / as Animation". `ingest.ps1` answers it for you: Model, or Animation
 for an FBX under `Anims\`.
