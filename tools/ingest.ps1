@@ -13,6 +13,7 @@
 #   5. Checks the result: every model's .xob has geometry, the Workbench log has no "Collider is not valid" or import
 #      errors, check_assets.py passes. Then lists the files to commit.
 # Close Workbench first: a second Workbench on the same project fights over the resource database.
+# A new FBX makes Workbench ask "as Model / as Animation"; the script answers it (Animation only for FBX under Anims\).
 param(
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)][string[]]$Paths,
     [string]$Workbench,
@@ -20,6 +21,7 @@ param(
     [string]$Blender,
     [string]$Python,
     [int]$Retries = 4,
+    [int]$StallSec = 180,
     [switch]$Force,
     [switch]$SkipBlenderCheck
 )
@@ -149,21 +151,77 @@ elseif ($fbx.Count -gt 0) { Say "Blender not found: skipping the FBX check (pass
 $logRoots = @((Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games"), (Join-Path $env:USERPROFILE "Documents\My Games")) | Select-Object -Unique
 $started = Get-Date
 
+# Workbench builds new files in the background, on its main loop. A plugin that exits as soon as it has queued the
+# builds leaves only the first one written (seen on the PC, 10 Dec), so the plugin runs with -wpStay: it queues
+# everything and stays open, and this script waits until every output exists, then closes the Workbench it started.
+# If the outputs stop appearing for $StallSec seconds it closes Workbench and starts another run with what is left, so
+# in the worst case it falls back to one file per run and still finishes.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
+
+function Invoke-ImportPrompt($procId, $answer) {
+    # Answers Workbench's question for a brand-new FBX: a "Register Resource File(s)" window ("File ... is ambiguous.
+    # Do you want to register it as a model or as an animation?") with buttons "as Model", "as Animation" and "Cancel".
+    # Only in the Workbench this script started ($procId), so Simon's own Workbench is never touched. The "The same for
+    # all FBX files" box is left alone: nobody knows yet whether it outlasts the run.
+    try {
+        $ae = [System.Windows.Automation.AutomationElement]
+        $scope = [System.Windows.Automation.TreeScope]::Descendants
+        [System.Windows.Automation.Condition[]]$dialogConds = @(
+            [System.Windows.Automation.PropertyCondition]::new($ae::ProcessIdProperty, [int]$procId),
+            [System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window),
+            [System.Windows.Automation.PropertyCondition]::new($ae::NameProperty, "Register Resource File(s)"))
+        $byDialog = [System.Windows.Automation.AndCondition]::new($dialogConds)
+        $dialog = $ae::RootElement.FindFirst($scope, $byDialog)
+        if (-not $dialog) { return $false }
+        [System.Windows.Automation.Condition[]]$buttonConds = @(
+            [System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button),
+            [System.Windows.Automation.PropertyCondition]::new($ae::NameProperty, $answer))
+        $byButton = [System.Windows.Automation.AndCondition]::new($buttonConds)
+        $button = $dialog.FindFirst($scope, $byButton)
+        if (-not $button) { return $false }
+        $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Say "  answered Workbench's FBX question: $answer" Yellow
+        return $true
+    }
+    catch { return $false }  # e.g. ElementNotAvailableException while the dialog closes
+}
+
+function Close-OurWorkbench($p) {
+    if ($p.HasExited) { return }
+    $null = $p.CloseMainWindow()
+    if (-not $p.WaitForExit(15000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $null = $p.WaitForExit(10000) }
+}
+
 function Invoke-Register($batch, $label) {
-    # The first run takes every file (new or changed); later runs retry only files that still have no .meta or no build.
-    for ($run = 1; $run -le $Retries; $run++) {
+    # Every file goes into the first run (new or changed); later runs retry only files still not built.
+    $runs = [Math]::Max($Retries, $batch.Count + 1)
+    for ($run = 1; $run -le $runs; $run++) {
         if ($run -eq 1) { $left = @($batch) } else { $left = @($batch | Where-Object { -not (Test-Built $_) }) }
         if ($left.Count -eq 0) { return }
         Say "`n== $label, run $run ($($left.Count) files)" Cyan
         $list = ($left | ForEach-Object { $_ -replace '\\', '/' }) -join ";"
-        $wbArgs = @("-gproj", "`"$gproj`"", "-addonsDir", "`"$GameAddons`"", "-wbModule=ResourceManager", "-plugin=WP_RegisterResourcesPlugin", "-wpFiles=`"$list`"")
-        $p = Start-Process -FilePath $Workbench -ArgumentList $wbArgs -WorkingDirectory (Split-Path $Workbench) -PassThru -Wait
-        Say "Workbench exited with $($p.ExitCode)"
+        $wbArgs = @("-gproj", "`"$gproj`"", "-addonsDir", "`"$GameAddons`"", "-wbModule=ResourceManager", "-plugin=WP_RegisterResourcesPlugin", "-wpStay=1", "-wpFiles=`"$list`"")
+        $answer = "as Model"
+        $fbxLeft = @($left | Where-Object { $_.ToLower().EndsWith(".fbx") })
+        if ($fbxLeft.Count -gt 0 -and -not ($fbxLeft | Where-Object { $_ -notmatch '[\\/]Anims[\\/]' })) { $answer = "as Animation" }
+
+        $p = Start-Process -FilePath $Workbench -ArgumentList $wbArgs -WorkingDirectory (Split-Path $Workbench) -PassThru
+        $lastCount = -1
+        $lastChange = Get-Date
+        while (-not $p.HasExited) {
+            Start-Sleep -Milliseconds 1500
+            if ($fbxLeft.Count -gt 0) { $null = Invoke-ImportPrompt $p.Id $answer }
+            $built = @($left | Where-Object { Test-Done $_ }).Count
+            if ($built -ne $lastCount) { $lastCount = $built; $lastChange = Get-Date; Say "  built $built of $($left.Count)" }
+            if ($built -eq $left.Count) { Start-Sleep -Seconds 5; break }  # let the last file finish writing
+            if (((Get-Date) - $lastChange).TotalSeconds -gt $StallSec) { Say "  nothing new for $StallSec s: closing this run" Yellow; break }
+        }
+        Close-OurWorkbench $p
     }
     $left = @($batch | Where-Object { -not (Test-Built $_) })
     if ($left.Count -gt 0) {
         $left | ForEach-Object { Say ("  not built: " + $_.Substring($addon.Length + 1)) Red }
-        Fail "$($left.Count) files still not built after $Retries runs. Check the Workbench log (listed below) for why."
+        Fail "$($left.Count) files still not built after $runs runs. Check the Workbench log (listed below) for why."
     }
 }
 

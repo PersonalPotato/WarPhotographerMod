@@ -5,13 +5,14 @@
 //
 // Usage:
 //   ArmaReforgerWorkbenchSteamDiag.exe -gproj <addon.gproj> -addonsDir <game addons> -wbModule=ResourceManager
-//     -plugin=WP_RegisterResourcesPlugin -wpFiles="C:/abs/a.emat;C:/abs/b.fbx"
-// Exits Workbench when done (exit code 0 = all registered, 1 = something failed).
+//     -plugin=WP_RegisterResourcesPlugin -wpFiles="C:/abs/a.emat;C:/abs/b.fbx" [-wpStay=1]
+// Without -wpStay it exits Workbench when done (exit code 0 = all registered, 1 = something failed).
 //
-// Every new file is registered first without building, then all of them are built in one pass, the way Bohemia's own
-// RegisterResource handler does it (WorkbenchGameCommon/ResourceInfo.c). Registering with "build" on started an
-// asynchronous build for the first file only before the plugin exited, so each run used to build one new file.
-// Each line it prints starts with "[WarPhotographer] WPREG" so tools/ingest.ps1 can read the result from the log.
+// Every new file is registered first without building, then all of them are queued for building in one pass, the way
+// Bohemia's own RegisterResource handler does it (WorkbenchGameCommon/ResourceInfo.c). Workbench writes the built
+// files on its main loop, after this returns: a plugin that exits straight away leaves only the first one written
+// (seen on the PC, 10 Dec). With -wpStay the plugin returns without exiting, and tools/ingest.ps1 waits until every
+// output exists, then closes Workbench. Each line it prints starts with "[WarPhotographer] WPREG".
 
 [WorkbenchPluginAttribute("WP Register Resources", "Register and build resource files given on the command line", "", "", {"ResourceManager"})]
 class WP_RegisterResourcesPlugin : WorkbenchPlugin
@@ -68,20 +69,21 @@ class WP_RegisterResourcesPlugin : WorkbenchPlugin
 			build.Insert(file);
 		}
 
-		// 2. Build them all in one pass, then wait until the resource database has every one.
+		// 2. Queue them all for building in one pass. The built files appear later; ingest.ps1 checks for them.
 		if (!build.IsEmpty())
 		{
 			rm.RebuildResourceFiles(build, "PC");
-			foreach (string built : build)
+			foreach (string queued : build)
 			{
-				if (rm.WaitForFile(built, WAIT_MS))
-					Print("[WarPhotographer] WPREG BUILT " + built, LogLevel.NORMAL);
-				else
-					Print("[WarPhotographer] WPREG TIMEOUT " + built, LogLevel.WARNING);
+				Print("[WarPhotographer] WPREG QUEUED " + queued, LogLevel.NORMAL);
 			}
 		}
 
 		Print(string.Format("[WarPhotographer] WPREG DONE %1 files, %2 failed", files.Count(), failed), LogLevel.NORMAL);
+		string stay;
+		if (rm.GetCmdLine("-wpStay", stay))
+			return;
+
 		if (failed > 0)
 			Workbench.Exit(1);
 		else

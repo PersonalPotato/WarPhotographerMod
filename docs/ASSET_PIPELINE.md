@@ -76,7 +76,8 @@ It finds Workbench, the game's addons folder, Python and Blender itself (pass `-
 5. checks that every `.xob` has geometry, that the Workbench log has no `Collider is not valid`, and that
    `check_assets.py` passes, then lists the files to commit.
 
-A brand-new FBX still asks "as Model / as Animation" once in Workbench. Answer it and the run carries on.
+A brand-new FBX makes Workbench ask "as Model / as Animation". `ingest.ps1` answers it for you: Model, or Animation
+for an FBX under `Anims\`.
 
 Commit everything it lists: the `.meta`, `.xob`, `.edds` and `.anm` files with their sources. Without the `.meta`
 files every checkout gets new GUIDs and every reference breaks.
@@ -102,5 +103,9 @@ python tools/check_assets.py --fix-platforms  # add missing platforms to simple 
   and `--fix-refs` repairs it once the textures are registered.
 - **No `.meta` files in the PR:** each checkout re-imported with new GUIDs. `check_assets.py` fails a resource with no
   `.meta`, or a source with no built file.
-- **One new file per Workbench run:** `WP_RegisterResourcesPlugin` now registers every file first and builds them all
-  in one pass. `ingest.ps1` still re-runs for anything left over.
+- **One new file per Workbench run:** Workbench writes built files on its main loop, so a plugin that exits right after
+  queueing them leaves only the first one. `WP_RegisterResourcesPlugin` queues everything and, with `-wpStay=1`, stays
+  open; `ingest.ps1` waits until every output exists and then closes the Workbench it started. If nothing new appears
+  for 3 minutes it starts another run with what's left, so the worst case is one file per run, and it still finishes.
+- **"Import as Model or Animation" stops an unattended run:** `ingest.ps1` answers it with UI Automation (Animation only
+  for FBX files under `Anims\`).
