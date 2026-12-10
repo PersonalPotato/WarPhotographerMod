@@ -167,8 +167,21 @@ From the plan; these are not up for negotiation in a PR.
 
 ## 7. Design rules
 
-- **Original designs only.** No real brands, logos, trademarks or product names (cameras, lenses, film stock, news
-  outlets), and no recreations of a real product's look. Invent names.
+- **Original designs, parody names allowed.** Cameras, lenses, film stock, news outlets and kit can have invented names
+  or parody/homage names that nod at a real brand, the way many Arma mods do. A parody name must be **clearly distinct**:
+  - **Not a near-copy of the name.** No one- or two-letter changes, swapped vowels, added or dropped letters, or
+    sound-alikes (`Nikkon`, `Kanon`, `Leika`, `Kodac`). Both words of a two-word brand changed by a letter each is
+    still a near-copy: PR 19's `Asaka Pentra` was flagged as too close to the real maker.
+  - **No real logos, badges or trade dress.** Don't copy or echo a brand's logo, badge shape, wordmark lettering,
+    signature colours or label layout (a parody name inside the real maker's badge shape still reads as the real
+    brand; that was the other problem in PR 19). Design your own badge and type.
+  - **Nothing a player could mistake for the real thing.** The test: someone who knows the real brand should get the
+    joke or the nod, and nobody should think it's the real product, a licensed one or a real model number.
+  - **No real model numbers** paired with a parody name, and no real slogans.
+  - Good: a fresh name that only hints at the era or type (`Kestrel KX-2`, `Morrow Optical`, `The Frontline Courier`),
+    or a pun that changes the whole word so it is plainly a joke. When in doubt, invent a name instead, and say in the
+    PR which real brand a parody name nods at so Simon can judge it.
+  - Real people's names and real news mastheads stay out entirely.
 - **Don't copy code from other mods.** Reading how another mod solves something is fine; copying its code is not
   (Hubert Photo Reporter's licence forbids it).
 - **XP, supply and Public Support rewards are paused** (Simon, 10 Dec 2026) until the photo loop works and is fun:
