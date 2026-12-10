@@ -1,0 +1,287 @@
+// War Photographer: the round's front page as data, how it is picked, and how it travels (plan: "The front page").
+// Owned by: UI. Filing agreed that UI owns composition; Filing supplies the filed records
+// (WP_PhotoStore.Get().GetFiled(), backed by its gallery manager).
+//
+// Pick rules: the top-scoring filed photo is the lead; then up to N supporting shots, best first, taking one per story
+// tag before any tag repeats, so the page shows a spread (pillar 4: story over gore).
+//
+// ToWire()/FromWire() flatten the page to one string so the game-mode layer can broadcast it to every client with a
+// single RPC; clients then call WP_FrontPageUI.ShowFromWire(). That broadcast does not exist yet.
+
+class WP_FrontPageEntry
+{
+	int m_iPhotoId;
+	string m_sPhotographerName;
+	string m_sSubject;
+	WP_EStoryTag m_eStoryTag;
+	float m_fTotal;
+	string m_sGrid;			//!< six-figure grid reference, e.g. "047 063"
+	float m_fTimeOfDay;		//!< 0-24, or -1 if unknown
+
+	//------------------------------------------------------------------------------------------------
+	static WP_FrontPageEntry FromRecord(notnull WP_PhotoRecord record)
+	{
+		WP_FrontPageEntry entry = new WP_FrontPageEntry();
+		entry.m_iPhotoId = record.m_iPhotoId;
+		entry.m_sPhotographerName = record.m_sPhotographerName;
+		entry.m_sSubject = record.m_sMainSubject;
+		entry.m_eStoryTag = record.m_eStoryTag;
+		entry.m_fTotal = record.m_fTotal;
+		entry.m_fTimeOfDay = record.m_fTimeOfDay;
+
+		// Locate the story where the subject was; fall back to where the photographer stood.
+		vector where = record.m_vMainSubjectPosition;
+		if (where == vector.Zero)
+			where = record.m_vCameraPosition;
+
+		entry.m_sGrid = FormatGrid(where);
+		return entry;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Caption line under a photo: what, where, when, who.
+	string GetCaption()
+	{
+		string subject = m_sSubject;
+		if (subject.IsEmpty())
+			subject = "Untitled";
+
+		string caption = subject;
+		if (!m_sGrid.IsEmpty())
+			caption += string.Format(", grid %1", m_sGrid);
+
+		string time = FormatTimeOfDay(m_fTimeOfDay);
+		if (!time.IsEmpty())
+			caption += string.Format(", %1", time);
+
+		return string.Format("%1. Photo: %2", caption, m_sPhotographerName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string GetTagLabel()
+	{
+		switch (m_eStoryTag)
+		{
+			case WP_EStoryTag.ACTION: return "ACTION";
+			case WP_EStoryTag.AFTERMATH: return "AFTERMATH";
+			case WP_EStoryTag.HUMAN: return "HUMAN";
+			case WP_EStoryTag.MACHINE: return "MACHINE";
+		}
+
+		return "FEATURE";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Six-figure grid reference, 100 m squares, zero padded like the in-game map.
+	static string FormatGrid(vector pos)
+	{
+		int gridX, gridZ;
+		SCR_MapEntity.GetGridPos(pos, gridX, gridZ, 2, 4);
+		return string.Format("%1 %2", gridX.ToString(3), gridZ.ToString(3));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string FormatTimeOfDay(float timeOfDay)
+	{
+		if (timeOfDay < 0)
+			return string.Empty;
+
+		int hours = Math.Floor(timeOfDay);
+		int minutes = Math.Floor((timeOfDay - hours) * 60);
+		return string.Format("%1%2 hrs", hours.ToString(2), minutes.ToString(2));
+	}
+}
+
+class WP_FrontPage
+{
+	protected static const string WIRE_VERSION = "WPFP1";
+	protected static const string FIELD_SEP = "|";
+	protected static const string ENTRY_SEP = "\n";
+
+	ref WP_FrontPageEntry m_Lead;
+	ref array<ref WP_FrontPageEntry> m_aSupporting = {};
+	int m_iPhotosFiled;		//!< how many photos were filed this round, for the "N photographs filed" line
+
+	//------------------------------------------------------------------------------------------------
+	bool IsEmpty()
+	{
+		return !m_Lead;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! All entries in page order: lead first.
+	void GetEntries(notnull array<WP_FrontPageEntry> entries)
+	{
+		entries.Clear();
+		if (m_Lead)
+			entries.Insert(m_Lead);
+
+		foreach (WP_FrontPageEntry entry : m_aSupporting)
+		{
+			entries.Insert(entry);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Headline from the lead's story tag and place. Plain English, no gore (pillar 4).
+	string GetHeadline()
+	{
+		if (!m_Lead)
+			return "A QUIET DAY ON THE LINE";
+
+		switch (m_Lead.m_eStoryTag)
+		{
+			case WP_EStoryTag.ACTION: return string.Format("FIGHTING ERUPTS AT GRID %1", m_Lead.m_sGrid);
+			case WP_EStoryTag.AFTERMATH: return string.Format("THE COST OF GRID %1", m_Lead.m_sGrid);
+			case WP_EStoryTag.HUMAN: return "FACES OF THE FRONT";
+			case WP_EStoryTag.MACHINE: return "ARMOUR ON THE MOVE";
+		}
+
+		return "DISPATCHES FROM THE FRONT";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Build the page from filed records. Records are not modified.
+	static WP_FrontPage Compose(array<ref WP_PhotoRecord> filed, int supportingCount)
+	{
+		WP_FrontPage page = new WP_FrontPage();
+		if (!filed || filed.IsEmpty())
+			return page;
+
+		page.m_iPhotosFiled = filed.Count();
+
+		// Best first (insertion sort: a round files tens of photos, not thousands)
+		array<WP_PhotoRecord> sorted = {};
+		foreach (WP_PhotoRecord record : filed)
+		{
+			if (!record)
+				continue;
+
+			int index = 0;
+			while (index < sorted.Count() && sorted[index].m_fTotal >= record.m_fTotal)
+			{
+				index++;
+			}
+
+			sorted.InsertAt(record, index);
+		}
+
+		if (sorted.IsEmpty())
+			return page;
+
+		page.m_Lead = WP_FrontPageEntry.FromRecord(sorted[0]);
+
+		array<WP_PhotoRecord> picked = {};
+		array<WP_EStoryTag> usedTags = {sorted[0].m_eStoryTag};
+
+		// Pass 1: best photo of each story tag not on the page yet
+		for (int i = 1; i < sorted.Count() && picked.Count() < supportingCount; i++)
+		{
+			WP_PhotoRecord candidate = sorted[i];
+			if (candidate.m_eStoryTag == WP_EStoryTag.NONE || usedTags.Contains(candidate.m_eStoryTag))
+				continue;
+
+			picked.Insert(candidate);
+			usedTags.Insert(candidate.m_eStoryTag);
+		}
+
+		// Pass 2: fill the remaining slots with the best of the rest
+		for (int j = 1; j < sorted.Count() && picked.Count() < supportingCount; j++)
+		{
+			if (!picked.Contains(sorted[j]))
+				picked.Insert(sorted[j]);
+		}
+
+		// Supporting shots in score order
+		for (int k = 1; k < sorted.Count(); k++)
+		{
+			if (picked.Contains(sorted[k]))
+				page.m_aSupporting.Insert(WP_FrontPageEntry.FromRecord(sorted[k]));
+		}
+
+		return page;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One string for a single broadcast RPC.
+	string ToWire()
+	{
+		string wire = string.Format("%1%2%3", WIRE_VERSION, FIELD_SEP, m_iPhotosFiled);
+
+		array<WP_FrontPageEntry> entries = {};
+		GetEntries(entries);
+		foreach (WP_FrontPageEntry entry : entries)
+		{
+			int tag = entry.m_eStoryTag;
+			array<string> fields = {};
+			fields.Insert(entry.m_iPhotoId.ToString());
+			fields.Insert(Clean(entry.m_sPhotographerName));
+			fields.Insert(Clean(entry.m_sSubject));
+			fields.Insert(tag.ToString());
+			fields.Insert(entry.m_fTotal.ToString());
+			fields.Insert(Clean(entry.m_sGrid));
+			fields.Insert(entry.m_fTimeOfDay.ToString());
+
+			wire += ENTRY_SEP;
+			wire += string.Join(FIELD_SEP, fields, false);
+		}
+
+		return wire;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static WP_FrontPage FromWire(string wire)
+	{
+		WP_FrontPage page = new WP_FrontPage();
+
+		array<string> lines = {};
+		wire.Split(ENTRY_SEP, lines, false);
+		if (lines.IsEmpty())
+			return page;
+
+		array<string> header = {};
+		lines[0].Split(FIELD_SEP, header, false);
+		if (header.Count() < 2 || header[0] != WIRE_VERSION)
+		{
+			WP_Log.Warning("Front page: unknown wire format, ignoring.");
+			return page;
+		}
+
+		page.m_iPhotosFiled = header[1].ToInt();
+
+		for (int i = 1; i < lines.Count(); i++)
+		{
+			array<string> fields = {};
+			lines[i].Split(FIELD_SEP, fields, false);
+			if (fields.Count() < 7)
+				continue;
+
+			WP_FrontPageEntry entry = new WP_FrontPageEntry();
+			entry.m_iPhotoId = fields[0].ToInt();
+			entry.m_sPhotographerName = fields[1];
+			entry.m_sSubject = fields[2];
+			int tag = fields[3].ToInt();
+			entry.m_eStoryTag = tag;
+			entry.m_fTotal = fields[4].ToFloat();
+			entry.m_sGrid = fields[5];
+			entry.m_fTimeOfDay = fields[6].ToFloat(-1);
+
+			if (!page.m_Lead)
+				page.m_Lead = entry;
+			else
+				page.m_aSupporting.Insert(entry);
+		}
+
+		return page;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Player names can contain anything; keep the separators out.
+	protected static string Clean(string text)
+	{
+		string cleaned = text;
+		cleaned.Replace(FIELD_SEP, "/");
+		cleaned.Replace(ENTRY_SEP, " ");
+		return cleaned;
+	}
+}
