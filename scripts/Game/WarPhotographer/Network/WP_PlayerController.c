@@ -32,6 +32,8 @@ modded class SCR_PlayerController
 		request.m_vAngles = angles;
 		request.m_fVerticalFov = fovAspectLens[0];
 		request.m_fAspect = fovAspectLens[1];
+		// Orientation rides on the aspect (3:2 level, 2:3 portrait); the server sets the aspect again from it.
+		request.m_bPortrait = fovAspectLens[1] < 1;
 		int lens = Math.Round(fovAspectLens[2]);
 		request.m_eLens = lens;
 		request.m_fFocusDistance = exposure[0];
