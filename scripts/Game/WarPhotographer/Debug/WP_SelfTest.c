@@ -472,6 +472,10 @@ class WP_SelfTest
 		}
 
 		Check(drawn, string.Format("draw the camera like a pistol (attempt %1)", attempt + 1));
+		// The pose check measures the hold to the millimetre: keep the mouse from turning the view under it
+		if (System.IsCLIParam("wpSelfTestPose"))
+			GetController().SetDisableViewControls(true);
+
 		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 3000);
 	}
 
@@ -536,10 +540,12 @@ class WP_SelfTest
 
 	protected CameraBase m_OutsideCamera;
 	protected int m_iOutsideView;
+	protected int m_iProneTicks;
+	protected int m_iProneSpot;
+	protected vector m_vProneStart;
 
 	//------------------------------------------------------------------------------------------------
-	//! Point the outside camera at the photographer: front-right three quarters, the right side, then front-right
-	//! again while he walks and crouches.
+	//! Point the outside camera at the photographer's head: front-right three quarters, or the right side.
 	protected void AimOutsideCamera()
 	{
 		if (!m_OutsideCamera || !m_Photographer)
@@ -548,14 +554,16 @@ class WP_SelfTest
 		vector character[4];
 		m_Photographer.GetWorldTransform(character);
 		vector head = m_Photographer.GetOrigin() + "0 1.5 0";
-		if (m_iOutsideView == 3)
-			head = m_Photographer.GetOrigin() + "0 1.0 0";
+		Animation anim = m_Photographer.GetAnimation();
+		vector bone[4];
+		if (anim && anim.GetBoneMatrix(anim.GetBoneIndex("Head"), bone))
+			head = m_Photographer.CoordToParent(bone[3]);
 
 		vector offset = character[0] * 0.9 + character[2] * 1.3;
-		if (m_iOutsideView == 1)
+		if (m_iOutsideView == 1 || m_iOutsideView >= 9)
 			offset = character[0] * 1.4 + character[2] * 0.1;
 
-		vector eye = head + offset + "0 0.05 0";
+		vector eye = head + offset + "0 0.15 0";
 		vector look[4];
 		Math3D.DirectionAndUpMatrix((head - eye).Normalized(), "0 1 0", look);
 		look[3] = eye;
@@ -563,25 +571,30 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Pose check: film the photographer from outside while he aims (front-right, then side), then go back to his view.
-	//! Only with -wpSelfTestPose.
+	//! Pose check: film the photographer from outside while he aims, then go back to his view. Only with -wpSelfTestPose.
+	//! Views: 0 front, 1 side, 2 walking, 3 leaning left, 4 leaning right, 5 crouched, 6 crouched leaning left,
+	//! 7 crouched leaning right, 8 prone, 9 prone from the side, 10 looking up, 11 looking down (both from the side).
 	protected void Step4c2a_OutsideShot(int view)
 	{
 		CameraManager cameras = GetGame().GetCameraManager();
-		if (view >= 4 || !m_Photographer)
+		if (view >= 12 || !m_Photographer)
 		{
 			GetGame().GetCallqueue().Remove(Step4c2c_WalkTick);
+			GetController().SetDisableViewControls(false);
 			GetController().SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
 			if (m_OutsideCamera)
 				SCR_EntityHelper.DeleteEntityAndChildren(m_OutsideCamera);
 
 			cameras.SetCamera(GetGame().GetPlayerController().GetPlayerCamera());
-			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 4000);
 			return;
 		}
 
 		if (!m_OutsideCamera)
+		{
 			m_OutsideCamera = CameraBase.Cast(GetGame().SpawnEntity(CameraBase, GetGame().GetWorld()));
+			GetGame().GetCallqueue().CallLater(Step4c2c_WalkTick, 0, true);
+		}
 
 		if (!m_OutsideCamera)
 		{
@@ -594,39 +607,154 @@ class WP_SelfTest
 		AimOutsideCamera();
 		m_OutsideCamera.SetVerticalFOV(40);
 		cameras.SetCamera(m_OutsideCamera);
-		// 2: walking forward while aiming; 3: crouched while aiming
+
 		int wait = 1000;
-		if (view == 2)
+		if (view == 2 || view == 3 || view == 4 || view == 6 || view == 7)
 		{
-			GetGame().GetCallqueue().CallLater(Step4c2c_WalkTick, 0, true);
 			wait = 1500;
 		}
-		else if (view == 3)
+		else if (view == 5)
 		{
-			GetController().SetMovement(0, vector.Zero);
-			GetController().SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOCROUCH);
-			wait = 2500;
+			wait = 4000;
+		}
+		else if (view == 8)
+		{
+			m_vProneStart = m_Photographer.GetOrigin();
+			wait = 6000;
+		}
+		else if (view == 10)
+		{
+			wait = 5000;
+		}
+		else if (view == 11)
+		{
+			wait = 2000;
 		}
 
 		GetGame().GetCallqueue().CallLater(Step4c2b_OutsideShotTake, wait, false, view);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Every frame of the pose check: hold the movement and lean the view calls for, and keep the camera on the head.
 	protected void Step4c2c_WalkTick()
 	{
-		if (GetController() && m_iOutsideView == 2)
-			GetController().SetMovement(1, "0 0 1");
+		CharacterControllerComponent controller = GetController();
+		if (controller)
+		{
+			if (m_iOutsideView == 2)
+				controller.SetMovement(1, "0 0 1");
+			else
+				controller.SetMovement(0, vector.Zero);
+
+			float lean = 0;
+			if (m_iOutsideView == 3 || m_iOutsideView == 6)
+				lean = -1;
+			else if (m_iOutsideView == 4 || m_iOutsideView == 7)
+				lean = 1;
+
+			controller.SetWantedLeaning(lean);
+
+			// Keys and mouse still reach the test window, so hold the view level and the stance each view calls for
+			controller.SetDisableViewControls(true);
+			vector aim = vector.Zero;
+			if (m_iOutsideView == 10)
+				aim[1] = 30 * Math.DEG2RAD;
+			else if (m_iOutsideView == 11)
+				aim[1] = -30 * Math.DEG2RAD;
+
+			controller.GetInputContext().SetAimingAngles(aim);
+			ECharacterStance wanted = PoseViewStance(m_iOutsideView);
+			if (controller.GetStance() != wanted && !controller.IsChangingStance())
+			{
+				if (wanted == ECharacterStance.STAND)
+				{
+					controller.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
+				}
+				else if (wanted == ECharacterStance.CROUCH)
+				{
+					controller.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOCROUCH);
+				}
+				else
+				{
+					// Prone: lower the camera and lie down. The engine refuses prone where it finds no room (slope,
+					// trees), so try spots further and further out until one allows it.
+					controller.SetWeaponADS(false);
+					m_iProneTicks++;
+					if (controller.CanChangeStance(ECharacterStanceChange.STANCECHANGE_TOPRONE))
+					{
+						controller.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOPRONE);
+					}
+					else if (m_iProneTicks % 20 == 0)
+					{
+						m_iProneSpot++;
+						vector mat[4];
+						m_Photographer.GetWorldTransform(mat);
+						float angle = m_iProneSpot * 2.4;
+						float radius = 4 * Math.Sqrt(m_iProneSpot);
+						vector spot = m_vProneStart + Vector(Math.Cos(angle) * radius, 0, Math.Sin(angle) * radius);
+						spot[1] = GetGame().GetWorld().GetSurfaceY(spot[0], spot[2]);
+						mat[3] = spot;
+						BaseGameEntity body = BaseGameEntity.Cast(m_Photographer);
+						if (body)
+							body.Teleport(mat);
+					}
+				}
+			}
+			else if (controller.GetStance() == wanted && !controller.IsWeaponADS() && !controller.IsChangingStance() && m_iOutsideView != 2)
+			{
+				controller.SetWeaponADS(true);
+			}
+		}
 
 		AimOutsideCamera();
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected ECharacterStance PoseViewStance(int view)
+	{
+		if (view >= 10)
+			return ECharacterStance.STAND;
+
+		if (view >= 8)
+			return ECharacterStance.PRONE;
+
+		if (view >= 5)
+			return ECharacterStance.CROUCH;
+
+		return ECharacterStance.STAND;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int m_iPoseWaits;
 	protected void Step4c2b_OutsideShotTake(int view)
 	{
-		if (view == 3)
-			DumpPose(m_Photographer, "pose_crouch.txt");
+		// Not in the stance yet, or the camera is not up yet: give it a little longer
+		CharacterControllerComponent controller = GetController();
+		bool ready = controller.GetStance() == PoseViewStance(view) && !controller.IsChangingStance() && (controller.IsWeaponADS() || view == 2);
+		if (!ready && m_iPoseWaits < 30)
+		{
+			m_iPoseWaits++;
+			int settle = 500;
+			if (view >= 8)
+				settle = 2500;
 
-		Print(string.Format("[WarPhotographer] SELFTEST pose view %1: photographer at %2, stance %3, raised %4, outside camera at %5", view, m_Photographer.GetOrigin(), GetController().GetStance(), GetController().IsWeaponADS(), m_OutsideCamera.GetOrigin()), LogLevel.NORMAL);
+			GetGame().GetCallqueue().CallLater(Step4c2b_OutsideShotTake, settle, false, view);
+			return;
+		}
+
+		// Had to wait: let the pose finish blending in before recording it
+		if (m_iPoseWaits > 0)
+		{
+			m_iPoseWaits = 0;
+			GetGame().GetCallqueue().CallLater(Step4c2b_OutsideShotTake, 2000, false, view);
+			return;
+		}
+
+		array<string> dumps = {"pose_aiming.txt", "", "", "pose_lean_l.txt", "pose_lean_r.txt", "pose_crouch.txt", "pose_cro_lean_l.txt", "pose_cro_lean_r.txt", "pose_prone.txt", "", "pose_up.txt", "pose_down.txt"};
+		if (dumps[view] != "")
+			DumpPose(m_Photographer, dumps[view]);
+
+		Print(string.Format("[WarPhotographer] SELFTEST pose view %1: stance %2, raised %3, lean %4, aim %5, obstruction %6, prone spot %7", view, controller.GetStance(), controller.IsWeaponADS(), controller.GetCurrentLeanAmount(), controller.GetInputContext().GetAimingAngles(), controller.GetObstructionAlpha(), m_iProneSpot), LogLevel.NORMAL);
 		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/pose_face_" + view + ".bmp"), LogLevel.NORMAL);
 		Step4c2a_OutsideShot(view + 1);
 	}

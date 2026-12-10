@@ -19,7 +19,8 @@ profile (101_FullBodyABS) the result is a full-body pose that replaces the pisto
 
 Usage: python make_face_pose.py <pose dump> <export profile .apr> scripts/WorkbenchGame/WarPhotographer/WP_AnimExportData.c
   101_FullBodyABS.apr: the aiming pose: from pose_aiming_pistol.txt the standing one (WP_Camera_FaceADS_Idle), from
-  pose_crouch_pistol.txt the crouched one (WP_Camera_FaceADS_Cro).
+  pose_crouch_pistol.txt the crouched one (WP_Camera_FaceADS_Cro), from pose_prone_pistol.txt the prone one
+  (WP_Camera_FaceADS_Pne).
   501_IK.apr with --ik: the camera's IK pose (WP_Camera_IK): where the camera hangs from the right hand and where the
   left hand goes on the camera.
 """
@@ -35,6 +36,15 @@ FPS = 30
 EYEPIECE = (0.0, 0.0105, -0.09)  # centre of the eyepiece's back face
 EYE_GAP = 0.03  # eyepiece this far in front of the eyeball centre (eye bone)
 ELBOW_POLE = (0.6, -0.8, 0.0)  # elbow points down and out to the right
+ELBOW_FLOOR = 0.04  # the elbow stays this far above the ground (matters lying down)
+
+# Lying down, the game turns the wrist and upper arm a little on top of the pose (about 17 degrees of roll at the
+# camera), so the prone pose aims off by the opposite amount. Keyed by the bone dump: (where a level camera ended up
+# in game: its axes, and how far its eyepiece was from the spot in front of the eye), measured with the self-test's
+# pose check (-wpSelfTestPose).
+AIM_OFF = {
+    "pose_prone_pistol.txt": ([(0.9548, 0.2948, 0.0381), (-0.2950, 0.9555, -0.0010), (-0.0367, -0.0103, 0.9993)], (-0.0306, -0.0245, -0.0002)),
+}
 
 # The grip comes from the M9's IK pose (tools/anim/m9_ik_pose.txt, read from the game's p_m9_ik.anm with anm_reader.py):
 # the same hand shape and hand-to-camera rotation, but the hand moved from under the camera to its right end.
@@ -197,8 +207,13 @@ def main():
     # Where the camera goes: level, upright and facing straight ahead (the aim pitch is layered on top in game),
     # eyepiece just in front of the right eye
     cam_axes = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+    aim_off = AIM_OFF.get(os.path.basename(dump_path))
+    if aim_off:
+        cam_axes = transpose(aim_off[0])
     eye = pose["rightEye"].pos
     cam_pos = sub(add(eye, (0, 0, EYE_GAP)), vec_mat(EYEPIECE, cam_axes))
+    if aim_off:
+        cam_pos = sub(cam_pos, aim_off[1])
 
     # The hand: the M9 grip's rotation, moved to the camera's right end
     grip_rot, grip_pos = ik["RightHandProp"]
@@ -215,6 +230,20 @@ def main():
     cos_a = max(-1.0, min(1.0, (upper * upper + d * d - lower * lower) / (2 * upper * d)))
     sin_a = math.sqrt(1 - cos_a * cos_a)
     elbow_target = add(shoulder, mul(add(mul(u, cos_a), mul(v, sin_a)), upper))
+    if elbow_target[1] < ELBOW_FLOOR:
+        # Swing the elbow about the shoulder-wrist line, the least it takes to clear the ground
+        w = cross(u, v)
+        for step in range(1, 181):
+            found = False
+            for sign in (1, -1):
+                t = math.radians(step * sign)
+                v2 = add(mul(v, math.cos(t)), mul(w, math.sin(t)))
+                candidate = add(shoulder, mul(add(mul(u, cos_a), mul(v2, sin_a)), upper))
+                if candidate[1] >= ELBOW_FLOOR and candidate[0] > shoulder[0]:
+                    elbow_target, found = candidate, True
+                    break
+            if found:
+                break
 
     # Upper arm: map (shoulder->elbow, arm plane) onto the new ones
     old_normal = cross(sub(elbow, shoulder), sub(wrist, shoulder))

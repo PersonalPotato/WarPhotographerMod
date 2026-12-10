@@ -651,7 +651,7 @@ AnimSetInstanceSource {
    Resource "{CADEC037B83DF5E0}anims/anm/player/locomotion/pistols/transitions/p_pst_pne_trans_erc_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneADS.Idle" {
-   Resource "{3BE12B5BE5A64B64}anims/anm/player/locomotion/pistols/p_pst_pne_idle_ads.anm"
+   Resource "{923DBDAA105B0295}Anims/WarPhotographer/WP_Camera_FaceADS_Pne.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneADS.IdleAdditive" {
    Resource "{41DF2E9C49FDFC8D}anims/anm/player/locomotion/pistols/p_pst_pne_idle_add_ras.anm"
@@ -1344,7 +1344,7 @@ AnimSetInstanceSource {
    Resource "{A497669504BD446F}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_turnR_90_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.ADS" {
-   Resource "{F9D45CAB91E04872}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_ads_add.anm"
+   Resource "{0AC448EFE148F037}Anims/WarPhotographer/WP_Camera_FaceADS_Idle.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroRas.ADS" {
    Resource "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
@@ -1353,7 +1353,7 @@ AnimSetInstanceSource {
    Resource "{0AC448EFE148F037}Anims/WarPhotographer/WP_Camera_FaceADS_Idle.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.ADS" {
-   Resource "{451C1D794C3D0A22}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_ads_add.anm"
+   Resource "{923DBDAA105B0295}Anims/WarPhotographer/WP_Camera_FaceADS_Pne.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.Aimspace" {
    Resource "{CD8C44A4B56C5A11}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_aimspace_body_ras.anm"
@@ -1941,7 +1941,7 @@ AnimSetInstanceSource {
    Resource "{B35FCB1BE7A05681}anims/anm/player/locomotion/pistols/transitions/p_pst_trans_RastoLow_erc.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.ADS" {
-   Resource "{1D52DA1661EEDED1}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_ads_add.anm"
+   Resource "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
   }
   AnimSetInstanceSource_Line "SmallSteps.CroAdjLow.RFootStep_B" {
    Resource "{9E3A70B65EF81A7F}anims/anm/player/locomotion/pistols/steps/p_pst_cro_adj_small_RFoot_step_low_B.anm"
