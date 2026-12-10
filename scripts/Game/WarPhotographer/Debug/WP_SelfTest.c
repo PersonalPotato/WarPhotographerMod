@@ -31,6 +31,7 @@ class WP_SelfTest
 	protected IEntity m_Photographer;
 	protected IEntity m_Subject;
 	protected int m_iPlayerId;
+	protected float m_fCombatStart;
 
 	//------------------------------------------------------------------------------------------------
 	static void Start()
@@ -72,6 +73,15 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Spawn checks for loose items: remove them again so they don't lie around in a hands-on session.
+	protected void CheckSpawnAndRemove(IEntity spawned, string what)
+	{
+		Check(spawned != null, what);
+		if (spawned)
+			SCR_EntityHelper.DeleteEntityAndChildren(spawned);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected vector Ground(float x, float z)
 	{
 		return Vector(x, GetGame().GetWorld().GetSurfaceY(x, z), z);
@@ -80,18 +90,16 @@ class WP_SelfTest
 	//------------------------------------------------------------------------------------------------
 	protected void Step1_Spawn()
 	{
-		vector origin = "0 0 0";
-		CameraBase cam = GetGame().GetCameraManager().CurrentCamera();
-		if (cam)
-			origin = cam.GetOrigin();
+		// Fixed open field on Arland with a clear line of sight 15 m north (the GM start camera moves between runs).
+		vector origin = "2853.8 0 2969.4";
 
 		vector photographerPos = Ground(origin[0], origin[2]);
 		Print("[WarPhotographer] SELFTEST start at " + photographerPos.ToString(), LogLevel.NORMAL);
 
 		// Every mod prefab must load and spawn
-		Check(Spawn("{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et", photographerPos + "2 0.5 2") != null, "spawn camera prefab");
-		Check(Spawn(WP_FilmRollComponent.DEFAULT_PREFAB, photographerPos + "2 0.5 3") != null, "spawn film roll prefab");
-		Check(Spawn(WP_PressKit.VEST_PREFAB, photographerPos + "2 0.5 4") != null, "spawn press vest prefab");
+		CheckSpawnAndRemove(Spawn("{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et", photographerPos + "2 0.5 2"), "spawn camera prefab");
+		CheckSpawnAndRemove(Spawn(WP_FilmRollComponent.DEFAULT_PREFAB, photographerPos + "2 0.5 3"), "spawn film roll prefab");
+		CheckSpawnAndRemove(Spawn(WP_PressKit.VEST_PREFAB, photographerPos + "2 0.5 4"), "spawn press vest prefab");
 		Check(Spawn("{D12467644ED2C82E}Prefabs/Characters/WarPhotographer/WP_Character_Press_USSR.et", photographerPos + "-3 0 -3") != null, "spawn USSR press character");
 
 		m_Photographer = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", photographerPos);
@@ -111,6 +119,10 @@ class WP_SelfTest
 		if (pc)
 		{
 			Check(pc.SetControlledEntity(m_Photographer), "possess press character");
+			// The Game Master world starts in the editor; close it so the view is the photographer's own eyes.
+			SCR_EditorManagerEntity editor = SCR_EditorManagerEntity.GetInstance();
+			if (editor && editor.IsOpened())
+				editor.Close(false, false);
 			m_iPlayerId = pc.GetPlayerId();
 		}
 
@@ -234,6 +246,341 @@ class WP_SelfTest
 		if (m_Subject)
 			m_iFailures += WP_ScorerTests.Run(m_Subject);
 
+		Step4a_PoseModels();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected CharacterControllerComponent GetController()
+	{
+		return CharacterControllerComponent.Cast(m_Photographer.FindComponent(CharacterControllerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Two press characters stand in front of the photographer (one facing, one side on) and draw and raise
+	//! the camera, so screenshots show the hold from outside. Only with -wpSelfTestPose.
+	protected ref array<IEntity> m_aPoseModels = {};
+	protected IEntity m_BinocModel;
+	protected IEntity m_Binoculars;
+
+	protected void Step4a_PoseModels()
+	{
+		if (!System.IsCLIParam("wpSelfTestPose"))
+		{
+			Step4b_RaiseCamera();
+			return;
+		}
+
+		vector pos = m_Photographer.GetOrigin();
+		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.8, pos[2] + 2.6), 180));
+		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.9, pos[2] + 2.6), 90));
+		// Third model: vanilla binoculars, to compare the binocular raise with the sidearm hold
+		m_BinocModel = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 2.4, pos[2] + 3.2), 90);
+		GetGame().GetCallqueue().CallLater(Step4a1_PoseDraw, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected CharacterControllerComponent PoseController(IEntity model)
+	{
+		return CharacterControllerComponent.Cast(model.FindComponent(CharacterControllerComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4a1_PoseDraw()
+	{
+		foreach (IEntity model : m_aPoseModels)
+		{
+			if (!model)
+				continue;
+
+			array<IEntity> items = {};
+			InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(model.FindComponent(InventoryStorageManagerComponent));
+			if (inventory)
+				inventory.GetItems(items);
+
+			foreach (IEntity item : items)
+			{
+				if (item.FindComponent(WP_CameraComponent))
+					Print("[WarPhotographer] SELFTEST pose model draws camera " + PoseController(model).SelectWeapon(BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent))), LogLevel.NORMAL);
+			}
+		}
+
+		if (m_BinocModel)
+		{
+			m_Binoculars = Spawn("{F2539FA5706E51E4}Prefabs/Items/Equipment/Binoculars/Binoculars_B12/Binoculars_B12.et", m_BinocModel.GetOrigin() + "0 1 0");
+			InventoryStorageManagerComponent binocInventory = InventoryStorageManagerComponent.Cast(m_BinocModel.FindComponent(InventoryStorageManagerComponent));
+			Print("[WarPhotographer] SELFTEST binocular model takes binoculars " + binocInventory.TryInsertItem(m_Binoculars), LogLevel.NORMAL);
+		}
+
+		GetGame().GetCallqueue().CallLater(Step4a2_PoseShot, 3000, false, "pose_drawn", 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! stage 0: drawn, 1: weapon raised, 2: aiming
+	protected void Step4a2_PoseShot(string name, int stage)
+	{
+		Print("[WarPhotographer] SELFTEST screenshot " + name + " " + System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp"), LogLevel.NORMAL);
+		if (stage >= 2)
+		{
+			foreach (IEntity model : m_aPoseModels)
+			{
+				if (model)
+					SCR_EntityHelper.DeleteEntityAndChildren(model);
+			}
+
+			if (m_BinocModel)
+				SCR_EntityHelper.DeleteEntityAndChildren(m_BinocModel);
+
+			Step4b_RaiseCamera();
+			return;
+		}
+
+		SCR_GadgetManagerComponent binocGadgets;
+		if (m_BinocModel)
+			binocGadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_BinocModel);
+		if (binocGadgets && m_Binoculars)
+		{
+			if (stage == 0)
+				binocGadgets.SetGadgetMode(m_Binoculars, EGadgetMode.IN_HAND);
+			else
+				binocGadgets.SetGadgetMode(m_Binoculars, EGadgetMode.IN_HAND, true);
+		}
+
+		foreach (IEntity model : m_aPoseModels)
+		{
+			if (!model)
+				continue;
+
+			if (stage == 0)
+				PoseController(model).SetWeaponRaised(true);
+			else
+				PoseController(model).SetWeaponADS(true);
+		}
+
+		string next = "pose_raised";
+		if (stage == 1)
+			next = "pose_aiming";
+
+		GetGame().GetCallqueue().CallLater(Step4a2_PoseShot, 2500, false, next, stage + 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the camera and both hands sit relative to the head (head space: x right, y up, z forward).
+	protected void PrintHold(IEntity character, string label)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!character || !camera)
+			return;
+
+		Animation anim = character.GetAnimation();
+		vector head[4];
+		anim.GetBoneMatrix(anim.GetBoneIndex("Head"), head);
+		vector world[4];
+		character.GetWorldTransform(world);
+		vector headWorld[4];
+		Math3D.MatrixMultiply4(world, head, headWorld);
+
+		string line = "[WarPhotographer] SELFTEST hold " + label + ":";
+		array<string> bones = {"RightHand", "LeftHand", "RightHandProp"};
+		foreach (string bone : bones)
+		{
+			vector m[4];
+			anim.GetBoneMatrix(anim.GetBoneIndex(bone), m);
+			vector pos = character.CoordToParent(m[3]);
+			line += " " + bone + " " + pos.InvMultiply4(headWorld).ToString();
+		}
+
+		line += " camera " + camera.GetOwner().GetOrigin().InvMultiply4(headWorld).ToString();
+		Print(line, LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The camera is a sidearm: draw it, check it counts as held, then aim down sights and check it is raised.
+	protected void Step4b_RaiseCamera()
+	{
+		WP_CameraComponent camera = FindCamera();
+		CharacterControllerComponent controller = GetController();
+		if (!camera || !controller)
+		{
+			Check(false, "camera and character controller for the draw test");
+			Step5_Combat();
+			return;
+		}
+
+		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(camera.GetOwner().FindComponent(BaseWeaponComponent));
+		Check(weapon != null, "camera is a weapon item (two-handed sidearm)");
+		Check(controller.SelectWeapon(weapon), "draw the camera like a pistol");
+		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c_CheckHeld()
+	{
+		WP_CameraComponent camera = FindCamera();
+		Check(camera && camera.IsHeld(), "camera counts as held once drawn");
+		PrintHold(m_Photographer, "drawn");
+		GetController().SetInThirdPersonView(true);
+		GetGame().GetCallqueue().CallLater(Step4c1_ThirdPersonShot, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1_ThirdPersonShot()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot third person " + System.MakeScreenshot("$profile:WarPhotographer/selftest_third.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(true);
+		GetGame().GetCallqueue().CallLater(Step4c1b_ThirdPersonRaised, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1b_ThirdPersonRaised()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot third person raised " + System.MakeScreenshot("$profile:WarPhotographer/selftest_third_raised.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(false);
+		GetController().SetInThirdPersonView(false);
+		GetGame().GetCallqueue().CallLater(Step4c1c_FirstPerson, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c1c_FirstPerson()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_held.bmp"), LogLevel.NORMAL);
+		GetController().SetWeaponADS(true);
+		GetGame().GetCallqueue().CallLater(Step4c2_CheckRaised, 2000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2_CheckRaised()
+	{
+		WP_CameraComponent camera = FindCamera();
+		Check(camera && camera.IsRaised(), "aiming down sights raises the camera to the eye");
+		PrintHold(m_Photographer, "aiming");
+		if (camera)
+			Print(string.Format("[WarPhotographer] SELFTEST raised: lens %1, lens FOV %2, camera FOV %3", WP_LensData.GetName(camera.GetLens()), camera.GetLensFov(), GetGame().GetCameraManager().CurrentCamera().GetVerticalFOV()), LogLevel.NORMAL);
+		SightsComponent sights = GetController().GetWeaponManagerComponent().GetCurrentSights();
+		if (sights)
+			Print(string.Format("[WarPhotographer] SELFTEST sights FOV info %1, fov %2", sights.GetFOVInfo(), sights.GetFOVInfo() != null), LogLevel.NORMAL);
+
+		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_raised.bmp"), LogLevel.NORMAL);
+		GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c3_Lower()
+	{
+		GetController().SetWeaponADS(false);
+		Step4d_LeverAxis(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Find which SetBone angle turns the lever about the vertical, and which way swings the tip out to the right.
+	protected void Step4d_LeverAxis(int axis)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!camera)
+		{
+			Step5_Combat();
+			return;
+		}
+
+		WP_AdvanceLever lever = camera.GetAdvanceLever();
+		if (axis == 0)
+		{
+			Check(lever.IsValid(), "camera model has the advance lever bone");
+			if (!lever.IsValid())
+			{
+				Step5_Combat();
+				return;
+			}
+
+			lever.SetAngle(0);
+			GetGame().GetCallqueue().CallLater(Step4e_LeverRest, 200);
+			return;
+		}
+
+		WP_AdvanceLever.s_iAxis = axis - 1;
+		WP_AdvanceLever.s_fSign = 1;
+		lever.SetAngle(90);
+		GetGame().GetCallqueue().CallLater(Step4f_LeverRead, 1000, false, axis);
+	}
+
+	protected vector m_vLeverRest[4];
+	protected int m_iLeverAxisFound = -1;
+	protected float m_fLeverSignFound;
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4e_LeverRest()
+	{
+		FindCamera().GetAdvanceLever().GetBoneMatrix(m_vLeverRest);
+		Print(string.Format("[WarPhotographer] SELFTEST lever rest: x %1 y %2 z %3 pos %4", m_vLeverRest[0], m_vLeverRest[1], m_vLeverRest[2], m_vLeverRest[3]), LogLevel.NORMAL);
+		Step4d_LeverAxis(1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4f_LeverRead(int axis)
+	{
+		WP_AdvanceLever lever = FindCamera().GetAdvanceLever();
+		vector mat[4];
+		lever.GetBoneMatrix(mat);
+
+		// Where the lever tip (model -Z from the pivot at rest) points after turning 90 degrees
+		vector tip = "0 0 -1";
+		vector rotated = mat[0] * (tip * m_vLeverRest[0]) + mat[1] * (tip * m_vLeverRest[1]) + mat[2] * (tip * m_vLeverRest[2]);
+		float turned = Math.Atan2(rotated[0], -rotated[2]) * Math.RAD2DEG;
+		Print(string.Format("[WarPhotographer] SELFTEST lever angle[%1]=90: tip points %2, turned %3 deg, length %4", axis - 1, rotated, turned, rotated.Length()), LogLevel.NORMAL);
+
+		if (Math.AbsFloat(rotated[1]) < 0.1 && Math.AbsFloat(rotated[0]) > 0.5)
+		{
+			m_iLeverAxisFound = axis - 1;
+			m_fLeverSignFound = 1;
+			if (rotated[0] < 0)
+				m_fLeverSignFound = -1;
+		}
+
+		lever.SetAngle(0);
+		if (axis < 3)
+		{
+			Step4d_LeverAxis(axis + 1);
+			return;
+		}
+
+		Check(m_iLeverAxisFound >= 0, string.Format("lever turns about the vertical: angle[%1], sign %2", m_iLeverAxisFound, m_fLeverSignFound));
+		if (m_iLeverAxisFound >= 0)
+		{
+			WP_AdvanceLever.s_iAxis = m_iLeverAxisFound;
+			WP_AdvanceLever.s_fSign = m_fLeverSignFound;
+		}
+
+		Step5_Combat();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Start a firefight and a blast, then check the event buffer saw shots, hits, deaths and the explosion.
+	protected void Step5_Combat()
+	{
+		m_fCombatStart = GetGame().GetWorld().GetWorldTime();
+		vector p = m_Photographer.GetOrigin();
+		Check(Spawn("{84E5BBAB25EA23E5}Prefabs/Groups/BLUFOR/Group_US_FireTeam.et", Ground(p[0] - 30, p[2] + 60), 90) != null, "spawn US AI fire team");
+		Check(Spawn("{E552DABF3636C2AD}Prefabs/Groups/OPFOR/Group_USSR_RifleSquad.et", Ground(p[0] + 30, p[2] + 60), 270) != null, "spawn USSR AI squad");
+
+		IEntity dummy = Spawn(SUBJECT_PREFAB, Ground(p[0] + 15, p[2] - 15));
+		Check(dummy != null, "spawn blast dummy");
+		if (dummy)
+			Check(Spawn("{2F690C7C59FB4DBF}Prefabs/Weapons/Warheads/Explosions/Explosion_Tnt_Small.et", dummy.GetOrigin() + "1.5 0.3 0") != null, "spawn small TNT explosion");
+
+		GetGame().GetCallqueue().CallLater(Step6_CheckEvents, 40000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step6_CheckEvents()
+	{
+		WP_EventBuffer buffer = WP_EventBuffer.Get();
+		int shots = buffer.CountEvents(WP_EEventType.SHOT, m_fCombatStart);
+		int hits = buffer.CountEvents(WP_EEventType.HIT, m_fCombatStart);
+		int deaths = buffer.CountEvents(WP_EEventType.DEATH, m_fCombatStart);
+		int blasts = buffer.CountEvents(WP_EEventType.EXPLOSION, m_fCombatStart);
+		Print(string.Format("[WarPhotographer] SELFTEST events in 40 s: %1 shots, %2 hits, %3 deaths, %4 explosions", shots, hits, deaths, blasts), LogLevel.NORMAL);
+		// Informational only: whether the AI squads find each other and the blast hurts the dummy varies run to run.
+		if (shots + hits + deaths + blasts == 0)
+			Print("[WarPhotographer] SELFTEST NOTE no combat events seen; check the hooks by hand", LogLevel.WARNING);
 		Finish();
 	}
 

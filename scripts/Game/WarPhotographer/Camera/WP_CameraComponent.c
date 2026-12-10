@@ -1,17 +1,18 @@
 // War Photographer: the camera item (plan: WP_CameraComponent).
 // Owned by: Camera.
 //
-// Built on the binoculars gadget so raising, the optic view and inventory handling come from the base game.
-// Inputs follow the base game's gadget bindings: left mouse (GadgetCancel, "put away" for other gadgets) is the
-// shutter when raised and raises the camera when it is not (WP_CameraInput.c); R (GadgetActivate, and CharacterReload
-// below) works the film advance lever. B puts the camera away, as for binoculars.
+// The camera is a sidearm (the prefab is built on the vanilla pistol), so it is held in two hands and drawn,
+// holstered and raised like a pistol: the base game does the animation, the sight picture and the slot handling.
+// It never fires: its only fire mode has no rounds per minute and it takes no magazine. Drawn = held, aiming down
+// sights = raised to the eye; WP_LensFOVInfo gives the sights the mounted lens's field of view.
 //
 // Client: reads the rendered camera transform and FOV, packs a WP_ShutterRequest, sends it through the player
 // controller (Network module). Also owns the hand-held state: mounted lens and lens changes, exposure mode and values,
 // the film advance lever, and sway / suppression shake (WP_CameraShake).
 //
 // Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
-//   left mouse                  raise to the eye; when raised, shutter
+//   right mouse                 raise to the eye (aim down sights)
+//   left mouse (raised)         shutter
 //   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
 //   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
 //   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
@@ -34,11 +35,11 @@ void WP_CameraEvent(WP_CameraComponent camera);
 typedef func WP_CameraEvent;
 
 [EntityEditorProps(category: "GameScripted/WarPhotographer", description: "War Photographer camera", color: "0 0 255 255")]
-class WP_CameraComponentClass : SCR_BinocularsComponentClass
+class WP_CameraComponentClass : ScriptComponentClass
 {
 }
 
-class WP_CameraComponent : SCR_BinocularsComponent
+class WP_CameraComponent : ScriptComponent
 {
 	[Attribute(defvalue: WP_ELens.STANDARD_50.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Lens mounted at spawn", enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
 	protected WP_ELens m_eLens;
@@ -72,6 +73,14 @@ class WP_CameraComponent : SCR_BinocularsComponent
 
 	[Attribute(defvalue: "WeaponOpticsZoomOut", desc: "Input action (raised): exposure value down", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
+
+	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
+	protected string m_sActionShutter;
+
+	//! Whoever carries the camera (updated every frame), and whether it is drawn and raised.
+	protected IEntity m_CharacterOwner;
+	protected bool m_bHeld;
+	bool m_bFocused;
 
 	//! Client: a film change is in progress.
 	protected bool m_bChangingRoll;
@@ -151,6 +160,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	override void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
+		SetEventMask(owner, EntityEvent.FRAME);
 
 		m_Exposure.SetFromValues(m_eExposureMode, m_fAperture, m_fShutterSpeed, m_iIso);
 		if (!CanMountLens(m_eLens))
@@ -183,44 +193,74 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Gadget state
+	// Hand state: drawn = held, aiming down sights = raised to the eye
 	//------------------------------------------------------------------------------------------------
-	override void ModeSwitch(EGadgetMode mode, IEntity charOwner)
+	override void EOnFrame(IEntity owner, float timeSlice)
 	{
-		super.ModeSwitch(mode, charOwner);
+		IEntity character = GetCarrier();
+		m_CharacterOwner = character;
 
-		if (mode == EGadgetMode.IN_HAND && charOwner && charOwner == SCR_PlayerController.GetLocalControlledEntity())
-			HookInputs();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override void ModeClear(EGadgetMode mode)
-	{
-		if (mode == EGadgetMode.IN_HAND)
+		bool held;
+		bool raised;
+		if (character)
 		{
-			UnhookInputs();
-			CancelLensSwap();
-			CancelRollChange();
-			StopTick();
-			StopShake();
+			CharacterControllerComponent controller = CharacterControllerComponent.Cast(character.FindComponent(CharacterControllerComponent));
+			if (controller)
+			{
+				BaseWeaponManagerComponent weapons = controller.GetWeaponManagerComponent();
+				if (weapons && weapons.GetCurrentWeapon() && weapons.GetCurrentWeapon().GetOwner() == owner)
+				{
+					held = true;
+					raised = controller.IsWeaponADS();
+				}
+			}
 		}
 
-		super.ModeClear(mode);
+		if (held != m_bHeld)
+			OnHeldChanged(held);
+
+		if (raised != m_bFocused)
+			OnRaisedChanged(raised);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void ToggleFocused(bool enable)
+	//! True while the camera is drawn (in the hands).
+	bool IsHeld()
 	{
-		super.ToggleFocused(enable);
+		return m_bHeld;
+	}
 
+	//------------------------------------------------------------------------------------------------
+	protected void OnHeldChanged(bool held)
+	{
+		m_bHeld = held;
+		if (held)
+		{
+			if (IsLocalPlayerCamera())
+				HookInputs();
+
+			return;
+		}
+
+		if (m_bFocused)
+			OnRaisedChanged(false);
+
+		UnhookInputs();
+		CancelLensSwap();
+		CancelRollChange();
+		StopTick();
+		StopShake();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRaisedChanged(bool enable)
+	{
+		m_bFocused = enable;
 		if (!IsLocalPlayerCamera())
 			return;
 
 		if (enable)
 		{
-			ApplyLensFov();
-			// The optic may reset its FOV once its activation animation finishes; set it again after that.
-			GetGame().GetCallqueue().CallLater(ApplyLensFov, 300);
 			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
 			StartShake();
 			StartTick();
@@ -228,7 +268,6 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		}
 		else
 		{
-			GetGame().GetCallqueue().Remove(ApplyLensFov);
 			StopShake();
 			StopTick();
 		}
@@ -239,17 +278,6 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	//------------------------------------------------------------------------------------------------
 	// Shutter
 	//------------------------------------------------------------------------------------------------
-	//! Gadget activate input = shutter. Only works while the camera is raised to the eye.
-	//! Gadget "activate" input (R by default): the film advance lever, same as a tap of the advance input.
-	override void ActivateAction()
-	{
-		if (!IsLocalPlayerCamera())
-			return;
-
-		if (!m_bFilmAdvanced)
-			WorkAdvanceLever();
-	}
-
 	//------------------------------------------------------------------------------------------------
 	//! True while the camera is up at the eye.
 	bool IsRaised()
@@ -258,7 +286,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Shutter release (left mouse while raised, see WP_CameraInput.c).
+	//! Shutter release (fire input while raised).
 	void PressShutter()
 	{
 		if (!m_bFocused || m_bShutterPending)
@@ -483,10 +511,14 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	//! Match the optic's zoom to the mounted lens' field of view.
 	protected void ApplyLensFov()
 	{
-		if (!m_Optic)
-			return;
+		// Nothing to push: WP_LensFOVInfo reads the mounted lens every frame while the sights are up.
+	}
 
-		m_Optic.SetFovZoomed(WP_LensData.GetVerticalFov(m_eLens));
+	//------------------------------------------------------------------------------------------------
+	//! Field of view of the mounted lens, in degrees, for WP_LensFOVInfo.
+	float GetLensFov()
+	{
+		return WP_LensData.GetVerticalFov(m_eLens);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -654,6 +686,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 		m_bInputsHooked = true;
 	}
 
@@ -670,6 +703,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			input.RemoveActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
+			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
 		}
@@ -679,6 +713,13 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		m_bAdvanceHeld = false;
 		m_bSelectHeld = false;
 		m_bInputsHooked = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnShutterDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (m_bFocused)
+			PressShutter();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -852,15 +893,15 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		if (!player)
 			return;
 
-		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(player);
-		if (!gadgets)
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(player.FindComponent(CharacterControllerComponent));
+		if (!controller || !controller.GetWeaponManagerComponent())
 			return;
 
-		IEntity held = gadgets.GetHeldGadget();
+		BaseWeaponComponent held = controller.GetWeaponManagerComponent().GetCurrentWeapon();
 		if (!held)
 			return;
 
-		WP_CameraComponent camera = WP_CameraComponent.Cast(held.FindComponent(WP_CameraComponent));
+		WP_CameraComponent camera = WP_CameraComponent.Cast(held.GetOwner().FindComponent(WP_CameraComponent));
 		if (camera)
 			camera.m_fSuppression = Math.Clamp(camera.m_fSuppression + amount, 0, 1);
 	}

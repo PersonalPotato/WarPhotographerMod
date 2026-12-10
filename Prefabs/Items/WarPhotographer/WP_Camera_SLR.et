@@ -1,103 +1,75 @@
-GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
- ID "508AB2013EEE1E00"
+GenericEntity : "{809488C4984AC087}Prefabs/Weapons/Handguns/M9/Handgun_M9_base.et" {
+ ID "CFBAA4B725411E45"
  components {
-  InventoryItemComponent "{5222EB4D0C73006B}" {
-   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
-    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+  WeaponSoundComponent "{5A8685198A9AEEDD}" {
+   Filenames {
+    "{8D040E18DFEC29AF}Sounds/Weapons/_SharedData/PickUp/Weapons_PickUp_HandGun.acp" "{D32144A00CA494A6}Sounds/Weapons/_SharedData/Drop/Weapons_Drop_Pistol.acp" "{62A8FCC1AB0B7AA5}Sounds/Weapons/_SharedData/Drop/Weapons_Drop_Physical_PIstol.acp"
+   }
+  }
+  MeshObject "{CFBAA4B701F95D69}" {
+   Object "{E508860930C8AE7C}Assets/Items/WarPhotographer/Camera_SLR/WP_Camera_SLR.xob"
+  }
+  RigidBody "{5534C5023A57E44E}" {
+   Mass 0.9
+  }
+  SCR_WeaponAttachmentsStorageComponent "{51F080D5CE45A1A2}" {
+   Attributes SCR_ItemAttributeCollection "{51F080D5C64F12C5}" {
+    ItemDisplayName WeaponUIInfo "{5222CB0701437228}" {
      Name "35mm SLR Camera"
-     Description "Film camera for press photographers. Raise to frame, fire to shoot."
+     Description "A press photographer's 35mm film camera. Right click to raise it to your eye, left click to take a photo, R to wind on."
     }
-    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+    ItemPhysAttributes ItemPhysicalAttributes "{5534C5023A57E47F}" {
      Weight 0.9
-     SizeSetupStrategy Manual
-     ItemDimensions 15 15 15
-     ItemVolume 1000
     }
-    ItemAnimationAttributes ItemAnimationAttributes "{5D0CB09DD1352E60}" {
-     AnimationAttachments {
-      AnimationAttachmentInfo "{5D48DB708007835D}" {
-       AnimGraph "{5D90BCEE16664790}Assets/Items/Equipment/workspaces/Binoculars_B8.agr"
-       AnimInstance "{5D90BCEE676D42A5}Assets/Items/Equipment/workspaces/B8_player.asi"
-       BindingName "Gadget"
+   }
+  }
+  WeaponComponent "{CFBAA4B706BA66E8}" {
+   components {
+    SightsComponent "{BB23A637957CFFF8}" {
+     SightsPosition PointInfo "{BB23A63796688E69}" {
+      PivotID ""
+      Offset 0 0.01 0.05
+     }
+     SightsFOVInfo WP_LensFOVInfo "{6B30A1C25E7F4D01}" {
+     }
+     SightsPointFront PointInfo "{5F28F96E9EAABF60}" {
+      Offset 0 0.01 0.16
+     }
+     SightsPointRear PointInfo "{5F28F96EEC0F2DB0}" {
+      Offset 0 0.01 0.05
+     }
+    }
+    MuzzleComponent "{50F64C45E7271D47}" {
+     components {
+      CaseEjectingEffectComponent "{5122AAD190FCA21D}" {
+       ParticleEffect ""
+      }
+      CaseEjectingEffectComponent "{5534C5023A57FB91}" {
+       ParticleEffect ""
+      }
+      SCR_MuzzleEffectComponent "{C9B3271BB22CDB68}" {
+       ParticleEffect ""
       }
      }
-    }
-    CustomAttributes {
-     CharacterModifierAttributes "{5D0CB09DD1352E77}" {
-      ADSSpeedLimit 1
+     FireModes {
+      BaseFireMode "{B80A64F4A8EF8333}" {
+       MaxBurst 0
+       MaxSalvo 0
+       RoundsPerMinute 0
+       UIName "Camera"
+      }
      }
-     PreviewRenderAttributes "{5D0CB09DD1352E75}" {
-      CameraPreset Top
-      CameraDistanceToItem 0.2
-     }
+     MagazineTemplate ""
     }
-    CommonItemType "BINOCULARS"
-    m_SlotType SLOT_GADGETS_STORAGE
    }
-  }
-  MeshObject "{5D0CB09DD1352E70}" {
-   Object "{E508860930C8AE7C}Assets/Items/WarPhotographer/Camera_SLR/WP_Camera_SLR.xob"
-   PixelSizeScale 3
-  }
-  RigidBody "{5D0CB09DD1352E4C}" {
-   Mass 0.9
-   LinearDamping 0.05
-   AngularDamping 0.05
-   ModelGeometry 1
-  }
-  SCR_2DOpticsComponent "{5D0CB09DD1352E4A}" {
-   SightsPosition PointInfo "{5D48DB70800780B3}" {
-    Offset 0 0.01 -0.07
+   UIInfo WeaponUIInfo "{CC3BA6A2C42F09F4}" {
+    Name "35mm SLR Camera"
+    Description "A press photographer's 35mm film camera."
    }
-   SightsFOVInfo SCR_FixedFOVInfo "{5D48DB70800780BE}" {
-    m_fFieldOfView 0.1
-   }
-   SightsPointFront PointInfo "{5D48DB70800780BB}" {
-    Offset 0 0.01 0.03
-   }
-   SightsPointRear PointInfo "{5D48DB70800780B9}" {
-    Offset 0 0.01 -0.12
-   }
-   m_sReticleTexture "{BE48E991DF607D26}UI/Textures/Sights/B12/B12-blur_UI.edds"
-   m_sReticleGlowTexture "{5F03E47A960F40B6}UI/Textures/Sights/B12/B12-glow_UI.edds"
-   m_bShouldHideParentCharacter 1
-   m_iAnimationActivationDelay 250
-   m_fVignetteScale 0.737
-   m_fMisalignmentDampingSpeed 4
-   m_fRollScale 0.5
-   m_fRollDampingSpeed 8
-   m_fMisalignmentScale 0.2
-   m_fVignetteMoveSpeed 6
-   m_fMotionBlurMax 0.2
-   m_fObjectiveFov 27
-   m_fObjectiveScale 0.67
-   m_fReticleAngularSize 6
-   m_fReticlePortion 0.95312
-   m_fReticleBaseZoom 1.6
-   m_fMagnification 1.6
   }
   WP_CameraComponent "{CD2B8FF9D76B39B4}" {
-   m_eAnimVariable B12
-   m_vEquipmentSlotOffset 0 -0.04 0
-   m_fClothesOffsetStrength 0.4
   }
   WP_ViewfinderComponent "{6B2F4A9C1E7D3058}" {
-  }
-  BaseLoadoutClothComponent "{5D0CB09DD1352E5B}" {
-   AreaType LoadoutBinocularsArea "{5D0CB09DD1352E59}" {
-   }
-  }
-  ActionsManagerComponent "{508AB5952B584B2E}" {
-   additionalActions {
-    SCR_EquipItemAction "{54FACCCFABD13B32}" : "{068D8D646964D12A}Prefabs/Characters/Core/Actions/EquipGadgetAction.conf" {
-    }
-   }
-  }
-  GadgetGamepadEffectsManagerComponent "{61E103D57E322BB5}" {
-   OwnedEffects {
-    GamepadTriggerEffect "{61E294244C3DAAFF}" : "{5E53564C100B69E2}Prefabs/Weapons/Core/Configs/TriggerEffects/ADS/TriggerEffect_ADSBinoculars.conf" {
-    }
-   }
   }
  }
 }
