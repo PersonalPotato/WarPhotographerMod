@@ -1,0 +1,19 @@
+MetaFileClass {
+ Name "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
+ Configurations {
+  TXAResourceClass PC {
+   SourcePath "tools/anim/make_face_pose.py"
+   SourceProfile "101_FullBodyABS"
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

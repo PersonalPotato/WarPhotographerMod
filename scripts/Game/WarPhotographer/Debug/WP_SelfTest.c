@@ -452,7 +452,26 @@ class WP_SelfTest
 
 		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(camera.GetOwner().FindComponent(BaseWeaponComponent));
 		Check(weapon != null, "camera is a weapon item (two-handed sidearm)");
-		Check(controller.SelectWeapon(weapon), "draw the camera like a pistol");
+		Step4b1_Draw(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Draw the camera; the character may still be busy (e.g. finishing a gesture), so try a few times.
+	protected void Step4b1_Draw(int attempt)
+	{
+		WP_CameraComponent camera = FindCamera();
+		BaseWeaponComponent weapon;
+		if (camera)
+			weapon = BaseWeaponComponent.Cast(camera.GetOwner().FindComponent(BaseWeaponComponent));
+
+		bool drawn = weapon && GetController().SelectWeapon(weapon);
+		if (!drawn && attempt < 5)
+		{
+			GetGame().GetCallqueue().CallLater(Step4b1_Draw, 1000, false, attempt + 1);
+			return;
+		}
+
+		Check(drawn, string.Format("draw the camera like a pistol (attempt %1)", attempt + 1));
 		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 3000);
 	}
 
@@ -506,7 +525,110 @@ class WP_SelfTest
 			Print(string.Format("[WarPhotographer] SELFTEST sights FOV info %1, fov %2", sights.GetFOVInfo(), sights.GetFOVInfo() != null), LogLevel.NORMAL);
 
 		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_raised.bmp"), LogLevel.NORMAL);
+		if (System.IsCLIParam("wpSelfTestPose"))
+		{
+			Step4c2a_OutsideShot(0);
+			return;
+		}
+
 		GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+	}
+
+	protected CameraBase m_OutsideCamera;
+	protected int m_iOutsideView;
+
+	//------------------------------------------------------------------------------------------------
+	//! Point the outside camera at the photographer: front-right three quarters, the right side, then front-right
+	//! again while he walks and crouches.
+	protected void AimOutsideCamera()
+	{
+		if (!m_OutsideCamera || !m_Photographer)
+			return;
+
+		vector character[4];
+		m_Photographer.GetWorldTransform(character);
+		vector head = m_Photographer.GetOrigin() + "0 1.5 0";
+		if (m_iOutsideView == 3)
+			head = m_Photographer.GetOrigin() + "0 1.0 0";
+
+		vector offset = character[0] * 0.9 + character[2] * 1.3;
+		if (m_iOutsideView == 1)
+			offset = character[0] * 1.4 + character[2] * 0.1;
+
+		vector eye = head + offset + "0 0.05 0";
+		vector look[4];
+		Math3D.DirectionAndUpMatrix((head - eye).Normalized(), "0 1 0", look);
+		look[3] = eye;
+		m_OutsideCamera.SetWorldTransform(look);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Pose check: film the photographer from outside while he aims (front-right, then side), then go back to his view.
+	//! Only with -wpSelfTestPose.
+	protected void Step4c2a_OutsideShot(int view)
+	{
+		CameraManager cameras = GetGame().GetCameraManager();
+		if (view >= 4 || !m_Photographer)
+		{
+			GetGame().GetCallqueue().Remove(Step4c2c_WalkTick);
+			GetController().SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
+			if (m_OutsideCamera)
+				SCR_EntityHelper.DeleteEntityAndChildren(m_OutsideCamera);
+
+			cameras.SetCamera(GetGame().GetPlayerController().GetPlayerCamera());
+			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+			return;
+		}
+
+		if (!m_OutsideCamera)
+			m_OutsideCamera = CameraBase.Cast(GetGame().SpawnEntity(CameraBase, GetGame().GetWorld()));
+
+		if (!m_OutsideCamera)
+		{
+			Check(false, "pose check: spawn an outside camera");
+			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+			return;
+		}
+
+		m_iOutsideView = view;
+		AimOutsideCamera();
+		m_OutsideCamera.SetVerticalFOV(40);
+		cameras.SetCamera(m_OutsideCamera);
+		// 2: walking forward while aiming; 3: crouched while aiming
+		int wait = 1000;
+		if (view == 2)
+		{
+			GetGame().GetCallqueue().CallLater(Step4c2c_WalkTick, 0, true);
+			wait = 1500;
+		}
+		else if (view == 3)
+		{
+			GetController().SetMovement(0, vector.Zero);
+			GetController().SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOCROUCH);
+			wait = 2500;
+		}
+
+		GetGame().GetCallqueue().CallLater(Step4c2b_OutsideShotTake, wait, false, view);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2c_WalkTick()
+	{
+		if (GetController() && m_iOutsideView == 2)
+			GetController().SetMovement(1, "0 0 1");
+
+		AimOutsideCamera();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2b_OutsideShotTake(int view)
+	{
+		if (view == 3)
+			DumpPose(m_Photographer, "pose_crouch.txt");
+
+		Print(string.Format("[WarPhotographer] SELFTEST pose view %1: photographer at %2, stance %3, raised %4, outside camera at %5", view, m_Photographer.GetOrigin(), GetController().GetStance(), GetController().IsWeaponADS(), m_OutsideCamera.GetOrigin()), LogLevel.NORMAL);
+		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/pose_face_" + view + ".bmp"), LogLevel.NORMAL);
+		Step4c2a_OutsideShot(view + 1);
 	}
 
 	//------------------------------------------------------------------------------------------------

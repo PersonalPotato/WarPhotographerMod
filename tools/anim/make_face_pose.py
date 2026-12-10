@@ -7,29 +7,40 @@ Z axis, position). That is the base pose: the vanilla pistol aim with the camera
 The script moves the right arm so the camera's eyepiece sits just in front of the right eye:
   * the right wrist goes beside the face, at the camera body's right end, and a two-bone solve bends the elbow down
     and out like a photographer's;
-  * RightHandProp (where the camera hangs) is moved relative to the hand so the camera is upright, faces the aim
-    direction, and has its eyepiece at the eye;
-  * the left hand needs nothing: the game's IK puts it on the camera relative to RightHandProp.
+  * the hand holds the camera's right end: the M9 grip's hand shape and rotation, moved along the camera, so the
+    camera is upright, faces the aim direction and has its eyepiece at the eye;
+  * the game takes where the camera hangs from the hand, and where the left hand goes, from the weapon's IK pose, so
+    the camera gets its own IK pose (--ik) built from the M9's.
 
-Output: channel data for the Workbench TxaExporter (tools/anim plugin WP_ExportAnimPlugin), one channel per track of
-the export profile, as model-space matrices: the target pose (key) and the base pose (diff). The exporter turns the
-difference into an additive animation.
+Output: channel data for the Workbench TxaExporter (plugin WP_ExportAnimPlugin), written as a script class, one channel
+per track of the export profile, as model-space matrices: the target pose (key) and the base pose (diff). With an ABS
+profile (101_FullBodyABS) the result is a full-body pose that replaces the pistol's standing aim idle
+(Locomotion.ErcADS.Idle); an ADD profile would give the difference instead.
 
-Usage: python make_face_pose.py <pose dump> <export profile .apr> <out .txt>
+Usage: python make_face_pose.py <pose dump> <export profile .apr> scripts/WorkbenchGame/WarPhotographer/WP_AnimExportData.c
+  101_FullBodyABS.apr: the aiming pose: from pose_aiming_pistol.txt the standing one (WP_Camera_FaceADS_Idle), from
+  pose_crouch_pistol.txt the crouched one (WP_Camera_FaceADS_Cro).
+  501_IK.apr with --ik: the camera's IK pose (WP_Camera_IK): where the camera hangs from the right hand and where the
+  left hand goes on the camera.
 """
 
 import math
+import os
 import sys
 
-PROFILE = "154_FullBodyADD_HipsADD"
 KEYFRAMES = 2
 FPS = 30
 
 # Camera model (tools/blender/make_camera.py), camera space: x right, y up, z forward (lens), origin = RightHandProp
 EYEPIECE = (0.0, 0.0105, -0.09)  # centre of the eyepiece's back face
 EYE_GAP = 0.03  # eyepiece this far in front of the eyeball centre (eye bone)
-WRIST_FROM_CAMERA = (0.09, -0.09, -0.10)  # model space: right of, below and behind the camera origin
 ELBOW_POLE = (0.6, -0.8, 0.0)  # elbow points down and out to the right
+
+# The grip comes from the M9's IK pose (tools/anim/m9_ik_pose.txt, read from the game's p_m9_ik.anm with anm_reader.py):
+# the same hand shape and hand-to-camera rotation, but the hand moved from under the camera to its right end.
+GRIP_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "m9_ik_pose.txt")
+HAND_SHIFT = (0.075, 0.0, 0.02)  # camera space: from the pistol grip to the camera's right end, a little forward
+LEFT_HAND_IN_CAMERA = (-0.03, -0.075, -0.03)  # camera space: left hand under the body, supporting the lens
 
 
 # --- small vector / matrix helpers (row-vector convention, like Enfusion: p' = p * M) ---
@@ -104,6 +115,25 @@ class Bone:
         return Bone(self.axes, self.pos)
 
 
+def quat_matrix(q):
+    """Rotation rows from a quaternion (x, y, z, w), in the game's row-vector convention."""
+    x, y, z, w = q
+    return [(1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)),
+            (2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)),
+            (2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y))]
+
+
+def load_ik_pose(path):
+    """name -> (rotation rows, translation), local to the profile parent."""
+    out = {}
+    for line in open(path):
+        parts = line.split()
+        if len(parts) == 8:
+            v = [float(x) for x in parts[1:]]
+            out[parts[0]] = (quat_matrix(v[3:7]), tuple(v[0:3]))
+    return out
+
+
 def load_dump(path):
     bones = {}
     extra = {}
@@ -142,13 +172,21 @@ def subtree(root, children):
 
 def main():
     dump_path, profile_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+    ik_mode = "--ik" in sys.argv
     base, _ = load_dump(dump_path)
     tracks = load_profile(profile_path)
     children = {}
     for name, parent in tracks:
         children.setdefault(parent, []).append(name)
 
+    full_tracks = load_profile(os.path.join(os.path.dirname(profile_path), "101_FullBodyABS.apr"))
+    for name, parent in full_tracks:
+        children.setdefault(parent, [])
+        if name not in children[parent]:
+            children[parent].append(name)
+
     pose = {k: v.copy() for k, v in base.items()}
+    ik = load_ik_pose(GRIP_SOURCE)
 
     shoulder = pose["RightArm"].pos
     elbow = pose["RightForeArm"].pos
@@ -156,11 +194,18 @@ def main():
     upper = length(sub(elbow, shoulder))
     lower = length(sub(wrist, elbow))
 
-    # Where the camera goes: upright and facing the aim like now, eyepiece just in front of the right eye
-    cam_axes = pose["RightHandProp"].axes
+    # Where the camera goes: level, upright and facing straight ahead (the aim pitch is layered on top in game),
+    # eyepiece just in front of the right eye
+    cam_axes = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
     eye = pose["rightEye"].pos
     cam_pos = sub(add(eye, (0, 0, EYE_GAP)), vec_mat(EYEPIECE, cam_axes))
-    wrist_target = add(cam_pos, WRIST_FROM_CAMERA)
+
+    # The hand: the M9 grip's rotation, moved to the camera's right end
+    grip_rot, grip_pos = ik["RightHandProp"]
+    hand_in_camera = add(mul(vec_mat(grip_pos, transpose(grip_rot)), -1), HAND_SHIFT)
+    grip_pos_new = mul(vec_mat(hand_in_camera, grip_rot), -1)
+    hand_axes = mat_mul(transpose(grip_rot), cam_axes)
+    wrist_target = add(cam_pos, vec_mat(hand_in_camera, cam_axes))
 
     # Two-bone solve for the elbow
     to_wrist = sub(wrist_target, shoulder)
@@ -182,32 +227,86 @@ def main():
     # Forearm: bend about the elbow so the wrist lands on its target
     wrist_now = pose["RightHand"].pos
     elbow_now = pose["RightForeArm"].pos
-    a = sub(wrist_now, elbow_now)
-    b = sub(wrist_target, elbow_now)
-    r2 = rotation_between_frames(frame(a, new_normal), frame(b, new_normal))
+    r2 = rotation_between_frames(frame(sub(wrist_now, elbow_now), new_normal), frame(sub(wrist_target, elbow_now), new_normal))
     for name in subtree("RightForeArm", children):
         if name in pose:
             pose[name].rotate(r2, elbow_now)
 
-    # Camera hang point: set in model space (its local offset from the hand changes)
+    # Hand: turn about the wrist to the grip's rotation (fingers follow)
+    r3 = mat_mul(transpose(pose["RightHand"].axes), hand_axes)
+    wrist_now = pose["RightHand"].pos
+    for name in subtree("RightHand", children):
+        if name in pose:
+            pose[name].rotate(r3, wrist_now)
+
     pose["RightHandProp"] = Bone(cam_axes, cam_pos)
 
     print("upper %.3f lower %.3f reach %.3f" % (upper, lower, length(to_wrist)))
     print("wrist target %s got %s" % (fmt(wrist_target), fmt(pose["RightHand"].pos)))
     print("elbow %s -> %s" % (fmt(elbow), fmt(pose["RightForeArm"].pos)))
     print("camera %s -> %s (eye %s)" % (fmt(base["RightHandProp"].pos), fmt(cam_pos), fmt(eye)))
-    print("check lengths: upper %.4f lower %.4f" % (length(sub(pose["RightForeArm"].pos, pose["RightArm"].pos)), length(sub(pose["RightHand"].pos, pose["RightForeArm"].pos))))
+    print("hand in camera space %s" % fmt(hand_in_camera))
 
     identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-    with open(out_path, "w") as f:
-        f.write("profile %s\nchannels %d\nkeyframes %d\nfps %d\n" % (PROFILE, len(tracks), KEYFRAMES, FPS))
+    channels = []
+    if ik_mode:
+        # The camera's IK pose: the M9's, with the camera hung from the new grip and the left hand under the lens
+        local = dict(ik)
+        local["RightHandProp"] = (grip_rot, grip_pos_new)
+        for name in ("LeftHandIKTarget", "LeftHandOrigin"):
+            local[name] = (ik[name][0], LEFT_HAND_IN_CAMERA)
+        model = {"RightHand": pose["RightHand"], "LeftHand": pose["LeftHand"]}
+        parents = dict(tracks)
+        for name, parent in tracks:
+            if name in model:
+                continue
+            rot, pos = local[name]
+            p = model[parent]
+            model[name] = Bone(mat_mul(rot, p.axes), add(p.pos, vec_mat(pos, p.axes)))
         for name, _ in tracks:
-            key = pose[name].floats() if name in pose else identity
+            channels.append((name, model[name].floats(), model[name].floats()))
+    else:
+        for name, _ in tracks:
+            source = base if os.environ.get("WP_POSE_BASE_ONLY") else pose
+            key = source[name].floats() if name in source else identity
             diff = base[name].floats() if name in base else identity
-            f.write("channel %s\n" % name)
+            channels.append((name, key, diff))
+    write_script(out_path, os.path.splitext(os.path.basename(profile_path))[0], channels)
+
+
+def write_script(path, profile, channels):
+    """Writes the channel data as an Enforce Script class for WP_ExportAnimPlugin (Workbench asks before a plugin may read
+    a file, so the data is compiled in instead)."""
+    num = lambda values: ", ".join("%.6f" % x for x in values)
+    lines = [
+        "// Generated by tools/anim/make_face_pose.py: do not edit. Channel data for WP_ExportAnimPlugin.",
+        "class WP_AnimExportData",
+        "{",
+        '\tstatic const string PROFILE = "%s";' % profile,
+        "\tstatic const int KEYFRAMES = %d;" % KEYFRAMES,
+        "\tstatic const int FPS = %d;" % FPS,
+        "",
+        "\t//! Channel names in profile order, keyframe data (channel-major, 16 floats a keyframe) and the diff pose.",
+        "\tstatic void Get(notnull array<string> names, notnull array<float> keyData, notnull array<float> diffData)",
+        "\t{",
+    ]
+    # Enforce Script limits instructions per function: a few channels per function
+    per_part = 6
+    parts = [channels[i:i + per_part] for i in range(0, len(channels), per_part)]
+    for i in range(len(parts)):
+        lines.append("\t\tPart%d(names, keyData, diffData);" % i)
+    lines.append("\t}")
+    for i, part in enumerate(parts):
+        lines += ["", "\tprotected static void Part%d(array<string> names, array<float> keyData, array<float> diffData)" % i, "\t{"]
+        for name, key, diff in part:
+            lines.append('\t\tnames.Insert("%s");' % name)
             for _ in range(KEYFRAMES):
-                f.write(" ".join("%.6f" % x for x in key) + "\n")
-            f.write(" ".join("%.6f" % x for x in diff) + "\n")
+                lines.append("\t\tkeyData.InsertAll({%s});" % num(key))
+            lines.append("\t\tdiffData.InsertAll({%s});" % num(diff))
+        lines.append("\t}")
+    lines += ["}", ""]
+    with open(path, "w", newline="") as f:
+        f.write("\r\n".join(lines))
 
 
 def fmt(v):
