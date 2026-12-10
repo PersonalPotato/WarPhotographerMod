@@ -30,7 +30,8 @@ Notes:
   plain wheel to movement speed, so while aiming the wheel changes exposure instead.
 - Vanilla scope zoom is RB + d-pad up/down in the magnification context, which the camera never activates, so the plain
   d-pad here doesn't clash with it.
-- Wheel and d-pad steps repeat at most every 180 ms.
+- Each wheel notch or d-pad press is one step (the camera listens for the press, not the value, which lingers for a
+  few frames after a wheel notch). Holding the d-pad doesn't repeat.
 
 ## Exposure modes
 
