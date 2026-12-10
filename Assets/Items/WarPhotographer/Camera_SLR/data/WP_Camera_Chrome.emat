@@ -1,0 +1,5 @@
+MatPBRBasic : "{AD04B939A2C3F083}Assets/_BaseMaterials/Equipment_MatPBRBasic.emat" {
+ Color 0.62 0.62 0.6 1
+ RoughnessScale 0.3
+ MetalnessScale 1
+}
