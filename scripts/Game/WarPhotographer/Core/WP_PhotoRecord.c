@@ -28,6 +28,11 @@ class WP_PhotoRecord
 
 	bool m_bFiled;
 
+	// Filing (added by Filing)
+	int m_iFiledById;				//!< player who handed the roll in; may differ from the photographer
+	string m_sFiledByName;
+	float m_fFiledWorldTime;		//!< world time in ms when the photo was filed
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
