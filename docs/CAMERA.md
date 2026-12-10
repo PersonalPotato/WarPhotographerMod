@@ -1,0 +1,46 @@
+# Camera: controls and exposure modes
+
+Owned by the Camera module (`scripts/Game/WarPhotographer/Camera/`).
+
+## Controls
+
+The `WP_` actions are defined in `Configs/System/chimeraInputCommon.conf` (in `CharacterGeneralContext`), so players
+can rebind them in the game's control settings. The camera component reads the action names from attributes, so a
+prefab can point them somewhere else.
+
+| What | Keyboard and mouse | Gamepad | When |
+| --- | --- | --- | --- |
+| Raise to the eye | Right mouse | LT | Camera drawn |
+| Shutter | Left mouse | RT | Raised |
+| Focus (hold, let go to keep it) | Middle mouse | R3 | Raised |
+| Film advance lever; change film on an empty roll | R (tap) | X (tap) | Drawn |
+| Change film early | R (hold) | X (hold) | Drawn |
+| Exposure mode: Auto, A, S, M, then Auto | V | D-pad right | Drawn |
+| Pick the value to adjust (shutter or aperture, Manual only) | N (tap) | D-pad left (tap) | Drawn |
+| Change lens (next carried lens, about 3 s) | H, or hold N | Hold d-pad left | Drawn |
+| Adjust the selected value | Mouse wheel | D-pad up / down | Raised |
+
+Notes:
+
+- V is the vanilla fire-mode key. The camera has one fire mode and one muzzle, so the vanilla action does nothing while
+  the camera is in hand.
+- The mouse wheel arrives through the vanilla `WeaponChangeMagnification` action. Vanilla only turns its context
+  (`CharacterWeaponMagnificationContext`) on for zoom scopes, so the camera turns it on every frame while raised.
+- Wheel and d-pad steps repeat at most every 180 ms, which also stops one press counting twice if vanilla binds the
+  d-pad to magnification too.
+
+## Exposure modes
+
+| Mode | Viewfinder | Player sets | Camera sets |
+| --- | --- | --- | --- |
+| Auto | AUTO | nothing | shutter (hand-holdable for the lens) and aperture |
+| Aperture priority | A | aperture | shutter |
+| Shutter priority | S | shutter | aperture |
+| Manual | M | both | nothing |
+
+Values the camera sets are drawn dimmer in the viewfinder; the one the adjust input changes is underlined. Switching
+mode keeps the exposure where it was and selects the value the new mode lets you set. In Manual, N switches between
+shutter and aperture.
+
+The server never takes the camera-set values from the client: `WP_PhotoService` rebuilds a `WP_ExposureState` from the
+mode and the values the player sets in it, and solves the rest itself.

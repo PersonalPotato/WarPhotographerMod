@@ -5,7 +5,8 @@
 // EV convention (same as WP_PhotoScorer): camera EV = log2(N^2 / t) - log2(ISO / 100), compared to the scene EV at
 // ISO 100. Zero difference = correct exposure.
 
-//! Which value the up/down input changes while the camera is raised.
+//! Which value the adjust input (mouse wheel, d-pad up/down) changes while the camera is raised. MODE is only selected
+//! in Auto, where the camera sets both values itself.
 enum WP_EExposureSetting
 {
 	MODE,
@@ -134,11 +135,44 @@ class WP_Exposure
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Order the mode button cycles through: Auto, Aperture priority, Shutter priority, Manual, then back to Auto.
+	//! (The enum keeps its old order because shared enums only grow at the end.)
+	static const ref array<WP_EExposureMode> MODE_ORDER = {WP_EExposureMode.AUTO, WP_EExposureMode.APERTURE_PRIORITY, WP_EExposureMode.SHUTTER_PRIORITY, WP_EExposureMode.MANUAL};
+
+	//------------------------------------------------------------------------------------------------
+	//! Is this a mode the camera has? (Server check on what a client sent.)
+	static bool IsValidMode(int mode)
+	{
+		foreach (WP_EExposureMode known : MODE_ORDER)
+		{
+			if (known == mode)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the photographer choose the shutter speed in this mode?
+	static bool PlayerSetsShutter(WP_EExposureMode mode)
+	{
+		return mode == WP_EExposureMode.SHUTTER_PRIORITY || mode == WP_EExposureMode.MANUAL;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the photographer choose the aperture in this mode?
+	static bool PlayerSetsAperture(WP_EExposureMode mode)
+	{
+		return mode == WP_EExposureMode.APERTURE_PRIORITY || mode == WP_EExposureMode.MANUAL;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string FormatMode(WP_EExposureMode mode)
 	{
 		switch (mode)
 		{
 			case WP_EExposureMode.AUTO: return "Auto";
+			case WP_EExposureMode.APERTURE_PRIORITY: return "Aperture priority";
 			case WP_EExposureMode.SHUTTER_PRIORITY: return "Shutter priority";
 			case WP_EExposureMode.MANUAL: return "Manual";
 		}
@@ -147,13 +181,14 @@ class WP_Exposure
 	}
 }
 
-//! Client-side exposure settings of one camera. Resolves the automatic values for Auto and Shutter priority.
+//! Exposure settings of one camera. Resolves the automatic values for Auto, Aperture priority and Shutter priority.
+//! The server builds one from the shutter request to re-derive the values itself.
 class WP_ExposureState
 {
 	WP_EExposureMode m_eMode = WP_EExposureMode.AUTO;
 	WP_EExposureSetting m_eSelected = WP_EExposureSetting.MODE;
 
-	//! Values the player set (used as-is in Manual; shutter also in Shutter priority).
+	//! Values the player set: both in Manual, the shutter in Shutter priority, the aperture in Aperture priority.
 	int m_iShutterIndex = 5;	//!< 1/250
 	int m_iApertureIndex = 3;	//!< f/5.6
 	int m_iIso = 400;
@@ -165,14 +200,19 @@ class WP_ExposureState
 		m_iApertureIndex = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, aperture);
 		m_iShutterIndex = WP_Exposure.FindNearestStop(WP_Exposure.SHUTTER_STOPS, shutterSpeed);
 		m_iIso = iso;
+		SelectDefaultSetting();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Shutter speed in use, in seconds.
 	float GetShutterSpeed(WP_ELens lens)
 	{
-		if (m_eMode != WP_EExposureMode.AUTO)
+		if (WP_Exposure.PlayerSetsShutter(m_eMode))
 			return WP_Exposure.SHUTTER_STOPS[m_iShutterIndex];
+
+		// Aperture priority: the shutter speed that exposes the scene at the chosen aperture.
+		if (m_eMode == WP_EExposureMode.APERTURE_PRIORITY)
+			return WP_Exposure.SolveShutter(WP_Exposure.GetCurrentSceneEv(), GetPlayerAperture(lens), m_iIso);
 
 		// Program mode: hand-holdable shutter (1 / focal length, never slower than 1/60), rest from the aperture.
 		float handHeld = Math.Min(1 / WP_LensData.GetFocalLength(lens), 1.0 / 60.0);
@@ -188,10 +228,17 @@ class WP_ExposureState
 		float maxAperture = WP_LensData.GetMaxAperture(lens);
 		float minAperture = WP_LensData.GetMinAperture(lens);
 
-		if (m_eMode == WP_EExposureMode.MANUAL)
-			return Math.Clamp(WP_Exposure.APERTURE_STOPS[m_iApertureIndex], maxAperture, minAperture);
+		if (WP_Exposure.PlayerSetsAperture(m_eMode))
+			return GetPlayerAperture(lens);
 
 		return WP_Exposure.SolveAperture(WP_Exposure.GetCurrentSceneEv(), GetShutterSpeed(lens), m_iIso, maxAperture, minAperture);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The aperture stop the player set, limited to what the lens can do.
+	protected float GetPlayerAperture(WP_ELens lens)
+	{
+		return Math.Clamp(WP_Exposure.APERTURE_STOPS[m_iApertureIndex], WP_LensData.GetMaxAperture(lens), WP_LensData.GetMinAperture(lens));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -207,16 +254,16 @@ class WP_ExposureState
 	{
 		switch (setting)
 		{
-			case WP_EExposureSetting.MODE: return true;
-			case WP_EExposureSetting.SHUTTER: return m_eMode != WP_EExposureMode.AUTO;
-			case WP_EExposureSetting.APERTURE: return m_eMode == WP_EExposureMode.MANUAL;
+			case WP_EExposureSetting.MODE: return m_eMode == WP_EExposureMode.AUTO;
+			case WP_EExposureSetting.SHUTTER: return WP_Exposure.PlayerSetsShutter(m_eMode);
+			case WP_EExposureSetting.APERTURE: return WP_Exposure.PlayerSetsAperture(m_eMode);
 		}
 
 		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Move the selection to the next editable setting (wraps).
+	//! Move the selection to the next editable setting (wraps). Only Manual has two to choose from.
 	void SelectNext()
 	{
 		for (int i = 1; i <= 3; i++)
@@ -238,19 +285,7 @@ class WP_ExposureState
 		switch (m_eSelected)
 		{
 			case WP_EExposureSetting.MODE:
-			{
-				int mode = Math.ClampInt(m_eMode + direction, WP_EExposureMode.AUTO, WP_EExposureMode.MANUAL);
-				if (mode == m_eMode)
-					return false;
-
-				// Carry the values in use over, so switching mode doesn't jump the exposure.
-				float shutter = GetShutterSpeed(lens);
-				float aperture = GetAperture(lens);
-				m_eMode = mode;
-				m_iShutterIndex = WP_Exposure.FindNearestStop(WP_Exposure.SHUTTER_STOPS, shutter);
-				m_iApertureIndex = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, aperture);
-				return true;
-			}
+				return StepMode(direction, lens);
 
 			case WP_EExposureSetting.SHUTTER:
 			{
@@ -276,5 +311,62 @@ class WP_ExposureState
 		}
 
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mode button: next mode in WP_Exposure.MODE_ORDER (wraps).
+	void CycleMode(WP_ELens lens)
+	{
+		StepMode(1, lens, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Move through WP_Exposure.MODE_ORDER. Carries the values in use over, so switching mode doesn't jump the exposure,
+	//! and selects the value the new mode lets the player set. Returns true if the mode changed.
+	bool StepMode(int direction, WP_ELens lens, bool wrap = false)
+	{
+		int count = WP_Exposure.MODE_ORDER.Count();
+		int index = WP_Exposure.MODE_ORDER.Find(m_eMode);
+		if (index < 0)
+			index = 0;
+
+		int next = index + direction;
+		if (wrap)
+		{
+			if (next >= count)
+				next = 0;
+			else if (next < 0)
+				next = count - 1;
+		}
+		else
+		{
+			next = Math.ClampInt(next, 0, count - 1);
+		}
+
+		if (next == index)
+			return false;
+
+		float shutter = GetShutterSpeed(lens);
+		float aperture = GetAperture(lens);
+		m_eMode = WP_Exposure.MODE_ORDER[next];
+		m_iShutterIndex = WP_Exposure.FindNearestStop(WP_Exposure.SHUTTER_STOPS, shutter);
+		m_iApertureIndex = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, aperture);
+		SelectDefaultSetting();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Point the adjust input at the value this mode lets the player set (Manual keeps its choice).
+	void SelectDefaultSetting()
+	{
+		switch (m_eMode)
+		{
+			case WP_EExposureMode.AUTO: m_eSelected = WP_EExposureSetting.MODE; return;
+			case WP_EExposureMode.APERTURE_PRIORITY: m_eSelected = WP_EExposureSetting.APERTURE; return;
+			case WP_EExposureMode.SHUTTER_PRIORITY: m_eSelected = WP_EExposureSetting.SHUTTER; return;
+		}
+
+		if (!IsEditable(m_eSelected))
+			m_eSelected = WP_EExposureSetting.SHUTTER;
 	}
 }

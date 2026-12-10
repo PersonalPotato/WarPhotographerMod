@@ -10,17 +10,19 @@
 // controller (Network module). Also owns the hand-held state: mounted lens and lens changes, exposure mode and values,
 // the film advance lever, and sway / suppression shake (WP_CameraShake).
 //
-// Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
-//   right mouse                 raise to the eye (aim down sights)
-//   left mouse (raised)         shutter
-//   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
-//   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
-//   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
-//   fire mode, hold             change to the next carried lens (about 3 s, can't shoot meanwhile)
-//   zoom in / zoom out (raised) change that value
-//   focus button, hold (raised) autofocus on the centre of the frame; let go and the focus stays there, so you can
-//                               focus on a subject and then reframe (middle mouse / right stick click, action
-//                               WP_CameraFocus from Configs/System/chimeraInputCommon.conf)
+// Controls while the camera is in hand (docs/CAMERA.md has the table; WP_ actions are defined in
+// Configs/System/chimeraInputCommon.conf and can be rebound in the game's control settings; the action names are
+// attributes here, so a prefab can point at others):
+//   right mouse / LT               raise to the eye (aim down sights)
+//   left mouse / RT (raised)       shutter
+//   R / X, tap                     work the film advance lever (needed after every shot); on an empty roll, change film
+//   R / X, hold                    change film early, leaving a part-used roll to file (about 4 s, can't shoot)
+//   V / d-pad right                exposure mode: Auto -> Aperture priority -> Shutter priority -> Manual -> Auto
+//   N / d-pad left, tap            pick which value the wheel changes (only Manual has two: shutter or aperture)
+//   H, or N / d-pad left held      change to the next carried lens (about 3 s, can't shoot meanwhile)
+//   mouse wheel / d-pad up, down   change the selected value (raised)
+//   middle mouse / R3, hold        autofocus on the centre of the frame; let go and the focus stays there, so you can
+//   (raised)                       focus on a subject and then reframe (WP_CameraFocus)
 //
 // The film in the camera is a WP_FilmRollComponent item in the photographer's inventory, marked loaded by the Filing
 // module (WP_FilmRollComponent.FindLoadedRoll). The first shot loads a spare on its own (the camera comes loaded);
@@ -53,7 +55,7 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: WP_EExposureMode.AUTO.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Exposure mode at spawn", enums: ParamEnumArray.FromEnum(WP_EExposureMode), category: "WarPhotographer")]
 	protected WP_EExposureMode m_eExposureMode;
 
-	[Attribute(defvalue: "5.6", desc: "Aperture at spawn (f-number), used in Manual", params: "1.4 22 0.1", category: "WarPhotographer")]
+	[Attribute(defvalue: "5.6", desc: "Aperture at spawn (f-number), used in Manual and Aperture priority", params: "1.4 22 0.1", category: "WarPhotographer")]
 	protected float m_fAperture;
 
 	[Attribute(defvalue: "0.004", desc: "Shutter speed at spawn in seconds (0.004 = 1/250), used in Manual and Shutter priority", params: "0.0005 1 0.0001", category: "WarPhotographer")]
@@ -68,13 +70,25 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early", category: "WarPhotographer Input")]
 	protected string m_sActionAdvance;
 
-	[Attribute(defvalue: "CharacterFireMode", desc: "Input action: tap (raised) = select which exposure value to change, hold = change lens", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraSetting", desc: "Input action: tap = select which exposure value the adjust input changes, hold = change lens", category: "WarPhotographer Input")]
 	protected string m_sActionSelectSetting;
 
-	[Attribute(defvalue: "WeaponOpticsZoomIn", desc: "Input action (raised): exposure value up", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraMode", desc: "Input action: next exposure mode (Auto, Aperture priority, Shutter priority, Manual)", category: "WarPhotographer Input")]
+	protected string m_sActionMode;
+
+	[Attribute(defvalue: "WP_CameraLens", desc: "Input action: change to the next carried lens", category: "WarPhotographer Input")]
+	protected string m_sActionLens;
+
+	[Attribute(defvalue: "WeaponChangeMagnification", desc: "Input action (raised): signed value, + = selected exposure value up. The vanilla scope magnification action, which is the mouse wheel while aiming", category: "WarPhotographer Input")]
+	protected string m_sActionAdjust;
+
+	[Attribute(defvalue: "CharacterWeaponMagnificationContext", desc: "Input context to activate while raised so the adjust action reaches us (vanilla only turns it on for zoom scopes)", category: "WarPhotographer Input")]
+	protected string m_sAdjustContext;
+
+	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up (gamepad d-pad up)", category: "WarPhotographer Input")]
 	protected string m_sActionValueUp;
 
-	[Attribute(defvalue: "WeaponOpticsZoomOut", desc: "Input action (raised): exposure value down", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down (gamepad d-pad down)", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
 
 	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
@@ -239,6 +253,15 @@ class WP_CameraComponent : ScriptComponent
 
 		if (raised != m_bFocused)
 			OnRaisedChanged(raised);
+
+		// While at the eye, turn on the magnification context so the mouse wheel reaches the adjust action. Vanilla
+		// only does this for zoom scopes; it has to be asked for every frame.
+		if (m_bFocused && m_bInputsHooked && !m_sAdjustContext.IsEmpty())
+		{
+			InputManager input = GetGame().GetInputManager();
+			if (input)
+				input.ActivateContext(m_sAdjustContext);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -282,7 +305,6 @@ class WP_CameraComponent : ScriptComponent
 			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
 			StartShake();
 			StartTick();
-			ShowStatusHint();
 		}
 		else
 		{
@@ -580,7 +602,7 @@ class WP_CameraComponent : ScriptComponent
 		if (m_bFocused)
 			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
 
-		ShowStatusHint();
+		ShowHint(string.Format("%1 lens on.", WP_LensData.GetName(m_eLens)), 1.5);
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -737,8 +759,27 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void SelectNextSetting()
 	{
+		WP_EExposureSetting before = m_Exposure.m_eSelected;
 		m_Exposure.SelectNext();
-		ShowStatusHint();
+		if (m_Exposure.m_eSelected == before)
+		{
+			// Auto and the priority modes have one value (or none) to set; say so rather than do nothing.
+			if (m_Exposure.m_eMode == WP_EExposureMode.AUTO)
+				ShowHint("Auto sets shutter and aperture. Press the mode button for more control.", 2.5);
+			return;
+		}
+
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mode button: Auto -> Aperture priority -> Shutter priority -> Manual -> Auto. Works with the camera lowered too.
+	void CycleExposureMode()
+	{
+		m_Exposure.CycleMode(m_eLens);
+		if (!m_bFocused)
+			ShowHint(WP_Exposure.FormatMode(m_Exposure.m_eMode), 1.5);
+
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -748,11 +789,6 @@ class WP_CameraComponent : ScriptComponent
 		if (!m_Exposure.Step(direction, m_eLens))
 			return;
 
-		// A mode change can make the selected value read-only (e.g. Manual -> Auto).
-		if (!m_Exposure.IsEditable(m_Exposure.m_eSelected))
-			m_Exposure.m_eSelected = WP_EExposureSetting.MODE;
-
-		ShowStatusHint();
 		GetOnCameraStateChanged().Invoke(this);
 	}
 
@@ -774,6 +810,9 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		input.AddActionListener(m_sActionAdjust, EActionTrigger.VALUE, OnAdjust);
+		input.AddActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
+		input.AddActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 		input.AddActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
 		input.AddActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
@@ -796,6 +835,9 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+			input.RemoveActionListener(m_sActionAdjust, EActionTrigger.VALUE, OnAdjust);
+			input.RemoveActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
+			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
 		}
@@ -893,8 +935,7 @@ class WP_CameraComponent : ScriptComponent
 		// Released before the hold time: a tap, so pick the next exposure value.
 		m_bSelectHeld = false;
 		GetGame().GetCallqueue().Remove(OnSelectHeld);
-		if (m_bFocused)
-			SelectNextSetting();
+		SelectNextSetting();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -905,6 +946,28 @@ class WP_CameraComponent : ScriptComponent
 
 		m_bSelectHeld = false;
 		StartLensSwap();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnModeDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		CycleExposureMode();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLensDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		StartLensSwap();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mouse wheel: one notch arrives as a signed value.
+	protected void OnAdjust(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (value > 0)
+			HandleValueInput(1, 1);
+		else if (value < 0)
+			HandleValueInput(1, -1);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1081,30 +1144,6 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void ShowStatusHint()
-	{
-		string selected = typename.EnumToString(WP_EExposureSetting, m_Exposure.m_eSelected);
-		float meter = -m_Exposure.GetExposureError(m_eLens); // + = more light than needed
-		string text = string.Format("%1 lens | %2\n%3  %4  ISO %5\nAdjusting: %6 | meter %7 EV",
-			WP_LensData.GetName(m_eLens),
-			WP_Exposure.FormatMode(GetExposureMode()),
-			WP_Exposure.FormatShutter(GetShutterSpeed()),
-			WP_Exposure.FormatAperture(GetAperture()),
-			GetIso(),
-			selected,
-			meter.ToString(-1, 1));
-
-		int framesLeft = GetFramesLeftClient();
-		if (framesLeft >= 0)
-			text += string.Format("\nFrames left: %1", framesLeft);
-
-		if (!m_bFilmAdvanced)
-			text += "\nWind the film on.";
-
-		ShowHint(text, 2.5);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	// Server-side frame count
 	//------------------------------------------------------------------------------------------------
 	//! Server: is there a frame to shoot? The photo itself lands on the loaded roll through WP_PhotoStore.AddUnfiled.
@@ -1154,7 +1193,7 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Shutter speed in use (seconds), resolved for Auto.
+	//! Shutter speed in use (seconds), resolved for Auto and Aperture priority.
 	float GetShutterSpeed()
 	{
 		return m_Exposure.GetShutterSpeed(m_eLens);
