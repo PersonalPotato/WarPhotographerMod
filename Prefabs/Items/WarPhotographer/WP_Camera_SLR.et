@@ -36,11 +36,11 @@ GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
    }
   }
   MeshObject "{5D0CB09DD1352E70}" {
-   Object "{8838D0FE9D8142AE}Assets/Items/Equipment/Binoculars/Binoculars_B8/Binoculars_B8.xob"
+   Object "{E508860930C8AE7C}Assets/Items/WarPhotographer/Camera_SLR/WP_Camera_SLR.xob"
    PixelSizeScale 3
   }
   RigidBody "{5D0CB09DD1352E4C}" {
-   Mass 3
+   Mass 0.9
    LinearDamping 0.05
    AngularDamping 0.05
    ModelGeometry 1

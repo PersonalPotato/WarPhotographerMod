@@ -1,0 +1,64 @@
+MetaFileClass {
+ Name "{E508860930C8AE7C}Assets/Items/WarPhotographer/Camera_SLR/WP_Camera_SLR.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 1
+   ExportSceneHierarchy 1
+   MaterialAssigns {
+    MaterialAssignClass "{6B142D26B748109E}" {
+     SourceMaterial "WP_Camera_Chrome"
+     AssignedMaterial "{92AC2906C6D6DF47}Assets/Items/WarPhotographer/Camera_SLR/data/WP_Camera_Chrome.emat"
+    }
+    MaterialAssignClass "{6B142D26B7481092}" {
+     SourceMaterial "WP_Camera_Body"
+     AssignedMaterial "{7F513CD055BE8A19}Assets/Items/WarPhotographer/Camera_SLR/data/WP_Camera_Body.emat"
+    }
+    MaterialAssignClass "{6B142D26B748108D}" {
+     SourceMaterial "WP_Camera_Glass"
+     AssignedMaterial "{4B01028C7F9BC3CA}Assets/Items/WarPhotographer/Camera_SLR/data/WP_Camera_Glass.emat"
+    }
+   }
+   MeshParams {
+    MeshParam WP_Camera_SLR {
+    }
+    MeshParam advance_lever {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_camera {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{439C1A3B5A3C7EE6}Common/Materials/Physics/metal.physmat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B142A9EAFAB8EFF}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B142A9EAFAB880A}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B142A9EAFAB88AD}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B142A9EAFAB88D5}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B142A9EAFAB890F}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B142A9EAFAB8953}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}
