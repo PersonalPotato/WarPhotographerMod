@@ -1,8 +1,9 @@
 // War Photographer: checks for the image formats and the server's upload rules. Diag builds only; WP_SelfTest runs them.
 // Owned by: Capture.
 //
-// BC1 write and read back, DDS header checks, wire sizes, retention day maths, and WP_ImageStore's rules (only the
-// asked player, only selects, header and checksum checks) with made-up records that never reach the gallery.
+// BC1 write and read back, DDS header checks, wire sizes, retention day maths, WP_ImageStore's rules (only the
+// asked player, only selects, header and checksum checks) with made-up records that never reach the gallery, and
+// WP_ImageReceiver putting a pushed photo back together.
 
 #ifdef ENABLE_DIAG
 class WP_ImageTests
@@ -23,7 +24,10 @@ class WP_ImageTests
 		tests.TestWireSize();
 		tests.TestDays();
 		if (!ints.IsEmpty())
+		{
 			tests.TestStore(playerId, ints);
+			tests.TestReceiver(ints);
+		}
 
 		return tests.m_iFailures;
 	}
@@ -251,6 +255,44 @@ class WP_ImageTests
 		{
 			store.Forget(id);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A front page photo arriving from the server in two parts is written and registered; a damaged one isn't.
+	protected void TestReceiver(notnull array<int> ints)
+	{
+		WP_ImageReceiver receiver = WP_ImageReceiver.Get();
+		int checksum = WP_DdsHeader.Checksum(ints);
+		int split = WP_DdsHeader.HEADER_INTS + 8;
+		array<int> first = {};
+		array<int> second = {};
+		for (int i = 0; i < ints.Count(); i++)
+		{
+			if (i < split)
+				first.Insert(ints[i]);
+			else
+				second.Insert(ints[i]);
+		}
+
+		int goodId = FAKE_ID_BASE + 11;
+		receiver.HandlePart(goodId, 0, 2, ints.Count(), checksum, first);
+		Check(!WP_PhotoThumbnail.HasImage(goodId), "a pushed photo isn't shown before its last part");
+		receiver.HandlePart(goodId, 1, 2, ints.Count(), checksum, second);
+		Check(WP_PhotoThumbnail.HasImage(goodId), "a pushed photo is registered once its last part is in");
+		string path = string.Format("%1/received/%2.dds", WP_Settings.Get().m_sCaptureFolder, goodId);
+		Check(FileIO.FileExists(path), "the pushed photo is written to the received folder");
+
+		int damagedId = FAKE_ID_BASE + 12;
+		receiver.HandlePart(damagedId, 0, 2, ints.Count(), checksum + 1, first);
+		receiver.HandlePart(damagedId, 1, 2, ints.Count(), checksum + 1, second);
+		Check(!WP_PhotoThumbnail.HasImage(damagedId), "a pushed photo with a bad checksum isn't shown");
+
+		int skippedId = FAKE_ID_BASE + 13;
+		receiver.HandlePart(skippedId, 1, 2, ints.Count(), checksum, second);
+		Check(!WP_PhotoThumbnail.HasImage(skippedId), "parts that arrive without the first one are ignored");
+
+		WP_PhotoThumbnail.Unregister(goodId);
+		FileIO.DeleteFile(path);
 	}
 }
 #endif

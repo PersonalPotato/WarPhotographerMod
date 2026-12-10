@@ -300,6 +300,29 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: one part of a front page photo for this player (WP_ImagePusher -> WP_ImageReceiver). Capture.
+	void WP_SendPushedImagePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ImageReceiver.Get().HandlePart(photoId, part, partCount, totalInts, checksum, data);
+			return;
+		}
+
+		Rpc(RpcDo_WP_PushedImagePart, photoId, part, partCount, totalInts, checksum, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_PushedImagePart(int photoId, int part, int partCount, int totalInts, int checksum, array<int> data)
+	{
+		if (!data)
+			return;
+
+		WP_ImageReceiver.Get().HandlePart(photoId, part, partCount, totalInts, checksum, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool WP_IsAuthority()
 	{
 		return !Replication.IsRunning() || Replication.IsServer();

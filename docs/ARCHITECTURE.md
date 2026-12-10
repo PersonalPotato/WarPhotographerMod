@@ -39,6 +39,7 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 3. Each client shows it through `WP_FrontPageUI.ShowFromWire`. Single player and a listen host take the same path without the RPC.
 4. A vote goes back with `SCR_PlayerController.WP_SendFrontPageVote` to `WP_FrontPageDesk.HandleVote`: one vote per player, and the counts are saved on the gallery records (`m_iFrontPageVotes`).
 5. Pictures: each photo shows its captured image if this machine has one (`WP_PhotoThumbnail`). If the lead photo has none, it shows a captioned frame, or, with `m_bFrontPageReshoot` on, `WP_PhotoReshoot` renders the spot it was taken from, live, on its own render camera (`m_iFrontPageReshootCamera`) with the photo's lens and `WP_PhotoLook`. The page carries the camera position, angles, lens and exposure for this (wire `WPFP3`). When an image arrives (`WP_PhotoThumbnail.GetOnRegistered`) the page rebuilds in place, keeping focus and vote. Lever: `m_bFrontPageReshoot`, off by default (Simon prefers the captioned frame until the screenshot arrives).
+6. Real images (Capture): right after the page text, `WP_ImagePusher` streams the page's photos from the server's image store (picked photos were uploaded when picked) to every player, lead first, within `m_iImagePushBytesPerSec`. Each client's `WP_ImageReceiver` writes the file and calls `WP_PhotoThumbnail.Register`, which swaps the picture in. Players who connect while the page is up get the page (`WP_FrontPageDesk.SendPageTo`) and then the images.
 
 ## Rules for parallel work
 

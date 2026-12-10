@@ -24,6 +24,8 @@ class WP_FrontPageDesk
 	//! The page as sent to the players. Null until the round ends.
 	protected ref WP_FrontPage m_Page;
 	protected ref array<int> m_aPagePhotoIds = {};
+	//! The page as sent (WP_FrontPage.ToWire), for players who connect while it is up.
+	protected string m_sWire;
 	//! Player id -> photo id. One vote per player; voting again moves the vote.
 	protected ref map<int, int> m_mVotes = new map<int, int>();
 
@@ -133,11 +135,13 @@ class WP_FrontPageDesk
 			return;
 
 		string wire = m_Page.ToWire();
+		m_sWire = wire;
 		PlayerManager playerManager = GetGame().GetPlayerManager();
 		array<int> players = {};
 		playerManager.GetPlayers(players);
 
 		int sent;
+		array<int> playersWithPage = {};
 		foreach (int playerId : players)
 		{
 			SCR_PlayerController controller = SCR_PlayerController.Cast(playerManager.GetPlayerController(playerId));
@@ -145,14 +149,31 @@ class WP_FrontPageDesk
 				continue;
 
 			controller.WP_SendFrontPage(wire);
+			playersWithPage.Insert(playerId);
 			sent++;
 		}
+
+		// Real photos follow the text: lead first, then the supporting photos (Capture). Also sends the page to
+		// players who connect while it is up.
+		WP_ImagePusher.Get().Start(m_aPagePhotoIds, playersWithPage);
 
 		WP_Log.Debug(string.Format("Front page sent to %1 of %2 players.", sent, players.Count()));
 
 		// A machine with a screen and no registered player (some Workbench play sessions) still gets to see it.
 		if (sent == 0 && !System.IsConsoleApp())
 			WP_FrontPageUI.ShowFromWire(wire);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: send the page that is up to one player (one who connected after it went out). Added for Capture's push.
+	void SendPageTo(int playerId)
+	{
+		if (!IsAuthority() || m_sWire.IsEmpty())
+			return;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (controller)
+			controller.WP_SendFrontPage(m_sWire);
 	}
 
 	//------------------------------------------------------------------------------------------------
