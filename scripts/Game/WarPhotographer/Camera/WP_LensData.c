@@ -3,6 +3,12 @@
 
 class WP_LensData
 {
+	//! Visible frame aspect: a 36 x 24 mm film frame. The viewfinder masks to this, and the shutter request sends it.
+	static const float FRAME_ASPECT = 1.5;
+
+	//! Lenses in swap order. Used when a camera has no carried-lens list set.
+	static const ref array<WP_ELens> ALL_LENSES = {WP_ELens.WIDE_28, WP_ELens.STANDARD_50, WP_ELens.TELE_200};
+
 	//------------------------------------------------------------------------------------------------
 	static float GetFocalLength(WP_ELens lens)
 	{
@@ -42,5 +48,53 @@ class WP_LensData
 	static string GetName(WP_ELens lens)
 	{
 		return string.Format("%1mm", GetFocalLength(lens));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Widest aperture (smallest f-number) of the lens.
+	static float GetMaxAperture(WP_ELens lens)
+	{
+		switch (lens)
+		{
+			case WP_ELens.WIDE_28: return 2.8;
+			case WP_ELens.STANDARD_50: return 2;
+			case WP_ELens.TELE_200: return 4;
+		}
+
+		return 2.8;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Narrowest aperture (largest f-number) of the lens.
+	static float GetMinAperture(WP_ELens lens)
+	{
+		return 16;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Extra sway from the weight of the lens, on top of the angular magnification a narrow FOV already gives.
+	//! Plan: the 200mm has "heavy sway".
+	static float GetSwayFactor(WP_ELens lens)
+	{
+		switch (lens)
+		{
+			case WP_ELens.WIDE_28: return 0.8;
+			case WP_ELens.STANDARD_50: return 1.0;
+			case WP_ELens.TELE_200: return 1.6;
+		}
+
+		return 1.0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Seconds after raising the camera before the shutter can fire. Plan: the 200mm is "slow to raise".
+	static float GetRaiseDelay(WP_ELens lens)
+	{
+		switch (lens)
+		{
+			case WP_ELens.TELE_200: return 0.6;
+		}
+
+		return 0;
 	}
 }

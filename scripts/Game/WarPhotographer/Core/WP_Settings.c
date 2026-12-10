@@ -52,6 +52,33 @@ class WP_Settings
 	//! Folder for gallery JSON files. $profile is the game or server profile folder.
 	string m_sGalleryFolder = "$profile:WarPhotographer";
 
+	// --- Camera handling (owned by Camera) ---
+	//! Seconds to change lens (plan: "Swapping takes about 3 seconds").
+	float m_fLensSwapTime = 3.0;
+	//! Hold the advance input this long to start a lens change instead, in seconds.
+	float m_fLensSwapHoldTime = 0.5;
+	//! Seconds to change the film roll (plan: "about 4 seconds and can't be interrupted").
+	float m_fRollChangeTime = 4.0;
+	//! Seconds one stroke of the film advance lever takes.
+	float m_fFilmAdvanceTime = 0.35;
+	//! Breathing sway at the eye, standing still, rested, 50mm, in degrees.
+	float m_fSwayAmplitude = 0.25;
+	//! Breathing rate in Hz.
+	float m_fSwayFrequency = 0.25;
+	//! Sway multipliers by stance.
+	float m_fSwayCrouchFactor = 0.6;
+	float m_fSwayProneFactor = 0.3;
+	//! Extra sway when exhausted (stamina 0), as a multiplier on top of 1.
+	float m_fSwayFatigueFactor = 1.5;
+	//! Extra sway per m/s of movement while raised, as a multiplier on top of 1.
+	float m_fSwayMoveFactor = 0.8;
+	//! Suppression jitter at full suppression, in degrees.
+	float m_fSuppressionShake = 0.8;
+	//! Suppression added per nearby shot, hit or explosion (0-1 scale).
+	float m_fSuppressionPerEvent = 0.25;
+	//! Suppression lost per second.
+	float m_fSuppressionDecay = 0.4;
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

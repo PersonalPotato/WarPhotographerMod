@@ -5,9 +5,31 @@
 // The gadget "activate" input (fire while the gadget is in hand) is the shutter.
 //
 // Client: reads the rendered camera transform and FOV, packs a WP_ShutterRequest, sends it through the player
-// controller (Network module).
+// controller (Network module). Also owns the hand-held state: mounted lens and lens changes, exposure mode and values,
+// the film advance lever, and sway / suppression shake (WP_CameraShake).
+//
+// Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
+//   fire (raised)               shutter
+//   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
+//   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
+//   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
+//   fire mode, hold             change to the next carried lens (about 3 s, can't shoot meanwhile)
+//   zoom in / zoom out (raised) change that value
+//
+// The film in the camera is a WP_FilmRollComponent item in the photographer's inventory, marked loaded by the Filing
+// module (WP_FilmRollComponent.FindLoadedRoll). The first shot loads a spare on its own (the camera comes loaded);
+// after that, a reload asks the server to load the next fresh roll (WP_PhotoStore.LoadFreshRoll), and the exposed one
+// stays in the inventory to file.
+// All of these are single buttons on a gamepad.
 // Server: owns the frame counter. The loaded roll is a plain counter for now; the Filing module replaces it with a
 // WP_FilmRollComponent item that holds the unfiled records.
+
+//! Invoker signatures for the UI module.
+void WP_CameraFocusChanged(WP_CameraComponent camera, bool focused);
+typedef func WP_CameraFocusChanged;
+
+void WP_CameraEvent(WP_CameraComponent camera);
+typedef func WP_CameraEvent;
 
 [EntityEditorProps(category: "GameScripted/WarPhotographer", description: "War Photographer camera", color: "0 0 255 255")]
 class WP_CameraComponentClass : SCR_BinocularsComponentClass
@@ -16,16 +38,19 @@ class WP_CameraComponentClass : SCR_BinocularsComponentClass
 
 class WP_CameraComponent : SCR_BinocularsComponent
 {
-	[Attribute(defvalue: WP_ELens.STANDARD_50.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Mounted lens", enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
+	[Attribute(defvalue: WP_ELens.STANDARD_50.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Lens mounted at spawn", enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
 	protected WP_ELens m_eLens;
 
-	[Attribute(defvalue: WP_EExposureMode.AUTO.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Exposure mode", enums: ParamEnumArray.FromEnum(WP_EExposureMode), category: "WarPhotographer")]
+	[Attribute(desc: "Lenses this camera's owner carries, in swap order. Empty = all lenses (prototype). The Loadout module will fill this from lens items later.", uiwidget: UIWidgets.ComboBox, enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
+	protected ref array<WP_ELens> m_aCarriedLenses;
+
+	[Attribute(defvalue: WP_EExposureMode.AUTO.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Exposure mode at spawn", enums: ParamEnumArray.FromEnum(WP_EExposureMode), category: "WarPhotographer")]
 	protected WP_EExposureMode m_eExposureMode;
 
-	[Attribute(defvalue: "5.6", desc: "Aperture (f-number)", params: "1.4 22 0.1", category: "WarPhotographer")]
+	[Attribute(defvalue: "5.6", desc: "Aperture at spawn (f-number), used in Manual", params: "1.4 22 0.1", category: "WarPhotographer")]
 	protected float m_fAperture;
 
-	[Attribute(defvalue: "0.004", desc: "Shutter speed in seconds (0.004 = 1/250)", params: "0.0005 1 0.0001", category: "WarPhotographer")]
+	[Attribute(defvalue: "0.004", desc: "Shutter speed at spawn in seconds (0.004 = 1/250), used in Manual and Shutter priority", params: "0.0005 1 0.0001", category: "WarPhotographer")]
 	protected float m_fShutterSpeed;
 
 	[Attribute(defvalue: "400", desc: "Film speed of the loaded roll (100, 400 or 1600)", params: "100 1600 1", category: "WarPhotographer")]
@@ -34,20 +59,111 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	[Attribute(defvalue: "50", desc: "Shutter lag in milliseconds", params: "0 500 1", category: "WarPhotographer")]
 	protected int m_iShutterLagMs;
 
-	//! Frames left on the loaded roll. Authoritative on the server only.
-	protected int m_iFramesLeft = WP_Const.FRAMES_PER_ROLL;
+	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early", category: "WarPhotographer Input")]
+	protected string m_sActionAdvance;
+
+	[Attribute(defvalue: "CharacterFireMode", desc: "Input action: tap (raised) = select which exposure value to change, hold = change lens", category: "WarPhotographer Input")]
+	protected string m_sActionSelectSetting;
+
+	[Attribute(defvalue: "WeaponOpticsZoomIn", desc: "Input action (raised): exposure value up", category: "WarPhotographer Input")]
+	protected string m_sActionValueUp;
+
+	[Attribute(defvalue: "WeaponOpticsZoomOut", desc: "Input action (raised): exposure value down", category: "WarPhotographer Input")]
+	protected string m_sActionValueDown;
+
+	//! Client: a film change is in progress.
+	protected bool m_bChangingRoll;
 
 	//! Client: a shutter press is waiting out the shutter lag.
 	protected bool m_bShutterPending;
+
+	//! Client: the film has been wound on and the shutter is cocked.
+	protected bool m_bFilmAdvanced = true;
+	protected bool m_bAdvancing;
+
+	//! Client: a lens change is in progress, to this lens.
+	protected bool m_bSwappingLens;
+	protected WP_ELens m_eNextLens;
+
+	//! Client: an input is held down and may turn into its hold action.
+	protected bool m_bAdvanceHeld;
+	protected bool m_bSelectHeld;
+
+	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
+	protected float m_fReadyTime;
+
+	//! Client: exposure state (mode, selected value, stops).
+	protected ref WP_ExposureState m_Exposure = new WP_ExposureState();
+
+	//! Client: handling.
+	protected ref WP_CameraShake m_Shake;
+	protected float m_fSuppression;			//!< 0-1
+	protected float m_fLastTickTime = -1;	//!< world time in ms
+	protected vector m_vLastTickPos;
+	protected float m_fLastValueInputTime;	//!< world time in ms, for repeat on held inputs
+	protected bool m_bInputsHooked;
+	protected bool m_bTicking;
+
+	protected static ref ScriptInvokerBase<WP_CameraFocusChanged> s_OnFocusChanged;
+	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnShutterFired;
+	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnCameraStateChanged;
+
+	protected static const float VALUE_REPEAT_MS = 180;
+	protected static const float SUPPRESSION_POLL_WINDOW_MS = 250;
+
+	//------------------------------------------------------------------------------------------------
+	// Events for the UI module
+	//------------------------------------------------------------------------------------------------
+	//! Local player's camera raised to the eye (true) or lowered (false).
+	static ScriptInvokerBase<WP_CameraFocusChanged> GetOnFocusChanged()
+	{
+		if (!s_OnFocusChanged)
+			s_OnFocusChanged = new ScriptInvokerBase<WP_CameraFocusChanged>();
+
+		return s_OnFocusChanged;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Local player's shutter fired (right before the request goes to the server).
+	static ScriptInvokerBase<WP_CameraEvent> GetOnShutterFired()
+	{
+		if (!s_OnShutterFired)
+			s_OnShutterFired = new ScriptInvokerBase<WP_CameraEvent>();
+
+		return s_OnShutterFired;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lens, lens change, exposure mode or values, selected value or film advance changed on the local player's camera.
+	static ScriptInvokerBase<WP_CameraEvent> GetOnCameraStateChanged()
+	{
+		if (!s_OnCameraStateChanged)
+			s_OnCameraStateChanged = new ScriptInvokerBase<WP_CameraEvent>();
+
+		return s_OnCameraStateChanged;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	override void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
 
+		m_Exposure.SetFromValues(m_eExposureMode, m_fAperture, m_fShutterSpeed, m_iIso);
+		if (!CanMountLens(m_eLens))
+			m_eLens = GetCarriedLenses()[0];
+
 		// Make sure the server starts recording events as soon as a camera exists in the world.
 		if (Replication.IsServer() || !Replication.IsRunning())
 			GetGame().GetCallqueue().CallLater(HookEventBuffer, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnDelete(IEntity owner)
+	{
+		StopTick();
+		UnhookInputs();
+		StopShake();
+		super.OnDelete(owner);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -57,13 +173,98 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected bool IsLocalPlayerCamera()
+	{
+		return m_CharacterOwner && m_CharacterOwner == SCR_PlayerController.GetLocalControlledEntity();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Gadget state
+	//------------------------------------------------------------------------------------------------
+	override void ModeSwitch(EGadgetMode mode, IEntity charOwner)
+	{
+		super.ModeSwitch(mode, charOwner);
+
+		if (mode == EGadgetMode.IN_HAND && charOwner && charOwner == SCR_PlayerController.GetLocalControlledEntity())
+			HookInputs();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void ModeClear(EGadgetMode mode)
+	{
+		if (mode == EGadgetMode.IN_HAND)
+		{
+			UnhookInputs();
+			CancelLensSwap();
+			CancelRollChange();
+			StopTick();
+			StopShake();
+		}
+
+		super.ModeClear(mode);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void ToggleFocused(bool enable)
+	{
+		super.ToggleFocused(enable);
+
+		if (!IsLocalPlayerCamera())
+			return;
+
+		if (enable)
+		{
+			ApplyLensFov();
+			// The optic may reset its FOV once its activation animation finishes; set it again after that.
+			GetGame().GetCallqueue().CallLater(ApplyLensFov, 300);
+			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
+			StartShake();
+			StartTick();
+			ShowStatusHint();
+		}
+		else
+		{
+			GetGame().GetCallqueue().Remove(ApplyLensFov);
+			StopShake();
+			StopTick();
+		}
+
+		GetOnFocusChanged().Invoke(this, enable);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Shutter
+	//------------------------------------------------------------------------------------------------
 	//! Gadget activate input = shutter. Only works while the camera is raised to the eye.
 	override void ActivateAction()
 	{
 		if (!m_bFocused || m_bShutterPending)
 			return;
 
-		if (!m_CharacterOwner || m_CharacterOwner != SCR_PlayerController.GetLocalControlledEntity())
+		if (!IsLocalPlayerCamera())
+			return;
+
+		if (m_bSwappingLens)
+		{
+			ShowHint("Changing lens.", 1.5);
+			return;
+		}
+
+		if (m_bChangingRoll)
+		{
+			ShowHint("Changing film.", 1.5);
+			return;
+		}
+
+		if (!m_bFilmAdvanced)
+		{
+			// Like a real SLR: the shutter release does nothing until the lever has wound the film on.
+			if (!m_bAdvancing)
+				ShowHint("Wind the film on first.", 1.5);
+			return;
+		}
+
+		if (GetGame().GetWorld().GetWorldTime() < m_fReadyTime)
 			return;
 
 		m_bShutterPending = true;
@@ -76,7 +277,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	{
 		m_bShutterPending = false;
 
-		if (!m_bFocused)
+		if (!m_bFocused || m_bSwappingLens || m_bChangingRoll || !m_bFilmAdvanced)
 			return;
 
 		CameraManager cameraManager = GetGame().GetCameraManager();
@@ -112,15 +313,23 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		request.m_vPosition = mat[3];
 		request.m_vAngles = Math3D.MatrixToAngles(rot);
 		request.m_fVerticalFov = camera.GetVerticalFOV();
-		request.m_fAspect = GetScreenAspect();
+		request.m_fAspect = WP_LensData.FRAME_ASPECT;
 		request.m_eLens = m_eLens;
-		request.m_eExposureMode = m_eExposureMode;
+		request.m_eExposureMode = GetExposureMode();
 		request.m_fFocusDistance = MeasureFocusDistance(mat);
-		request.m_fAperture = m_fAperture;
-		request.m_fShutterSpeed = m_fShutterSpeed;
-		request.m_iIso = m_iIso;
+		request.m_fAperture = GetAperture();
+		request.m_fShutterSpeed = GetShutterSpeed();
+		request.m_iIso = GetIso();
+		if (m_Shake)
+			request.m_fCameraShake = m_Shake.GetAngularSpeed();
 
-		WP_Log.Debug(string.Format("Shutter: pos %1 ang %2 vfov %3 focus %4", request.m_vPosition, request.m_vAngles, request.m_fVerticalFov, request.m_fFocusDistance));
+		WP_Log.Debug(string.Format("Shutter: pos %1 ang %2 vfov %3 focus %4 lens %5 %6 %7 shake %8 deg/s", request.m_vPosition, request.m_vAngles, request.m_fVerticalFov, request.m_fFocusDistance, WP_LensData.GetName(m_eLens), WP_Exposure.FormatShutter(request.m_fShutterSpeed), WP_Exposure.FormatAperture(request.m_fAperture), request.m_fCameraShake));
+
+		// The shot is taken: the lever must be worked before the next one.
+		m_bFilmAdvanced = false;
+
+		GetOnShutterFired().Invoke(this);
+		GetOnCameraStateChanged().Invoke(this);
 
 		controller.WP_SendShutter(request);
 	}
@@ -141,40 +350,666 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected float GetScreenAspect()
+	// Film advance lever
+	//------------------------------------------------------------------------------------------------
+	//! Client: one stroke of the advance lever. Winds the film on and cocks the shutter.
+	void WorkAdvanceLever()
 	{
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		if (workspace && workspace.GetHeight() > 0)
-		{
-			float width = workspace.GetWidth();
-			float height = workspace.GetHeight();
-			return width / height;
-		}
+		if (m_bFilmAdvanced || m_bAdvancing || m_bShutterPending || m_bChangingRoll)
+			return;
 
-		return 16.0 / 9.0;
+		m_bAdvancing = true;
+		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
+		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Server-side roll handling (placeholder until WP_FilmRollComponent exists)
-	//------------------------------------------------------------------------------------------------
-	bool ConsumeFrame()
+	protected void FinishAdvance()
 	{
-		if (m_iFramesLeft <= 0)
+		m_bAdvancing = false;
+		m_bFilmAdvanced = true;
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Lenses
+	//------------------------------------------------------------------------------------------------
+	//! Lenses available to this camera, in swap order. Never empty.
+	array<WP_ELens> GetCarriedLenses()
+	{
+		if (m_aCarriedLenses && !m_aCarriedLenses.IsEmpty())
+			return m_aCarriedLenses;
+
+		return WP_LensData.ALL_LENSES;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Can this camera have this lens on? Server uses it to validate the lens a shutter request reports.
+	bool CanMountLens(WP_ELens lens)
+	{
+		return GetCarriedLenses().Contains(lens);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: start changing to the next carried lens.
+	void StartLensSwap()
+	{
+		if (m_bSwappingLens || m_bChangingRoll || m_bShutterPending)
+			return;
+
+		array<WP_ELens> lenses = GetCarriedLenses();
+		if (lenses.Count() < 2)
+		{
+			ShowHint("No other lens to change to.", 2);
+			return;
+		}
+
+		int index = lenses.Find(m_eLens);
+		m_eNextLens = lenses[(index + 1) % lenses.Count()];
+		m_bSwappingLens = true;
+
+		float swapTime = WP_Settings.Get().m_fLensSwapTime;
+		int delayMs = swapTime * 1000;
+		GetGame().GetCallqueue().CallLater(FinishLensSwap, delayMs);
+		ShowHint(string.Format("Changing to the %1 lens...", WP_LensData.GetName(m_eNextLens)), swapTime);
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishLensSwap()
+	{
+		if (!m_bSwappingLens)
+			return;
+
+		m_bSwappingLens = false;
+		m_eLens = m_eNextLens;
+		ApplyLensFov();
+
+		// Heavier lens: start the raise delay over if already at the eye.
+		if (m_bFocused)
+			m_fReadyTime = GetGame().GetWorld().GetWorldTime() + WP_LensData.GetRaiseDelay(m_eLens) * 1000;
+
+		ShowStatusHint();
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CancelLensSwap()
+	{
+		if (!m_bSwappingLens)
+			return;
+
+		GetGame().GetCallqueue().Remove(FinishLensSwap);
+		m_bSwappingLens = false;
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Match the optic's zoom to the mounted lens' field of view.
+	protected void ApplyLensFov()
+	{
+		if (!m_Optic)
+			return;
+
+		m_Optic.SetFovZoomed(WP_LensData.GetVerticalFov(m_eLens));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Film roll
+	//------------------------------------------------------------------------------------------------
+	//! Whoever carries the camera (null if it's on the ground or in a box).
+	protected IEntity GetCarrier()
+	{
+		IEntity carrier = GetOwner().GetRootParent();
+		if (carrier == GetOwner())
+			return null;
+
+		return carrier;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The roll in the camera, if any. Works on the server and on the carrier's client (Filing replicates it).
+	WP_FilmRollComponent GetLoadedRoll()
+	{
+		IEntity carrier = GetCarrier();
+		if (!carrier)
+			return null;
+
+		return WP_FilmRollComponent.FindLoadedRoll(carrier);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: true when there is no roll in the camera or it has no frames left, so a tap on reload changes film.
+	protected bool IsRollFinished()
+	{
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		return !roll || roll.GetFramesLeft() <= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Frames left on the roll in the camera, or -1 if no roll is loaded yet. Works on the carrier's client.
+	int GetFramesLeftClient()
+	{
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		if (!roll)
+			return -1;
+
+		return roll.GetFramesLeft();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: start changing film. The camera can't shoot until it's done and the lever has been worked.
+	void StartRollChange()
+	{
+		if (m_bChangingRoll || m_bSwappingLens || m_bShutterPending || m_bAdvancing)
+			return;
+
+		if (WP_FilmRollComponent.CountFreshRolls(m_CharacterOwner) <= 0)
+		{
+			ShowHint("No fresh film. Pick some up at a press point.", 3);
+			return;
+		}
+
+		m_bChangingRoll = true;
+		float changeTime = WP_Settings.Get().m_fRollChangeTime;
+		int delayMs = changeTime * 1000;
+		GetGame().GetCallqueue().CallLater(FinishRollChange, delayMs);
+		ShowHint("Changing film...", changeTime);
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishRollChange()
+	{
+		if (!m_bChangingRoll)
+			return;
+
+		m_bChangingRoll = false;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		RplComponent rpl = RplComponent.Cast(GetOwner().FindComponent(RplComponent));
+		if (controller && rpl)
+			controller.WP_SendLoadRoll(Replication.FindItemId(rpl));
+
+		// New film has to be wound on to the first frame.
+		m_bFilmAdvanced = false;
+		ShowHint("Film loaded. Wind on.", 2);
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CancelRollChange()
+	{
+		if (!m_bChangingRoll)
+			return;
+
+		GetGame().GetCallqueue().Remove(FinishRollChange);
+		m_bChangingRoll = false;
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: swap the roll in the camera for a fresh spare. The old roll stays in the inventory for filing.
+	bool ServerLoadFreshRoll(int playerId)
+	{
+		IEntity carrier = GetCarrier();
+		if (!carrier || GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(carrier) != playerId)
 			return false;
 
-		m_iFramesLeft--;
+		WP_FilmRollComponent fresh = WP_PhotoStore.Get().LoadFreshRoll(carrier);
+		if (!fresh)
+			return false;
+
+		WP_Log.Debug(string.Format("Player %1 loaded a fresh roll.", playerId));
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	int GetFramesLeft()
+	//! Server: handle a load-roll request from a client (called by the Network module).
+	static void ServerHandleLoadRoll(int playerId, RplId cameraId)
 	{
-		return m_iFramesLeft;
+		RplComponent rpl = RplComponent.Cast(Replication.FindItem(cameraId));
+		if (!rpl || !rpl.GetEntity())
+			return;
+
+		WP_CameraComponent camera = WP_CameraComponent.Cast(rpl.GetEntity().FindComponent(WP_CameraComponent));
+		if (camera)
+			camera.ServerLoadFreshRoll(playerId);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	// Exposure
+	//------------------------------------------------------------------------------------------------
+	protected void SelectNextSetting()
+	{
+		m_Exposure.SelectNext();
+		ShowStatusHint();
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StepSelectedSetting(int direction)
+	{
+		if (!m_Exposure.Step(direction, m_eLens))
+			return;
+
+		// A mode change can make the selected value read-only (e.g. Manual -> Auto).
+		if (!m_Exposure.IsEditable(m_Exposure.m_eSelected))
+			m_Exposure.m_eSelected = WP_EExposureSetting.MODE;
+
+		ShowStatusHint();
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Input (local player only, while the camera is in hand)
+	//------------------------------------------------------------------------------------------------
+	protected void HookInputs()
+	{
+		if (m_bInputsHooked)
+			return;
+
+		InputManager input = GetGame().GetInputManager();
+		if (!input)
+			return;
+
+		input.AddActionListener(m_sActionAdvance, EActionTrigger.DOWN, OnAdvanceDown);
+		input.AddActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
+		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
+		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
+		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
+		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		m_bInputsHooked = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UnhookInputs()
+	{
+		if (!m_bInputsHooked)
+			return;
+
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+		{
+			input.RemoveActionListener(m_sActionAdvance, EActionTrigger.DOWN, OnAdvanceDown);
+			input.RemoveActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
+			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
+			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
+			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
+			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		}
+
+		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
+		m_bAdvanceHeld = false;
+		m_bSelectHeld = false;
+		m_bInputsHooked = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnAdvanceDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		m_bAdvanceHeld = true;
+		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
+		int holdMs = WP_Settings.Get().m_fLensSwapHoldTime * 1000;
+		GetGame().GetCallqueue().CallLater(OnAdvanceHeld, holdMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnAdvanceUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (!m_bAdvanceHeld)
+			return;
+
+		// Released before the hold time: a tap.
+		m_bAdvanceHeld = false;
+		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
+
+		if (!m_bFilmAdvanced)
+		{
+			WorkAdvanceLever();
+			return;
+		}
+
+		if (IsRollFinished())
+		{
+			StartRollChange();
+			return;
+		}
+
+		ShowHint("Hold to change a part-used roll.", 2);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnAdvanceHeld()
+	{
+		if (!m_bAdvanceHeld)
+			return;
+
+		m_bAdvanceHeld = false;
+		StartRollChange();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSelectDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		m_bSelectHeld = true;
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
+		int holdMs = WP_Settings.Get().m_fLensSwapHoldTime * 1000;
+		GetGame().GetCallqueue().CallLater(OnSelectHeld, holdMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSelectUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (!m_bSelectHeld)
+			return;
+
+		// Released before the hold time: a tap, so pick the next exposure value.
+		m_bSelectHeld = false;
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
+		if (m_bFocused)
+			SelectNextSetting();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSelectHeld()
+	{
+		if (!m_bSelectHeld)
+			return;
+
+		m_bSelectHeld = false;
+		StartLensSwap();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnValueUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		HandleValueInput(value, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnValueDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		HandleValueInput(value, -1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Mouse wheel ticks and held gamepad buttons both arrive as values; step at most every VALUE_REPEAT_MS.
+	protected void HandleValueInput(float value, int direction)
+	{
+		if (!m_bFocused || Math.AbsFloat(value) < 0.5)
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now - m_fLastValueInputTime < VALUE_REPEAT_MS)
+			return;
+
+		m_fLastValueInputTime = now;
+		StepSelectedSetting(direction);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Handling: sway and suppression shake (local player only, while raised)
+	//------------------------------------------------------------------------------------------------
+	protected void StartShake()
+	{
+		if (!m_Shake)
+			m_Shake = new WP_CameraShake();
+
+		m_Shake.SetActive(true);
+		UpdateShakeInputs(0);
+		SCR_CameraShakeManagerComponent.AddCameraShake(m_Shake);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StopShake()
+	{
+		// An inactive shake reports not running, so the shake manager drops it.
+		if (m_Shake)
+			m_Shake.SetActive(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartTick()
+	{
+		if (m_bTicking)
+			return;
+
+		m_fLastTickTime = -1;
+		m_bTicking = true;
+		GetGame().GetCallqueue().CallLater(Tick, 0, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StopTick()
+	{
+		if (!m_bTicking)
+			return;
+
+		GetGame().GetCallqueue().Remove(Tick);
+		m_bTicking = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Tick()
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		float timeSlice;
+		if (m_fLastTickTime >= 0)
+			timeSlice = (now - m_fLastTickTime) / 1000;
+
+		m_fLastTickTime = now;
+		UpdateSuppression(timeSlice);
+		UpdateShakeInputs(timeSlice);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: add suppression to the local photographer's camera (0-1 scale). For other modules, e.g. a server
+	//! near-miss notice sent through Network.
+	static void AddLocalSuppression(float amount)
+	{
+		IEntity player = SCR_PlayerController.GetLocalControlledEntity();
+		if (!player)
+			return;
+
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(player);
+		if (!gadgets)
+			return;
+
+		IEntity held = gadgets.GetHeldGadget();
+		if (!held)
+			return;
+
+		WP_CameraComponent camera = WP_CameraComponent.Cast(held.FindComponent(WP_CameraComponent));
+		if (camera)
+			camera.m_fSuppression = Math.Clamp(camera.m_fSuppression + amount, 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdateSuppression(float timeSlice)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		m_fSuppression = Math.Max(m_fSuppression - settings.m_fSuppressionDecay * timeSlice, 0);
+
+		// Where this machine is the server (single player, listen host) the event buffer knows about incoming fire.
+		// Dedicated-server clients get suppression through AddLocalSuppression once Network forwards it.
+		if (Replication.IsRunning() && !Replication.IsServer())
+			return;
+
+		ChimeraCharacter character = ChimeraCharacter.Cast(m_CharacterOwner);
+		if (!character || timeSlice <= 0)
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		int events = WP_EventBuffer.Get().CountIncomingFire(character.EyePosition(), settings.m_fIncomingFireRadius, now - timeSlice * 1000);
+		if (events > 0)
+			m_fSuppression = Math.Clamp(m_fSuppression + events * settings.m_fSuppressionPerEvent, 0, 1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Sway from stance, fatigue, movement and lens; shake from suppression.
+	protected void UpdateShakeInputs(float timeSlice)
+	{
+		if (!m_Shake || !m_CharacterOwner)
+			return;
+
+		WP_Settings settings = WP_Settings.Get();
+		float sway = settings.m_fSwayAmplitude * WP_LensData.GetSwayFactor(m_eLens);
+
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(m_CharacterOwner.FindComponent(CharacterControllerComponent));
+		if (controller)
+		{
+			switch (controller.GetStance())
+			{
+				case ECharacterStance.CROUCH: sway *= settings.m_fSwayCrouchFactor; break;
+				case ECharacterStance.PRONE: sway *= settings.m_fSwayProneFactor; break;
+			}
+		}
+
+		CharacterStaminaComponent stamina = CharacterStaminaComponent.Cast(m_CharacterOwner.FindComponent(CharacterStaminaComponent));
+		if (stamina)
+			sway *= 1 + settings.m_fSwayFatigueFactor * (1 - Math.Clamp(stamina.GetStamina(), 0, 1));
+
+		// Movement from position change, so it works whatever the character is doing.
+		vector pos = m_CharacterOwner.GetOrigin();
+		if (timeSlice > 0)
+		{
+			float speed = vector.Distance(pos, m_vLastTickPos) / timeSlice;
+			if (speed < 15) // ignore teleports
+				sway *= 1 + settings.m_fSwayMoveFactor * speed;
+		}
+
+		m_vLastTickPos = pos;
+
+		m_Shake.SetAmplitudes(sway, settings.m_fSuppressionShake * m_fSuppression);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Hints (prototype readout until the UI module's viewfinder shows this)
+	//------------------------------------------------------------------------------------------------
+	protected void ShowHint(string text, float duration)
+	{
+		if (IsLocalPlayerCamera())
+			SCR_HintManagerComponent.ShowCustomHint(text, "Camera", duration);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowStatusHint()
+	{
+		string selected = typename.EnumToString(WP_EExposureSetting, m_Exposure.m_eSelected);
+		float meter = -m_Exposure.GetExposureError(m_eLens); // + = more light than needed
+		string text = string.Format("%1 lens | %2\n%3  %4  ISO %5\nAdjusting: %6 | meter %7 EV",
+			WP_LensData.GetName(m_eLens),
+			WP_Exposure.FormatMode(GetExposureMode()),
+			WP_Exposure.FormatShutter(GetShutterSpeed()),
+			WP_Exposure.FormatAperture(GetAperture()),
+			GetIso(),
+			selected,
+			meter.ToString(-1, 1));
+
+		int framesLeft = GetFramesLeftClient();
+		if (framesLeft >= 0)
+			text += string.Format("\nFrames left: %1", framesLeft);
+
+		if (!m_bFilmAdvanced)
+			text += "\nWind the film on.";
+
+		ShowHint(text, 2.5);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Server-side frame count
+	//------------------------------------------------------------------------------------------------
+	//! Server: is there a frame to shoot? The photo itself lands on the loaded roll through WP_PhotoStore.AddUnfiled.
+	bool ConsumeFrame()
+	{
+		return GetFramesLeft() > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: frames left on the film in the camera. With no roll loaded yet, the first shot will load a spare (or,
+	//! in the prototype, Filing spawns one), so that counts as a full roll.
+	int GetFramesLeft()
+	{
+		IEntity carrier = GetCarrier();
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		if (roll)
+			return roll.GetFramesLeft();
+
+		if (carrier && WP_FilmRollComponent.CountFreshRolls(carrier) > 0)
+			return WP_Const.FRAMES_PER_ROLL;
+
+		if (WP_Settings.Get().m_bSpawnRollWhenOutOfFilm)
+			return WP_Const.FRAMES_PER_ROLL;
+
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Getters (client values; on the server only the lens list and frame counter mean anything)
 	//------------------------------------------------------------------------------------------------
 	WP_ELens GetLens()
 	{
 		return m_eLens;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	WP_EExposureMode GetExposureMode()
+	{
+		return m_Exposure.m_eMode;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Aperture in use (f-number), resolved for Auto and Shutter priority.
+	float GetAperture()
+	{
+		return m_Exposure.GetAperture(m_eLens);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Shutter speed in use (seconds), resolved for Auto.
+	float GetShutterSpeed()
+	{
+		return m_Exposure.GetShutterSpeed(m_eLens);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetIso()
+	{
+		return m_Exposure.m_iIso;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Which exposure value the up/down input changes.
+	WP_EExposureSetting GetSelectedSetting()
+	{
+		return m_Exposure.m_eSelected;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! False after a shot until the advance lever has been worked.
+	bool IsFilmAdvanced()
+	{
+		return m_bFilmAdvanced;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsSwappingLens()
+	{
+		return m_bSwappingLens;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsChangingRoll()
+	{
+		return m_bChangingRoll;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Suppression on the local photographer, 0-1.
+	float GetSuppression()
+	{
+		return m_fSuppression;
 	}
 }
