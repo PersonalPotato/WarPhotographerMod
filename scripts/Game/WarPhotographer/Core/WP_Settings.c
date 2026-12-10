@@ -62,20 +62,6 @@ class WP_Settings
 	//! Only photos with a base score at least this high count as earlier photos for tag variety.
 	float m_fTagCountMinScore = 30;
 
-	// --- Filing (added by Filing) ---
-	//! Drop rolls with photos on them as pickups when the carrier dies.
-	bool m_bDropRollsOnDeath = true;
-	//! Spawn a roll when a photographer shoots with no roll loaded and no spare. Prototype convenience until
-	//! Loadout hands out rolls; turn off so running out of film means a trip to the press point.
-	bool m_bSpawnRollWhenOutOfFilm = true;
-	//! The press point tops a player's spare (fresh) rolls up to this many.
-	int m_iPressPointFreshRolls = 3;
-	//! Write the gallery to JSON after each filing.
-	bool m_bSaveGallery = true;
-	//! Folder for gallery JSON files. $profile is the game or server profile folder.
-	string m_sGalleryFolder = "$profile:WarPhotographer";
-
-
 	// --- Camera handling (owned by Camera) ---
 	//! Seconds to change lens (plan: "Swapping takes about 3 seconds").
 	float m_fLensSwapTime = 3.0;
@@ -121,6 +107,19 @@ class WP_Settings
 	int m_iFrontPageSupporting = 4;
 	//! Newspaper name on the front page.
 	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
+
+	// --- Filing (added by Filing) ---
+	//! Drop rolls with photos on them as pickups when the carrier dies.
+	bool m_bDropRollsOnDeath = true;
+	//! Spawn a roll when a photographer shoots with no roll loaded and no spare. Prototype convenience until
+	//! Loadout hands out rolls; turn off so running out of film means a trip to the press point.
+	bool m_bSpawnRollWhenOutOfFilm = true;
+	//! The press point tops a player's spare (fresh) rolls up to this many.
+	int m_iPressPointFreshRolls = 3;
+	//! Write the gallery to JSON after each filing.
+	bool m_bSaveGallery = true;
+	//! Folder for gallery JSON files. $profile is the game or server profile folder.
+	string m_sGalleryFolder = "$profile:WarPhotographer";
 
 	// --- Loadout (added by Loadout) ---
 	//! Fresh film rolls a press photographer spawns with (on top of the camera).
