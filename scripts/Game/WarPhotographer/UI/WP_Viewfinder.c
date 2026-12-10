@@ -413,22 +413,26 @@ class WP_Viewfinder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_PhotoLookDriver),
-	//! white while it hunts, green once focus locks. Hidden when the photo look is off.
+	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_Autofocus).
+	//! Faint while the focus is held where it was, white while autofocus hunts, green once it locks.
 	protected void DrawFocusPoint(float cx, float cy, float frameH)
 	{
-		if (WP_PhotoLookDriver.GetFocusDistance() < 0)
+		if (!m_Camera)
 			return;
 
 		float s = m_fScale;
-		float half = frameH * 0.5 * WP_PhotoLookDriver.FOCUS_AREA;
+		float half = frameH * 0.5 * WP_Autofocus.FOCUS_AREA;
 		float arm = half * 0.4;
-		int color = COLOR_FOCUS;
+		int color = COLOR_FOCUS_FAINT;
 		float width = 1.5 * s;
-		if (WP_PhotoLookDriver.IsFocusLocked())
+		if (m_Camera.IsFocusLocked())
 		{
 			color = COLOR_GOOD;
 			width = 2 * s;
+		}
+		else if (m_Camera.IsAutofocusing())
+		{
+			color = COLOR_FOCUS;
 		}
 
 		float x0 = cx - half;

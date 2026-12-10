@@ -18,6 +18,9 @@
 //   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
 //   fire mode, hold             change to the next carried lens (about 3 s, can't shoot meanwhile)
 //   zoom in / zoom out (raised) change that value
+//   focus button, hold (raised) autofocus on the centre of the frame; let go and the focus stays there, so you can
+//                               focus on a subject and then reframe (middle mouse / right stick click, action
+//                               WP_CameraFocus from Configs/System/chimeraInputCommon.conf)
 //
 // The film in the camera is a WP_FilmRollComponent item in the photographer's inventory, marked loaded by the Filing
 // module (WP_FilmRollComponent.FindLoadedRoll). The first shot loads a spare on its own (the camera comes loaded);
@@ -77,6 +80,9 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
 	protected string m_sActionShutter;
 
+	[Attribute(defvalue: "WP_CameraFocus", desc: "Input action (raised): hold to autofocus on the centre of the frame; let go to keep that focus", category: "WarPhotographer Input")]
+	protected string m_sActionFocus;
+
 	//! Whoever carries the camera (updated every frame), and whether it is drawn and raised.
 	protected IEntity m_CharacterOwner;
 	protected bool m_bHeld;
@@ -105,6 +111,12 @@ class WP_CameraComponent : ScriptComponent
 	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
 	protected float m_fReadyTime;
 
+	//! Client: where the lens is focused (metres, -1 = not yet), where autofocus is heading, and the focus button.
+	protected float m_fFocusDistance = -1;
+	protected float m_fFocusTarget = -1;
+	protected float m_fNextFocusTraceMs;
+	protected bool m_bFocusHeld;
+
 	//! Client: exposure state (mode, selected value, stops).
 	protected ref WP_ExposureState m_Exposure = new WP_ExposureState();
 
@@ -122,6 +134,9 @@ class WP_CameraComponent : ScriptComponent
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnCameraStateChanged;
 
 	protected static const float VALUE_REPEAT_MS = 180;
+	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
+	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
+	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
 	protected static const float SUPPRESSION_POLL_WINDOW_MS = 250;
 
 	//------------------------------------------------------------------------------------------------
@@ -370,7 +385,10 @@ class WP_CameraComponent : ScriptComponent
 		request.m_fAspect = WP_LensData.FRAME_ASPECT;
 		request.m_eLens = m_eLens;
 		request.m_eExposureMode = GetExposureMode();
-		request.m_fFocusDistance = MeasureFocusDistance(mat);
+		// The lens stays where it was focused (focus, then reframe); a camera never focused yet measures now.
+		request.m_fFocusDistance = m_fFocusDistance;
+		if (request.m_fFocusDistance < 0)
+			request.m_fFocusDistance = MeasureFocusDistance(mat, camera.GetVerticalFOV());
 		request.m_fAperture = GetAperture();
 		request.m_fShutterSpeed = GetShutterSpeed();
 		request.m_iIso = GetIso();
@@ -389,18 +407,85 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Autofocus: distance to whatever sits under the centre of the frame.
-	protected float MeasureFocusDistance(vector mat[4])
+	// Autofocus
+	//------------------------------------------------------------------------------------------------
+	//! Distance to the nearest thing in the focus area of the view (WP_Autofocus).
+	protected float MeasureFocusDistance(vector mat[4], float verticalFov)
 	{
-		TraceParam trace = new TraceParam();
-		trace.Start = mat[3];
-		trace.End = mat[3] + mat[2] * 1000;
-		trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-		trace.LayerMask = EPhysicsLayerPresets.Projectile;
-		trace.Exclude = m_CharacterOwner;
+		array<IEntity> exclude = {GetOwner()};
+		if (m_CharacterOwner)
+			exclude.Insert(m_CharacterOwner);
 
-		float fraction = GetGame().GetWorld().TraceMove(trace, null);
-		return fraction * 1000;
+		return WP_Autofocus.Measure(mat, verticalFov, exclude);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Is autofocus driving the lens right now? While the focus button is held, always on with
+	//! m_bAutofocusNeedsButton off, and once on a camera that has never been focused.
+	bool IsAutofocusing()
+	{
+		if (!m_bFocused)
+			return false;
+
+		return m_bFocusHeld || !WP_Settings.Get().m_bAutofocusNeedsButton || m_fFocusDistance < 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Autofocus has arrived at what is in the focus area (the viewfinder brackets go green).
+	bool IsFocusLocked()
+	{
+		if (!IsAutofocusing() || m_fFocusDistance < 0 || m_fFocusTarget < 0)
+			return false;
+
+		float ratio = Math.Max(m_fFocusDistance, 0.1) / Math.Max(m_fFocusTarget, 0.1);
+		return Math.AbsFloat(Math.Log2(ratio)) < FOCUS_LOCK_TOLERANCE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the lens is focused, in metres; -1 if it has never been focused.
+	float GetFocusDistance()
+	{
+		return m_fFocusDistance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Press or release the focus button. The input does this; the self-test calls it directly.
+	void SetFocusButton(bool held)
+	{
+		m_bFocusHeld = held;
+		m_fNextFocusTraceMs = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client, every frame while raised: trace the focus area every FOCUS_TRACE_INTERVAL_MS and ease the lens there
+	//! in distance ratio (log space), so near and far moves take the same time, like a focus motor.
+	protected void UpdateAutofocus(float timeSlice)
+	{
+		if (!IsAutofocusing())
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (now >= m_fNextFocusTraceMs || m_fFocusTarget < 0)
+		{
+			CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+			if (!view)
+				return;
+
+			vector mat[4];
+			view.GetWorldCameraTransform(mat);
+			m_fFocusTarget = MeasureFocusDistance(mat, view.GetVerticalFOV());
+			m_fNextFocusTraceMs = now + FOCUS_TRACE_INTERVAL_MS;
+		}
+
+		if (m_fFocusDistance < 0)
+		{
+			m_fFocusDistance = m_fFocusTarget;
+			return;
+		}
+
+		float blend = 1 - Math.Pow(2, -timeSlice * WP_Settings.Get().m_fAutofocusRate);
+		float logFocus = Math.Lerp(Math.Log2(Math.Max(m_fFocusDistance, 0.1)), Math.Log2(Math.Max(m_fFocusTarget, 0.1)), blend);
+		m_fFocusDistance = Math.Pow(2, logFocus);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -690,6 +775,8 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
+		input.AddActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
+		input.AddActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
 		m_bInputsHooked = true;
 	}
 
@@ -709,13 +796,28 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
+			input.RemoveActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
 		}
 
 		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
 		GetGame().GetCallqueue().Remove(OnSelectHeld);
 		m_bAdvanceHeld = false;
 		m_bSelectHeld = false;
+		m_bFocusHeld = false;
 		m_bInputsHooked = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFocusDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		SetFocusButton(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnFocusUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		SetFocusButton(false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -885,6 +987,7 @@ class WP_CameraComponent : ScriptComponent
 		m_fLastTickTime = now;
 		UpdateSuppression(timeSlice);
 		UpdateShakeInputs(timeSlice);
+		UpdateAutofocus(timeSlice);
 	}
 
 	//------------------------------------------------------------------------------------------------
