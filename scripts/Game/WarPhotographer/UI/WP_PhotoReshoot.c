@@ -28,6 +28,8 @@ class WP_PhotoReshoot
 	protected ref WP_PhotoLook m_Look;
 	protected int m_iCamera = -1;
 
+	protected static const int EXPOSURE_SYNC_MS = 250;
+
 	//------------------------------------------------------------------------------------------------
 	//! A re-shoot for entry, or null when there should be none: the setting is off, there is no screen, the photo
 	//! already has an image, or the entry has no camera position (an older server).
@@ -124,13 +126,42 @@ class WP_PhotoReshoot
 
 		m_Look = new WP_PhotoLook();
 		m_Look.Apply(camera, m_Params);
+
+		// A second camera has no auto-exposure worth having (the first PC test came out very dark), so borrow the
+		// main view's, as vanilla PIP scopes do (SCR_2DPIPSightsComponent). The photo look's EV shift sits on top.
+		SyncExposure();
+		GetGame().GetCallqueue().CallLater(SyncExposure, EXPOSURE_SYNC_MS, true);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//------------------------------------------------------------------------------------------------
+	protected void SyncExposure()
+	{
+		BaseWorld world = GetGame().GetWorld();
+		if (!world || m_iCamera < 0)
+			return;
+
+		float brightness = world.GetCameraHDRBrightness(world.GetCurrentCameraId());
+		if (brightness > 0)
+			world.SetCameraHDRBrightness(m_iCamera, brightness);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Take the look off the render camera and remove the widget. Safe to call more than once.
 	void Stop()
 	{
+		if (GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().Remove(SyncExposure);
+
+		BaseWorld world;
+		if (GetGame())
+			world = GetGame().GetWorld();
+
+		// Back to automatic exposure, so the camera index is left as we found it.
+		if (world && m_iCamera >= 0)
+			world.SetCameraHDRBrightness(m_iCamera, -1);
+
 		// GetGame() is gone when this runs from the destructor at shutdown; the world and its cameras are too.
 		if (m_Look && GetGame())
 			m_Look.Clear();
