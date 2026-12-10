@@ -2,8 +2,11 @@ SCR_ChimeraCharacter : "{DCB41B3746FDD1BE}Prefabs/Characters/Factions/OPFOR/USSR
  components {
   BaseLoadoutManagerComponent "{520EA1D2DB11821E}" {
    Slots {
-    LoadoutSlotInfo Vest {
+    LoadoutSlotInfo ArmoredVest {
      Prefab "{19F845AA948CAD65}Prefabs/Characters/WarPhotographer/WP_PressVest.et"
+    }
+    LoadoutSlotInfo Vest {
+     Prefab ""
     }
    }
   }

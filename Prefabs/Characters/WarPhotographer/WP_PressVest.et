@@ -1,3 +1,33 @@
-GenericEntity : "{9713FE6DDCC9510D}Prefabs/Characters/Vests/Vest_Lifchik/Vest_Lifchik.et" {
+GameEntity : "{4B57C11AA5161760}Prefabs/Characters/Vests/Vest_PASGT/Vest_PASGT.et" {
  ID "1DE3D6D8BC009B26"
+ components {
+  InventoryItemComponent "{5DF2CE902E1EB161}" {
+   Attributes SCR_ItemAttributeCollection "{5DF2CE902E1EB16A}" {
+    ItemDisplayName UIInfo "{5DF2CE902E1EB170}" {
+     Name "Press Vest"
+     Description "Navy soft body armour with a PRESS patch front and back. Marks you as a journalist, not a combatant."
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{5DF2CE902E1EB17F}" {
+      PreviewWornModel 1
+      PreviewModel ""
+     }
+    }
+   }
+  }
+  BaseLoadoutClothComponent "{5312D798A71DFBB1}" {
+   WornMaterialsOverride {
+    "{0F92B84A4B2A17CA}Assets/Characters/WarPhotographer/PressVest/Data/WP_PressVest.emat"
+   }
+   ItemMaterialsOverride {
+    "{6AB3C0687B923F02}Assets/Characters/WarPhotographer/PressVest/Data/WP_PressVest_item.emat"
+   }
+  }
+  SCR_ItemOutfitFactionComponent "{62A2A6189E89E00A}" {
+   m_OutfitDataHolder SCR_OutfitFactionDataHolder "{62A2A6189DAC0777}" {
+    m_aOutfitFactionData {
+    }
+   }
+  }
+ }
 }
