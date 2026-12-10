@@ -13,7 +13,8 @@ transform, so the picture and the score describe the same instant. It returns th
 image will be made.
 
 1. Hide the viewfinder overlay (`WP_Viewfinder.SetHiddenForCapture`), the game HUD and, with
-   `m_bCaptureHideAllUi` (on by default), every other visible top-level widget in the workspace: the hint box with the
+   `m_bCaptureHideAllUi` (on by default), every other visible top-level widget in the workspace except the world view (a `RenderTargetWidget`;
+   hiding it freezes the presented frame with the UI on it): the hint box with the
    last shot's score, the Game Master editor, other mods' UI. The Game Master editor fades its panels by opacity, so
    its own instant hide (`SCR_MenuEditorComponent.SetVisible(false, true)`) is used as well. Only what the grab hid
    is shown again. The photo look (exposure,

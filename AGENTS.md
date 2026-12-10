@@ -148,7 +148,9 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   BMP header.
 - **`SCR_HUDManagerComponent.SetVisible(false)` doesn't hide everything.** Hints (`SCR_HintManagerComponent`), menus
   such as the Game Master editor and other mods' widgets stay on screen and end up in a screenshot. To clear the screen,
-  hide the visible children of `GetGame().GetWorkspace()` and show only those again (`WP_CaptureService.HideOverlay`).
+  hide the visible children of `GetGame().GetWorkspace()` and show only those again (`WP_CaptureService.HideOverlay`),
+  **except the world view** (the top-level `RenderTargetWidget`): hiding it freezes the presented frame, so the screenshot
+  grabs the last frame with all the UI on it. Hiding the workspace itself crashes the game.
   The Game Master editor fades its panels by opacity, so also call `SCR_MenuEditorComponent.SetVisible(false, true)`.
   A widget hidden this frame can still be in a screenshot taken a few frames later. World frame numbers run faster
   than rendered frames, so wait in ticks and milliseconds too (`m_iCaptureHideMs`).
