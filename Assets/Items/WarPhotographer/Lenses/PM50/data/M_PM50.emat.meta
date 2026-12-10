@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{90D2B5CC07C701BC}Assets/Items/WarPhotographer/Lenses/PM50/data/M_PM50.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

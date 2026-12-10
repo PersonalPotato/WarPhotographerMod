@@ -1,0 +1,66 @@
+MetaFileClass {
+ Name "{AA92A6B220D4A933}Assets/Items/WarPhotographer/Camera_KE100/KE100.xob"
+ Configurations {
+  FBXResourceClass PC {
+   ExportSkinning 1
+   ExportSceneHierarchy 1
+   MaterialAssigns {
+    MaterialAssignClass "{6B14D566B6BFBF5D}" {
+     SourceMaterial "M_KE100"
+     AssignedMaterial "{D7275067D2A4F1A1}Assets/Items/WarPhotographer/Camera_KE100/data/M_KE100.emat"
+    }
+   }
+   MeshParams {
+    MeshParam KE100 {
+    }
+    MeshParam KE100_advance_lever {
+    }
+    MeshParam KE100_back_door {
+    }
+    MeshParam KE100_mirror {
+    }
+    MeshParam KE100_rewind_knob {
+    }
+    MeshParam KE100_shutter_dial {
+    }
+    MeshParam KE100_shutter_release {
+    }
+   }
+   GeometryParams {
+    GeometryParam UCX_KE100_LOD0 {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{536BF67B2052B869}material/metal.gamemat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B14CD749C456D42}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "4.2.23 LTS"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B14CD749C456EC5}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B14CD749C456F57}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B14CD749C456FE7}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B14CD749C45680E}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B14CD749C4568B5}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}
