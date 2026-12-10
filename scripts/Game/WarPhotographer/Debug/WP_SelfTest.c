@@ -394,6 +394,50 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Write every bone's model-space matrix (and the camera's) to $profile:WarPhotographer/<fileName>, for building
+	//! animations off the in-game pose (tools/anim). Only with -wpSelfTestPose.
+	protected void DumpPose(IEntity character, string fileName)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!character || !System.IsCLIParam("wpSelfTestPose"))
+			return;
+
+		FileHandle file = FileIO.OpenFile("$profile:WarPhotographer/" + fileName, FileMode.WRITE);
+		if (!file)
+			return;
+
+		Animation anim = character.GetAnimation();
+		array<string> names = {};
+		anim.GetBoneNames(names);
+		foreach (string name : names)
+		{
+			vector m[4];
+			if (anim.GetBoneMatrix(anim.GetBoneIndex(name), m))
+				file.WriteLine(string.Format("%1 %2 %3 %4 %5", name, FormatVec(m[0]), FormatVec(m[1]), FormatVec(m[2]), FormatVec(m[3])));
+		}
+
+		if (camera)
+		{
+			vector world[4];
+			character.GetWorldTransform(world);
+			vector cam[4];
+			camera.GetOwner().GetWorldTransform(cam);
+			vector local[4];
+			Math3D.MatrixInvMultiply4(world, cam, local);
+			file.WriteLine(string.Format("@Camera %1 %2 %3 %4", FormatVec(local[0]), FormatVec(local[1]), FormatVec(local[2]), FormatVec(local[3])));
+		}
+
+		file.Close();
+		Print("[WarPhotographer] SELFTEST pose dumped to " + fileName, LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string FormatVec(vector v)
+	{
+		return string.Format("%1 %2 %3", v[0].ToString(), v[1].ToString(), v[2].ToString());
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The camera is a sidearm: draw it, check it counts as held, then aim down sights and check it is raised.
 	protected void Step4b_RaiseCamera()
 	{
@@ -418,6 +462,7 @@ class WP_SelfTest
 		WP_CameraComponent camera = FindCamera();
 		Check(camera && camera.IsHeld(), "camera counts as held once drawn");
 		PrintHold(m_Photographer, "drawn");
+		DumpPose(m_Photographer, "pose_drawn.txt");
 		GetController().SetInThirdPersonView(true);
 		GetGame().GetCallqueue().CallLater(Step4c1_ThirdPersonShot, 1500);
 	}
@@ -453,6 +498,7 @@ class WP_SelfTest
 		WP_CameraComponent camera = FindCamera();
 		Check(camera && camera.IsRaised(), "aiming down sights raises the camera to the eye");
 		PrintHold(m_Photographer, "aiming");
+		DumpPose(m_Photographer, "pose_aiming.txt");
 		if (camera)
 			Print(string.Format("[WarPhotographer] SELFTEST raised: lens %1, lens FOV %2, camera FOV %3", WP_LensData.GetName(camera.GetLens()), camera.GetLensFov(), GetGame().GetCameraManager().CurrentCamera().GetVerticalFOV()), LogLevel.NORMAL);
 		SightsComponent sights = GetController().GetWeaponManagerComponent().GetCurrentSights();
