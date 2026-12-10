@@ -256,6 +256,9 @@ class WP_SelfTest
 		// Exposure modes and the mode button (Camera)
 		m_iFailures += WP_ExposureTests.Run();
 
+		// Image formats and the server's upload rules (Capture)
+		m_iFailures += WP_ImageTests.Run(m_iPlayerId);
+
 		Step4a_PoseModels();
 	}
 
