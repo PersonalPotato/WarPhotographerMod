@@ -24,7 +24,8 @@ enum WP_EExposureMode
 {
 	AUTO,
 	SHUTTER_PRIORITY,
-	MANUAL
+	MANUAL,
+	APERTURE_PRIORITY	//!< player sets the aperture, the camera picks the shutter speed
 }
 
 //! Kinds of events the server-side event buffer records.

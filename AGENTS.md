@@ -5,7 +5,8 @@ the rest), in a cloud session or on the PC. `CLAUDE.md` points here, so there is
 
 The repo is an Arma Reforger mod written in Enforce Script (Enfusion engine). Start with
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout, the shutter flow and the front page flow. Module
-docs: [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md), [CAPTURE](docs/CAPTURE.md).
+docs: [CAMERA](docs/CAMERA.md), [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md),
+[CAPTURE](docs/CAPTURE.md).
 
 Several agents work on this mod at the same time. Most of these rules exist to keep them out of each other's way.
 

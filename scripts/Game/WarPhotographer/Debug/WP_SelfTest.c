@@ -253,6 +253,9 @@ class WP_SelfTest
 		if (m_Subject)
 			m_iFailures += WP_ScorerTests.Run(m_Subject);
 
+		// Exposure modes and the mode button (Camera)
+		m_iFailures += WP_ExposureTests.Run();
+
 		Step4a_PoseModels();
 	}
 
