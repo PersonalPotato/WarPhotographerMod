@@ -136,7 +136,9 @@ class WP_ScorerTests
 		// Better retake: the subject is running (more Moment), and the first shot loses its score
 		WP_Snapshot better = MakeSnapshot(subject, t + 2000);
 		better.m_aSubjects[0].m_fSpeed = 4;
+		// 1/2000 to freeze the runner, opened up to f/2.8 so the exposure stays correct (EV 14)
 		better.m_Request.m_fShutterSpeed = 0.0005;
+		better.m_Request.m_fAperture = 2.8;
 		WP_PhotoRecord betterRec = ScoreIt(better, TEST_PHOTOGRAPHER);
 		Check(!betterRec.m_bRepeat && betterRec.m_fTotal > 40, string.Format("better retake keeps its score (%1)", betterRec.m_fTotal));
 		Check(first.m_bRepeat && first.m_fTotal < 1, string.Format("beaten first shot loses its score (%1: %2)", first.m_fTotal, first.m_sScoreNotes));
