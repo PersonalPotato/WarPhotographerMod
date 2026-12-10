@@ -1,0 +1,85 @@
+# Asset pipeline: Blender to Workbench
+
+How a model, texture or animation gets from Blender into the mod with as few Workbench round trips as possible. Three
+tools do the work:
+
+| Tool | Runs where | What it does |
+|---|---|---|
+| `tools/blender/wp_asset_check.py` | Blender, or the `bpy` module (CI, cloud) | Checks a model, fixes colliders, exports the FBX with the mod's settings |
+| `tools/check_assets.py` | Any Python 3.8+ (CI, cloud, PC) | Checks `.meta` files, built files and GUID references; fixes references |
+| `tools/ingest.ps1` | Simon's PC (Workbench) | Registers and builds everything in the right order, then checks the result |
+
+The **Asset check** GitHub Action runs the first two on every PR, so most problems show up before anyone opens
+Workbench.
+
+## Checklist for a new model
+
+Before you open the PR:
+
+1. **Names.** Visual meshes end in `_LOD0`, `_LOD1`, ... Colliders are `UBX_`, `UCX_`, `USP_`, `UCS_`, `UCL_` or `UTM_`
+   and each has a custom property `usage` with its layer preset (items use `ItemFireView`).
+2. **Bones.** Bones that script drives keep the names the script expects (`i_advance_lever_WPCamera` for the film
+   advance lever, see `Camera/WP_AdvanceLever.c`). No leaf bones. At most 4 bone weights per vertex. Every moving part
+   is skinned 100% to its bone.
+3. **No animation in the model FBX.** An FBX with animation takes imports as an empty model, with no error. Part
+   animations go in separate `.anm` files.
+4. **Colliders.** Convex hulls must be closed, convex and clean. Run the check (step 6) and let it rebuild them if
+   it complains.
+5. **Materials.** Each material slot has an `.emat` with the same name next to the FBX or in its `data/` folder.
+   Textures follow Enfusion suffixes (`_BCR`, `_NMO`, ...). Reference textures by path for now; `ingest.ps1` adds the
+   GUIDs once they're registered.
+6. **Check and export** (Blender 4.2 or later, no add-ons needed):
+   ```
+   blender -b MyModel.blend --factory-startup -P tools/blender/wp_asset_check.py -- --rebuild-colliders --require-bones i_advance_lever_WPCamera --export Assets/Items/WarPhotographer/MyModel/MyModel.fbx --save MyModel.blend
+   ```
+   It exports only if there are no errors. To check an FBX someone else made: `-- --fbx path/to/Model.fbx`. Without
+   Blender: `pip install bpy` (Python 3.13), then `python tools/blender/wp_asset_check.py --fbx path/to/Model.fbx`.
+7. **Say what's missing.** A PR from outside Workbench has no `.meta`, `.xob` or `.edds` files yet. That's fine: the
+   Asset check fails on them until someone runs `ingest.ps1`, so say in the PR that it needs importing.
+
+## Importing on the PC
+
+Close Workbench, then from the checkout or worktree:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\ingest.ps1 Assets\Items\WarPhotographer\Camera_KE100 Assets\Items\WarPhotographer\Lenses
+```
+
+It finds Workbench, the game's addons folder, Python and Blender itself (pass `-Workbench`, `-GameAddons`, `-Python`,
+`-Blender` if it can't). Then it:
+
+1. runs the checks above (stops on FBX errors unless `-Force`);
+2. registers and builds the textures, re-running Workbench for any whose `.edds` didn't appear;
+3. rewrites path-only texture references in the `.emat` files with the new GUIDs (`check_assets.py --fix-refs`);
+4. registers and builds materials, then models, animations and everything else, re-running the same way;
+5. checks that every `.xob` has geometry, that the Workbench log has no `Collider is not valid`, and that
+   `check_assets.py` passes, then lists the files to commit.
+
+A brand-new FBX still asks "as Model / as Animation" once in Workbench. Answer it and the run carries on.
+
+Commit everything it lists: the `.meta`, `.xob`, `.edds` and `.anm` files with their sources. Without the `.meta`
+files every checkout gets new GUIDs and every reference breaks.
+
+## Checking resources from anywhere
+
+```
+python tools/check_assets.py                  # errors: missing .meta, missing platforms, not imported, bad refs
+python tools/check_assets.py --fix-refs       # put GUIDs into path-only references to our own files
+python tools/check_assets.py --fix-platforms  # add missing platforms to simple .meta files (prefabs, configs, emats)
+```
+
+## Why each check exists (PR 19)
+
+- **Empty model, no error:** the camera FBX had animation takes. The export now always uses `bake_anim=False`, and
+  `ingest.ps1` flags an `.xob` under 1 KB.
+- **`Collider is not valid`:** three convex hulls were rejected although Blender called them closed and convex. Enfusion
+  doesn't document its rules. The check fails sliver triangles, tiny faces, short edges and open or non-convex hulls,
+  and warns about neighbouring faces that bend by less than 2 degrees. `--rebuild-colliders` rebuilds a hull from 64
+  points or fewer, losing no more than 4% of its volume. Workbench's verdict is the real test, so `ingest.ps1` reads it
+  from the log.
+- **Camera renders black:** the `.emat` referenced its textures by path, with no GUID. `check_assets.py` fails that,
+  and `--fix-refs` repairs it once the textures are registered.
+- **No `.meta` files in the PR:** each checkout re-imported with new GUIDs. `check_assets.py` fails a resource with no
+  `.meta`, or a source with no built file.
+- **One new file per Workbench run:** `WP_RegisterResourcesPlugin` now registers every file first and builds them all
+  in one pass. `ingest.ps1` still re-runs for anything left over.

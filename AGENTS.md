@@ -140,6 +140,11 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   [Arma-Reforger-Script-Diff](https://github.com/BohemiaInteractive/Arma-Reforger-Script-Diff) (clone shallow). For
   new resources of your own, register them in Workbench (or with `WP_RegisterResourcesPlugin` from the command line)
   so the `.meta` and GUID are real.
+- **Art goes through the asset pipeline** ([docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md)). Run
+  `tools/blender/wp_asset_check.py` on a model before you push it and `tools/check_assets.py` before every PR that
+  touches resources; the Asset check workflow runs both. On the PC, import with `tools/ingest.ps1`, not by hand. An
+  FBX with animation takes imports as an empty model with no error, and an `.emat` that names a texture by path
+  without its `{GUID}` renders black.
 - **Every `.meta` lists all six platform configurations**: PC, XBOX_ONE, XBOX_SERIES, PS4, PS5, HEADLESS. A PC-only
   `.meta` breaks the mod on console and dedicated servers.
 - **`System.MakeScreenshot` always appends `.bmp`.** Pass the path without an extension (`.../raw` writes

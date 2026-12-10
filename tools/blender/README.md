@@ -12,12 +12,12 @@ Notes learned the hard way:
 - Blender coordinates: Z up, lens along +Y. The FBX export uses forward -Z, up Y, which lands as Enfusion Y up, lens +Z.
 - `advance_lever_LOD0` is a separate mesh with its origin on the pivot (the shutter-dial axis) so it can be animated later. It needs a bone before an animation can drive it.
 
-## Importing without the Workbench UI
+## Checking, exporting and importing
 
-`scripts/WorkbenchGame/WarPhotographer/WP_RegisterResourcesPlugin.c` registers new files and rebuilds registered ones:
+The full pipeline, with a checklist for new models, is in [docs/ASSET_PIPELINE.md](../../docs/ASSET_PIPELINE.md):
 
-```
-ArmaReforgerWorkbenchSteamDiag.exe -gproj <addon.gproj> -addonsDir "<Arma Reforger>/addons" -wbModule=ResourceManager -plugin=WP_RegisterResourcesPlugin -wpFiles="<abs path>;<abs path>"
-```
-
-A brand-new FBX pops one "as Model / as Animation" question the first time. Rebuilds don't.
+- `wp_asset_check.py` checks a .blend or FBX (LOD names, animation takes, colliders, bones, materials), can rebuild bad
+  convex colliders, and exports with the settings above.
+- `tools/check_assets.py` checks `.meta` files, built files and GUID references from any Python.
+- `tools/ingest.ps1` registers and builds everything in Workbench in the right order (it drives
+  `scripts/WorkbenchGame/WarPhotographer/WP_RegisterResourcesPlugin.c`).

@@ -1,15 +1,23 @@
 // War Photographer: dev tool. Registers new resource files and rebuilds already-registered ones from the command
-// line, so FBX models, materials and prefabs can be imported without the Workbench UI.
+// line, so FBX models, textures, materials and prefabs can be imported without the Workbench UI.
+// tools/ingest.ps1 drives it; see docs/ASSET_PIPELINE.md.
 // A brand-new FBX still pops one "as Model / as Animation" question; answer it once.
 //
 // Usage:
 //   ArmaReforgerWorkbenchSteamDiag.exe -gproj <addon.gproj> -addonsDir <game addons> -wbModule=ResourceManager
 //     -plugin=WP_RegisterResourcesPlugin -wpFiles="C:/abs/a.emat;C:/abs/b.fbx"
 // Exits Workbench when done (exit code 0 = all registered, 1 = something failed).
+//
+// Every new file is registered first without building, then all of them are built in one pass, the way Bohemia's own
+// RegisterResource handler does it (WorkbenchGameCommon/ResourceInfo.c). Registering with "build" on started an
+// asynchronous build for the first file only before the plugin exited, so each run used to build one new file.
+// Each line it prints starts with "[WarPhotographer] WPREG" so tools/ingest.ps1 can read the result from the log.
 
 [WorkbenchPluginAttribute("WP Register Resources", "Register and build resource files given on the command line", "", "", {"ResourceManager"})]
 class WP_RegisterResourcesPlugin : WorkbenchPlugin
 {
+	protected static const int WAIT_MS = 30000;
+
 	//------------------------------------------------------------------------------------------------
 	override void RunCommandline()
 	{
@@ -17,7 +25,7 @@ class WP_RegisterResourcesPlugin : WorkbenchPlugin
 		string fileList;
 		if (!rm.GetCmdLine("-wpFiles", fileList))
 		{
-			Print("[WarPhotographer] -wpFiles missing", LogLevel.ERROR);
+			Print("[WarPhotographer] WPREG FAIL -wpFiles missing", LogLevel.ERROR);
 			Workbench.Exit(1);
 			return;
 		}
@@ -25,39 +33,55 @@ class WP_RegisterResourcesPlugin : WorkbenchPlugin
 		array<string> files = {};
 		fileList.Split(";", files, true);
 
+		// 1. Register the new files, without building yet.
 		int failed;
-		array<string> rebuild = {};
+		array<string> build = {};
 		foreach (string file : files)
 		{
 			MetaFile meta = rm.GetMetaFile(file);
-			if (meta)
+			if (!meta)
 			{
-				meta.Release();
-				rebuild.Insert(file);
-				continue;
-			}
+				if (!rm.RegisterResourceFile(file, false))
+				{
+					Print("[WarPhotographer] WPREG FAIL register " + file, LogLevel.ERROR);
+					failed++;
+					continue;
+				}
 
-			bool ok = rm.RegisterResourceFile(file, true);
-			if (ok)
-			{
-				Print("[WarPhotographer] Registered " + file, LogLevel.NORMAL);
+				rm.WaitForFile(file, WAIT_MS);
+				meta = rm.GetMetaFile(file);
+				if (!meta)
+				{
+					Print("[WarPhotographer] WPREG FAIL no meta after register " + file, LogLevel.ERROR);
+					failed++;
+					continue;
+				}
+
+				Print("[WarPhotographer] WPREG NEW " + meta.GetResourceID() + " " + file, LogLevel.NORMAL);
 			}
 			else
 			{
-				Print("[WarPhotographer] Failed to register " + file, LogLevel.ERROR);
-				failed++;
+				Print("[WarPhotographer] WPREG KNOWN " + meta.GetResourceID() + " " + file, LogLevel.NORMAL);
 			}
+
+			meta.Release();
+			build.Insert(file);
 		}
 
-		if (!rebuild.IsEmpty())
+		// 2. Build them all in one pass, then wait until the resource database has every one.
+		if (!build.IsEmpty())
 		{
-			rm.RebuildResourceFiles(rebuild, "PC");
-			foreach (string rebuilt : rebuild)
+			rm.RebuildResourceFiles(build, "PC");
+			foreach (string built : build)
 			{
-				Print("[WarPhotographer] Rebuilt " + rebuilt, LogLevel.NORMAL);
+				if (rm.WaitForFile(built, WAIT_MS))
+					Print("[WarPhotographer] WPREG BUILT " + built, LogLevel.NORMAL);
+				else
+					Print("[WarPhotographer] WPREG TIMEOUT " + built, LogLevel.WARNING);
 			}
 		}
 
+		Print(string.Format("[WarPhotographer] WPREG DONE %1 files, %2 failed", files.Count(), failed), LogLevel.NORMAL);
 		if (failed > 0)
 			Workbench.Exit(1);
 		else
