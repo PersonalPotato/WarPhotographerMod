@@ -66,6 +66,25 @@ class WP_Settings
 	//! Suppression lost per second.
 	float m_fSuppressionDecay = 0.4;
 
+	// --- Viewfinder and front page (owned by UI) ---
+	//! Faint rule-of-thirds grid on the focusing screen.
+	bool m_bViewfinderGrid = false;
+	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
+	int m_iViewfinderBlackoutMs = 110;
+	//! Frame counter blinks at or below this many frames left.
+	int m_iViewfinderLowFrames = 3;
+	//! Light meter scale: full needle deflection, in stops either side of correct.
+	float m_fMeterRangeEv = 2.0;
+	//! Readings within this many stops light the correct-exposure notch.
+	float m_fMeterCorrectBandEv = 0.5;
+	//! Needle spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little, like a real needle.
+	float m_fMeterNeedleStiffness = 90;
+	float m_fMeterNeedleDamping = 14;
+	//! Supporting photos on the front page, besides the lead.
+	int m_iFrontPageSupporting = 4;
+	//! Newspaper name on the front page.
+	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

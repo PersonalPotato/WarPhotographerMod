@@ -81,6 +81,8 @@ GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
    m_vEquipmentSlotOffset 0 -0.04 0
    m_fClothesOffsetStrength 0.4
   }
+  WP_ViewfinderComponent "{6B2F4A9C1E7D3058}" {
+  }
   BaseLoadoutClothComponent "{5D0CB09DD1352E5B}" {
    AreaType LoadoutBinocularsArea "{5D0CB09DD1352E59}" {
    }
