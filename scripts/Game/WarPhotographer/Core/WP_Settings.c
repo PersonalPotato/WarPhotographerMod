@@ -158,7 +158,7 @@ class WP_Settings
 	float m_fViewfinderTrackRate = 14;
 	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
 	//! when the picture is blown out.
-	float m_fViewfinderOutline = 2.0;
+	float m_fViewfinderOutline = 1.5;
 	//! Solid black strips above and below the image for the top bar and the exposure scale, in 1080p pixels. The
 	//! image keeps its 3:2 shape and shrinks to fit (about 87% of the rendered height at 1080p, like the coverage
 	//! of a real finder).

@@ -12,8 +12,8 @@ the stock binocular optics HUD is hidden for that time.
   adjust input changes is underlined; values the camera sets itself are dimmer. Status left of the counter: `FILM`
   (changing roll), `LENS` (changing lens), `ADV` (film not wound on).
 - **Brackets and AF square:** large corner brackets mark the middle of the frame (`m_fViewfinderBracketWidth/Height`).
-  The small square is the autofocus area (`WP_Autofocus.FOCUS_AREA`): faint while the focus is held, white while
-  autofocus hunts, green once it locks. While the camera holds focus on a subject (`WP_CameraComponent.GetFocusSubject`)
+  The small square is the autofocus area (`WP_Autofocus.FOCUS_AREA`): white, green once
+  autofocus locks. While the camera holds focus on a subject (`WP_CameraComponent.GetFocusSubject`)
   the square sits on that subject on screen and eases back to the centre when the lock ends or the subject leaves the
   frame (`m_bViewfinderTrackSubject`, `m_fViewfinderTrackRate`).
 - **Exposure scale** (black strip under the image): `-3 .. +3` stops (`m_fMeterRangeEv`), marker under the reading, green within

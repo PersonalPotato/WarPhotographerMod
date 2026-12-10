@@ -23,12 +23,11 @@ class WP_Viewfinder
 
 	// Colours (ARGB)
 	protected static const int COLOR_MASK = 0xFF040404;
-	protected static const int COLOR_LINE = 0xF2FFFFFF;
+	protected static const int COLOR_LINE = 0xFFFFFFFF;
 	protected static const int COLOR_TEXT = 0xFFFFFFFF;
 	protected static const int COLOR_TEXT_DIM = 0x8CFFFFFF;
-	protected static const int COLOR_FAINT = 0x59FFFFFF;
 	protected static const int COLOR_GRID = 0x30FFFFFF;
-	protected static const int COLOR_GOOD = 0xFF79D279;
+	protected static const int COLOR_GOOD = 0xFF3CE05A;
 	protected static const int COLOR_WARN = 0xFFFF5A3C;
 	//! Dark edge under every line and text. Opaque on purpose: the photo look's exposure shift also reaches the UI
 	//! overlay (PC test, 10 Dec 2026), and only a fully opaque black stays black once it is brightened.
@@ -439,7 +438,7 @@ class WP_Viewfinder
 		float halfW = frameW * settings.m_fViewfinderBracketWidth * 0.5;
 		float halfH = frameH * settings.m_fViewfinderBracketHeight * 0.5;
 		float arm = Math.Min(halfW, halfH) * 0.25;
-		float width = 2 * s;
+		float width = 3 * s;
 
 		float x0 = cx - halfW;
 		float x1 = cx + halfW;
@@ -453,7 +452,7 @@ class WP_Viewfinder
 
 	//------------------------------------------------------------------------------------------------
 	//! Autofocus square, the size of the area the camera focuses on (WP_Autofocus.FOCUS_AREA).
-	//! Faint while the focus is held where it was, white while autofocus hunts, green once it locks.
+	//! White, green once autofocus locks.
 	//! While the camera holds focus on a subject, the square sits on that subject on screen.
 	protected void DrawFocusPoint(float dt)
 	{
@@ -486,17 +485,13 @@ class WP_Viewfinder
 			m_fAfY = Math.Lerp(m_fAfY, targetY, blend);
 		}
 
-		int color = COLOR_FAINT;
-		float width = 1.5 * s;
-		if (m_Camera.IsFocusLocked())
+		// White, green once focus locks (Simon, 10 Dec 2026)
+		int color = COLOR_LINE;
+		float width = 2.5 * s;
+		if (m_Camera.IsFocusLocked() || m_Camera.GetFocusSubject())
 		{
 			color = COLOR_GOOD;
-			width = 2.5 * s;
-		}
-		else if (m_Camera.IsAutofocusing())
-		{
-			color = COLOR_LINE;
-			width = 2 * s;
+			width = 3 * s;
 		}
 
 		AddLine({m_fAfX - half, m_fAfY - half, m_fAfX + half, m_fAfY - half, m_fAfX + half, m_fAfY + half, m_fAfX - half, m_fAfY + half}, color, width, true);
