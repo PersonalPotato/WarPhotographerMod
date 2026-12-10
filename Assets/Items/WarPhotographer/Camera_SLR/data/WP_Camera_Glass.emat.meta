@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{4B01028C7F9BC3CA}Assets/Items/WarPhotographer/Camera_SLR/data/WP_Camera_Glass.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}
