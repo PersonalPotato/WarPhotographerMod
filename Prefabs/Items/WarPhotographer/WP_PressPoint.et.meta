@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{4B54A4B6DD1BF16B}Prefabs/Items/WarPhotographer/WP_PressPoint.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+ }
+}

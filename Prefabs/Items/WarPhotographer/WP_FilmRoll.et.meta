@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{7A3C51E28F04B9D6}Prefabs/Items/WarPhotographer/WP_FilmRoll.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+ }
+}

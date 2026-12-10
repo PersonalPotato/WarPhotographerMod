@@ -85,6 +85,19 @@ class WP_Settings
 	//! Newspaper name on the front page.
 	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
 
+	// --- Filing (added by Filing) ---
+	//! Drop rolls with photos on them as pickups when the carrier dies.
+	bool m_bDropRollsOnDeath = true;
+	//! Spawn a roll when a photographer shoots with no roll loaded and no spare. Prototype convenience until
+	//! Loadout hands out rolls; turn off so running out of film means a trip to the press point.
+	bool m_bSpawnRollWhenOutOfFilm = true;
+	//! The press point tops a player's spare (fresh) rolls up to this many.
+	int m_iPressPointFreshRolls = 3;
+	//! Write the gallery to JSON after each filing.
+	bool m_bSaveGallery = true;
+	//! Folder for gallery JSON files. $profile is the game or server profile folder.
+	string m_sGalleryFolder = "$profile:WarPhotographer";
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{
