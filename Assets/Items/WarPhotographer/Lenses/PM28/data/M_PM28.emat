@@ -1,0 +1,4 @@
+MatPBRBasic : "{AD04B939A2C3F083}Assets/_BaseMaterials/Equipment_MatPBRBasic.emat" {
+ BCRMap "{98E1A00937F78C0C}Assets/Items/WarPhotographer/Lenses/PM28/data/PM28_BCR.edds"
+ NMOMap "{A0391B9BEE80DE92}Assets/Items/WarPhotographer/Lenses/PM28/data/PM28_NMO.edds"
+}

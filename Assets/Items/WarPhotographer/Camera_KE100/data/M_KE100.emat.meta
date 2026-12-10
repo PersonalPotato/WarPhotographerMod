@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{D7275067D2A4F1A1}Assets/Items/WarPhotographer/Camera_KE100/data/M_KE100.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}
