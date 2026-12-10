@@ -30,6 +30,8 @@ class WP_Viewfinder
 	protected static const int COLOR_GRID = 0x30FFFFFF;
 	protected static const int COLOR_GOOD = 0xFF79D279;
 	protected static const int COLOR_WARN = 0xFFFF5A3C;
+	//! Dark edge under every line and text so the overlay reads on a blown-out picture.
+	protected static const int COLOR_OUTLINE = 0xC0000000;
 
 	protected static ref WP_Viewfinder s_Instance;
 
@@ -388,6 +390,11 @@ class WP_Viewfinder
 		float inset = 3 * s;
 		AddLine({m_fFrameX0 + inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY1 - inset, m_fFrameX0 + inset, m_fFrameY1 - inset}, COLOR_LINE, 2 * s, true);
 
+		// Dark bands behind the top bar and the exposure scale, so the readouts stay readable whatever the exposure
+		int band = WP_Settings.Get().m_iViewfinderBandColor;
+		AddRect(m_fFrameX0 + inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY0 + 96 * s, band);
+		AddRect(m_fFrameX0 + inset, m_fFrameY1 - 124 * s, m_fFrameX1 - inset, m_fFrameY1 - inset, band);
+
 		DrawGrid();
 		DrawBrackets();
 		DrawFocusPoint(dt);
@@ -705,6 +712,8 @@ class WP_Viewfinder
 		cmd.m_iColor = color;
 		cmd.m_Vertices = vertices;
 		cmd.m_fWidth = width;
+		cmd.m_fOutlineWidth = WP_Settings.Get().m_fViewfinderOutline * m_fScale;
+		cmd.m_iOutlineColor = COLOR_OUTLINE;
 		cmd.m_bShouldEnclose = closed;
 		m_aCommands.Insert(cmd);
 	}
@@ -718,6 +727,16 @@ class WP_Viewfinder
 	//------------------------------------------------------------------------------------------------
 	protected void AddText(string text, float x, float y, float size, int color)
 	{
+		// Dark copy underneath, offset a little, as a drop shadow (TextDrawCommand has no outline of its own)
+		float offset = Math.Max(1, WP_Settings.Get().m_fViewfinderOutline * m_fScale);
+		TextDrawCommand shadow = new TextDrawCommand();
+		shadow.m_iColor = COLOR_OUTLINE;
+		shadow.m_sText = text;
+		shadow.m_Position = Vector(x + offset, y + offset, 0);
+		shadow.m_fSize = size;
+		shadow.m_iFontPropertiesId = -1;
+		m_aCommands.Insert(shadow);
+
 		TextDrawCommand cmd = new TextDrawCommand();
 		cmd.m_iColor = color;
 		cmd.m_sText = text;

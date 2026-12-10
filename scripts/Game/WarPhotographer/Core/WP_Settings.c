@@ -156,6 +156,11 @@ class WP_Settings
 	bool m_bViewfinderTrackSubject = true;
 	//! How fast the autofocus square eases to its target; higher = snappier.
 	float m_fViewfinderTrackRate = 14;
+	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
+	//! when the picture is blown out.
+	float m_fViewfinderOutline = 2.0;
+	//! Translucent dark bands behind the top bar and the exposure scale (ARGB; alpha 0 = no bands).
+	int m_iViewfinderBandColor = 0x8C000000;
 	//! Exposure scale: stops either side of correct (whole stops; the scale is labelled -3 .. +3 at 3).
 	float m_fMeterRangeEv = 3.0;
 	//! Readings within this many stops turn the scale marker green.
