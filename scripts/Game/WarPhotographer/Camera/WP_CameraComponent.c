@@ -453,7 +453,9 @@ class WP_CameraComponent : ScriptComponent
 		GetOnCameraStateChanged().Invoke(this);
 
 		// The real image, taken this frame on this machine (Capture). Optional: the shot scores either way.
-		WP_CaptureService.Get().Capture(request.m_bPortrait);
+		int shotId = WP_CaptureService.Get().Capture(request.m_bPortrait);
+		if (shotId > 0)
+			request.m_iClientShotId = shotId;
 
 		controller.WP_SendShutter(request);
 	}

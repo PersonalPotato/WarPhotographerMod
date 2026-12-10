@@ -51,6 +51,9 @@ class WP_PhotoRecord
 	// Orientation (added by Camera)
 	bool m_bPortrait;				//!< taken with the camera on its side: a 2:3 frame instead of 3:2
 
+	// Real image (added by Capture)
+	int m_iClientShotId;			//!< the photographer's capture id: their image file for this photo, 0 if none
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
