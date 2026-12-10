@@ -13,6 +13,7 @@ All script lives under `scripts/Game/WarPhotographer/`, one folder per module. E
 | Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
 | UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
 | GameMode | `GameMode/` | Round-level server logic: `WP_FrontPageDesk` sends the front page to every player at round end and collects their votes | UI (page data), Filing (gallery), Network |
+| Debug | `Debug/` | `WP_SelfTest`, the automated in-game smoke test (diag builds and `-wpSelfTest` only) | calls each module's own test file |
 
 Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
@@ -33,9 +34,11 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
 ## Rules for parallel work
 
+The full rules for agents (git, the shared PC checkout, testing, Enforce Script gotchas) are in [AGENTS.md](../AGENTS.md).
+
 - Stay inside your module's folder. If you need a change in another module, keep it to a small, named API addition and say so in the PR.
 - `Core/WP_Types.c` and `Core/WP_PhotoRecord.c` are shared: add fields and enum values at the end, don't rename or reorder.
-- Use `modded class` only in `Network/` (and later in a game-mode layer), and keep each modded class thin.
+- Keep each `modded class` thin and in the module that owns the behaviour (today Network, Snapshot, Loadout and Debug).
 - Tunables go in `WP_Settings`, not as literals in module code.
 - Singletons reset themselves when the world changes, because statics survive between Workbench play sessions.
 
