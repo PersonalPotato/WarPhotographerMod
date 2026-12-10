@@ -11,7 +11,9 @@
 //   MenuSelect            vote for the highlighted photo (sent to the server; GetOnVote() also fires locally)
 //   MenuBack              close the page
 //
-// No thumbnails yet: each photo is a captioned placeholder frame (WP_PhotoThumbnail) until image capture lands.
+// Pictures come from WP_PhotoThumbnail: the captured image when this machine has it, otherwise a captioned
+// placeholder. The lead photo with no image is re-shot live from where it was taken (WP_PhotoReshoot), and the page
+// rebuilds in place when an image for one of its photos arrives.
 
 void WP_FrontPageVote(int photoId);
 typedef func WP_FrontPageVote;
@@ -44,6 +46,8 @@ class WP_FrontPageUI
 	protected int m_iFocused;
 	protected int m_iVotedPhotoId = -1;
 	protected bool m_bListening;
+	protected bool m_bWatchingImages;
+	protected ref WP_PhotoReshoot m_Reshoot;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_FrontPageUI Get()
@@ -143,6 +147,13 @@ class WP_FrontPageUI
 	//------------------------------------------------------------------------------------------------
 	protected void Show(WP_FrontPage page)
 	{
+		Build(page, 0, -1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Build the page with the given photo focused and vote marked (Rebuild keeps them).
+	protected void Build(WP_FrontPage page, int focused, int votedPhotoId)
+	{
 		Close();
 
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
@@ -151,8 +162,8 @@ class WP_FrontPageUI
 
 		m_Page = page;
 		m_Page.GetEntries(m_aEntries);
-		m_iFocused = 0;
-		m_iVotedPhotoId = -1;
+		m_iFocused = focused;
+		m_iVotedPhotoId = votedPhotoId;
 
 		m_wRoot = workspace.CreateWidgetInWorkspace(WidgetType.FrameWidgetTypeID, 0, 0, 100, 100, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), SORT_ORDER);
 		if (!m_wRoot)
@@ -220,8 +231,51 @@ class WP_FrontPageUI
 		WP_UIHelper.Place(m_wHint, x, paperH - footerH - pad * 0.2, contentW, footerH);
 		UpdateHint();
 
+		if (!m_aHighlights.IsIndexValid(m_iFocused))
+			m_iFocused = 0;
+
 		RefreshSelection();
 		StartListening();
+		WatchImages(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Same page again, keeping focus and vote: a photo on it just got its image.
+	protected void Rebuild()
+	{
+		if (!m_Page || !m_wRoot)
+			return;
+
+		Build(m_Page, m_iFocused, m_iVotedPhotoId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void WatchImages(bool watch)
+	{
+		if (watch == m_bWatchingImages)
+			return;
+
+		if (watch)
+			WP_PhotoThumbnail.GetOnRegistered().Insert(OnPhotoRegistered);
+		else
+			WP_PhotoThumbnail.GetOnRegistered().Remove(OnPhotoRegistered);
+
+		m_bWatchingImages = watch;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPhotoRegistered(int photoId, string path)
+	{
+		foreach (WP_FrontPageEntry entry : m_aEntries)
+		{
+			if (entry.m_iPhotoId == photoId)
+			{
+				// Not from inside the invoker: the rebuild unsubscribes from it.
+				GetGame().GetCallqueue().Remove(Rebuild);
+				GetGame().GetCallqueue().CallLater(Rebuild, 0);
+				return;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -289,8 +343,16 @@ class WP_FrontPageUI
 		if (lead)
 			labelSize = 20 * k;
 
-		// The picture, or a placeholder with the subject until image capture lands (WP_PhotoThumbnail)
-		FrameWidget photo = WP_PhotoThumbnail.Create(paper, entry.m_iPhotoId, entry.m_sSubject, x, y, w, h, labelSize * 1.2);
+		// The picture: the captured image, or a captioned placeholder (WP_PhotoThumbnail).
+		// The lead with no image is re-shot live; only one, since every re-shoot is another view of the world to render.
+		WP_PhotoReshoot reshoot;
+		if (lead)
+		{
+			m_Reshoot = WP_PhotoReshoot.FromEntry(entry);
+			reshoot = m_Reshoot;
+		}
+
+		FrameWidget photo = WP_PhotoThumbnail.Create(paper, entry.m_iPhotoId, entry.m_sSubject, x, y, w, h, labelSize * 1.2, reshoot);
 
 		TextWidget tag = WP_UIHelper.CreateText(photo, entry.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, labelSize, COLOR_PHOTO_TEXT);
 		WP_UIHelper.Place(tag, inset, inset, w * 0.6, labelSize * 1.4);
@@ -460,6 +522,13 @@ class WP_FrontPageUI
 	protected void Close()
 	{
 		StopListening();
+		WatchImages(false);
+		GetGame().GetCallqueue().Remove(Rebuild);
+
+		if (m_Reshoot)
+			m_Reshoot.Stop();
+
+		m_Reshoot = null;
 
 		if (m_wRoot)
 			m_wRoot.RemoveFromHierarchy();

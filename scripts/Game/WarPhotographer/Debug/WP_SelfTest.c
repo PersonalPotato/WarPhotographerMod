@@ -252,6 +252,9 @@ class WP_SelfTest
 		// Exposure modes and the mode button (Camera)
 		m_iFailures += WP_ExposureTests.Run();
 
+		// Front page wire format and re-shoot inputs (UI)
+		m_iFailures += WP_FrontPageTests.Run();
+
 		Step4a_PoseModels();
 	}
 

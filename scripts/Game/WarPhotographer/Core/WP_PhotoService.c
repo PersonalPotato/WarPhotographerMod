@@ -67,6 +67,10 @@ class WP_PhotoService
 		record.m_vCameraPosition = request.m_vPosition;
 		record.m_vCameraAngles = request.m_vAngles;
 		record.m_eLens = request.m_eLens;
+		record.m_fAperture = request.m_fAperture;
+		record.m_fShutterSpeed = request.m_fShutterSpeed;
+		record.m_iIso = request.m_iIso;
+		record.m_fFocusDistance = request.m_fFocusDistance;
 
 		// Photos already on the roll feed the scorer's tag variety rule
 		WP_FilmRollComponent roll = camera.GetLoadedRoll();

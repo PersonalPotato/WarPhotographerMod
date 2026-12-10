@@ -26,7 +26,7 @@ Shutter speeds run 1/8000 to 1/8, so f/2 works in full sun on ISO 100 (sunny 16:
 ## Photo capture
 
 - Screenshot capture (tier 1) gets the look for free, because it is drawn on the main camera. Hide the viewfinder widgets for that frame.
-- Re-shoot through a `RenderTargetWidget` camera (tier 2): `new WP_PhotoLook().Apply(cameraIndex, WP_PhotoLookParams.FromRequest(request, sceneEv))`, then `Clear()` after.
+- Re-shoot through a `RenderTargetWidget` camera (tier 2): `new WP_PhotoLook().Apply(cameraIndex, WP_PhotoLookParams.FromRequest(request, sceneEv))`, then `Clear()` after. The front page does this for a lead photo with no image (`UI/WP_PhotoReshoot.c`). It renders the place as it is now, with the photo's settings and its exposure error at the time it was taken. The people in the shot have moved on.
 - `WP_PhotoLookDriver.GetOnScreen()` gives the look currently on screen.
 
 ## Workbench checks (written without Workbench)

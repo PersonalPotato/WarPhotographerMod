@@ -48,6 +48,12 @@ class WP_PhotoRecord
 	string m_sAutoCaption;			//!< written by WP_CaptionWriter from what was in frame when the shutter fired
 	string m_sCaption;				//!< written by the player on the contact sheet; empty means use m_sAutoCaption
 
+	// Exposure at the shutter (added by UI, so the front page can re-shoot a photo that has no image)
+	float m_fAperture;				//!< f-number; 0 on records from before this field existed
+	float m_fShutterSpeed;			//!< seconds
+	int m_iIso;
+	float m_fFocusDistance;			//!< metres
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
