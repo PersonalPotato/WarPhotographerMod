@@ -99,6 +99,8 @@ class WP_Settings
 	bool m_bAutofocusNeedsButton = true;
 	//! How fast autofocus moves the lens to a new distance (per second; higher = snappier).
 	float m_fAutofocusRate = 6;
+	//! A locked character subject is focused (and bracketed) this far below eye height, about the chest, in metres.
+	float m_fFocusSubjectChestDrop = 0.35;
 	//! Server takes the focus distance the photographer's lens was at, so focus-and-reframe works. The server can't
 	//! see where the lens was focused; a cheat could claim perfect focus, which only affects the Technical score.
 	//! Off = the server measures the centre of the frame at the shutter.
