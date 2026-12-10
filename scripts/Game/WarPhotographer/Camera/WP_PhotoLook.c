@@ -1,11 +1,10 @@
 // War Photographer: the photo look. Makes the exposure settings change the picture the way they would on film.
 // Owned by: Camera. Client only.
 //
-//   exposure      camera EV vs scene EV (the same numbers the meter needle and scoring use) brightens or darkens the
-//                 picture in the ColorsEffect pass (Brightness), so over-exposure clips to white and under-exposure
-//                 goes dark. A post-process pass leaves the viewfinder overlay alone; the engine's own camera exposure
-//                 (BaseWorld.AdjustCameraEV, m_bLookExposureInPostProcess off) also brightened the UI on the PC test.
-//                 Colour fades a little either way (washed out / muddy).
+//   exposure      camera EV vs scene EV (the same numbers the meter needle and scoring use) shifts the engine's own
+//                 exposure (BaseWorld.AdjustCameraEV), so over-exposure clips to white and under-exposure goes dark.
+//                 m_bLookExposureInPostProcess moves it into the ColorsEffect Brightness instead; the PC test of PR 34
+//                 showed that pass works in HDR before auto exposure, so it is off. Colour fades a little either way.
 //   aperture      bokeh depth of field from the lens focal length, the f-number and the autofocus distance.
 //   shutter       slow shutter smears the picture while the camera moves (rotation blur, so hand sway and panning
 //                 show; a still camera stays sharp, and subjects moving across a still frame are not blurred: the
@@ -94,8 +93,8 @@ class WP_PhotoLookParams
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! ColorsEffect Brightness for the exposure shift. Post-process runs on the tone-mapped (display) picture, so a
-	//! stop is 2^(1/gamma) there, not 2. Multiplier (1 = unchanged), or an offset (0 = unchanged) if the shader adds.
+	//! ColorsEffect Brightness for the exposure shift (m_bLookExposureInPostProcess). A stop is 2^(1/gamma). The PC
+	//! test showed the shader adds (0 = unchanged) in HDR before auto exposure, so this route is off by default.
 	float GetBrightness()
 	{
 		WP_Settings settings = WP_Settings.Get();

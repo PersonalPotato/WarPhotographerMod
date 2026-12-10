@@ -37,12 +37,10 @@ class WP_ExposureTests
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The exposure look goes through the ColorsEffect Brightness (not the camera EV, which also lit the UI):
-	//! neutral when correctly exposed, brighter over, darker under, and never negative as a multiplier.
+	//! The ColorsEffect Brightness for the exposure look (used when m_bLookExposureInPostProcess is on): neutral when
+	//! correctly exposed, brighter over, darker under, and never negative as a multiplier.
 	protected void TestLookBrightness()
 	{
-		Check(WP_Settings.Get().m_bLookExposureInPostProcess, "photo look: exposure shift goes through the post-process pass, not the camera EV");
-
 		WP_PhotoLookParams look = new WP_PhotoLookParams();
 		float neutral = WP_PhotoLookParams.GetNeutralBrightness();
 		look.m_fEvShift = 0;

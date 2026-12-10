@@ -115,13 +115,15 @@ class WP_Settings
 	float m_fLookMaxEv = 4.0;
 	//! How fast the brightness follows a settings change (per second; higher = snappier).
 	float m_fLookExposureRate = 14;
-	//! Do the brightness shift in the look's ColorsEffect pass (true), which leaves the viewfinder overlay alone, or
-	//! through the engine's camera exposure (BaseWorld.AdjustCameraEV), which also brightened the UI on the PC test.
-	bool m_bLookExposureInPostProcess = true;
+	//! Do the brightness shift through the engine's camera exposure (BaseWorld.AdjustCameraEV, false) or the look's
+	//! ColorsEffect Brightness (true). Off: the PC test of PR 34 showed ColorsEffect works in HDR before auto exposure,
+	//! so its Brightness adds light that auto exposure then evens out (2 under came out brighter and harsher).
+	bool m_bLookExposureInPostProcess = false;
 	//! Gamma of the picture the post-process pass sees: one stop is 2^(1/gamma) there. 1 if it turns out to be linear.
 	float m_fLookDisplayGamma = 2.2;
-	//! The ColorsEffect Brightness parameter adds (0 = unchanged) instead of multiplying (1 = unchanged).
-	bool m_bLookBrightnessIsOffset = false;
+	//! The ColorsEffect Brightness parameter adds (0 = unchanged) instead of multiplying (1 = unchanged). The PC test
+	//! of PR 34 showed it adds: Brightness 1 turned the picture white.
+	bool m_bLookBrightnessIsOffset = true;
 	//! Colour lost per stop over (washed out) or under (murky), 0-1.
 	float m_fLookSaturationPerStop = 0.1;
 	//! Contrast lost per stop under and gained per stop over. Off: in the PC test a lower contrast lifted the blacks
