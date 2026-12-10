@@ -260,6 +260,7 @@ class WP_SelfTest
 	//! the camera, so screenshots show the hold from outside. Only with -wpSelfTestPose.
 	protected ref array<IEntity> m_aPoseModels = {};
 	protected IEntity m_BinocModel;
+	protected int m_iLensShot;
 	protected ref array<IEntity> m_aVestModels = {};
 	protected IEntity m_Binoculars;
 
@@ -726,7 +727,58 @@ class WP_SelfTest
 	protected void Step4c3_Lower()
 	{
 		GetController().SetWeaponADS(false);
-		Step4d_LeverAxis(0);
+		m_iLensShot = 0;
+		GetGame().GetCallqueue().CallLater(Step4c4_LensSwap, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Change to each carried lens in turn, raise, and check the view's field of view matches a 35mm frame.
+	protected void Step4c4_LensSwap()
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!camera || m_iLensShot >= camera.GetCarriedLenses().Count())
+		{
+			Step4d_LeverAxis(0);
+			return;
+		}
+
+		camera.StartLensSwap();
+		int delayMs = WP_Settings.Get().m_fLensSwapTime * 1000 + 500;
+		GetGame().GetCallqueue().CallLater(Step4c4_LensRaise, delayMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c4_LensRaise()
+	{
+		GetController().SetWeaponADS(true);
+		GetGame().GetCallqueue().CallLater(Step4c4_LensShot, 2500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c4_LensShot()
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (camera)
+		{
+			WP_ELens lens = camera.GetLens();
+			float expected = WP_LensData.GetVerticalFov(lens);
+			float actual = GetGame().GetCameraManager().CurrentCamera().GetVerticalFOV();
+			float horizontal = 2 * Math.Atan2(Math.Tan(actual * 0.5 * Math.DEG2RAD) * WP_LensData.FRAME_ASPECT, 1) * Math.RAD2DEG;
+			Check(camera.IsRaised() && Math.AbsFloat(actual - expected) < 0.5, string.Format("%1 lens view: vertical FOV %2 (35mm frame %3), frame width %4", WP_LensData.GetName(lens), actual, expected, horizontal));
+			Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/lens_" + WP_LensData.GetName(lens) + ".bmp"), LogLevel.NORMAL);
+			vector sightsMat[4];
+			float sightsFov;
+			GetController().GetWeaponManagerComponent().GetCurrentSightsCameraTransform(sightsMat, sightsFov);
+			SightsComponent sights = GetController().GetWeaponManagerComponent().GetCurrentSights();
+			float infoFov = -1;
+			if (sights && sights.GetFOVInfo())
+				infoFov = sights.GetFOVInfo().GetFOV();
+			Print(string.Format("[WarPhotographer] SELFTEST lens FOV detail: lens %1, sights info %2, sights camera %3, first-person setting %4", camera.GetLensFov(), infoFov, sightsFov, GetGame().GetCameraManager().GetFirstPersonFOV()), LogLevel.NORMAL);
+		}
+
+		GetController().SetWeaponADS(false);
+		m_iLensShot++;
+		GetGame().GetCallqueue().CallLater(Step4c4_LensSwap, 1500);
 	}
 
 	//------------------------------------------------------------------------------------------------
