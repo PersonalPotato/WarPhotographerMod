@@ -248,6 +248,9 @@ class WP_Settings
 	//! Hide every visible top-level UI widget for the 2 to 4 frames of a grab (hints, Game Master editor, other mods'
 	//! UI), not only the viewfinder and the HUD manager's layer.
 	bool m_bCaptureHideAllUi = true;
+	//! Frames between hiding the UI and taking the screenshot. At 0 or 1 the grabbed frame can still show the
+	//! viewfinder lines and name tags; each frame adds about 16 ms to the blackout at 60 fps.
+	int m_iCaptureHideFrames = 2;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

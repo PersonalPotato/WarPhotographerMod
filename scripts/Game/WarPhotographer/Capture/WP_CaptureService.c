@@ -46,6 +46,12 @@ class WP_CaptureService
 	protected bool m_bHidHud;
 	//! Top-level UI widgets this grab hid (hints, menus such as the Game Master editor, the HUD layer), shown again after.
 	protected ref array<Widget> m_aHiddenUi = {};
+	//! The Game Master editor's own "hide interface" (entity browser, weather panel, icons, compass), if this grab used it.
+	protected SCR_MenuEditorComponent m_HiddenEditorMenu;
+	//! World frame the UI was hidden on. The screenshot waits m_iCaptureHideFrames frames after it, because a widget
+	//! hidden this frame can still be in the frame the engine grabs (PC run 2: viewfinder lines, name tags, GM panels).
+	protected int m_iHideFrame;
+	protected int m_iHideStarted;
 
 	// Background processing (one shot at a time, the rest queue)
 	protected ref array<ref WP_CaptureShot> m_aQueue = {};
@@ -122,6 +128,8 @@ class WP_CaptureService
 		m_bScreenshotRequested = false;
 		m_iLastSize = -1;
 		HideOverlay();
+		m_iHideFrame = GetFrameNumber();
+		m_iHideStarted = System.GetTickCount();
 		StartTicking();
 		return shot.m_iShotId;
 	}
@@ -211,6 +219,23 @@ class WP_CaptureService
 		if (!WP_Settings.Get().m_bCaptureHideAllUi)
 			return;
 
+		// The Game Master editor fades most of its UI by opacity, not visibility, so use its own hide, instantly
+		m_HiddenEditorMenu = null;
+		SCR_MenuEditorComponent editorMenu = SCR_MenuEditorComponent.Cast(SCR_BaseEditorComponent.GetInstance(SCR_MenuEditorComponent));
+		if (editorMenu && editorMenu.GetMenu() && editorMenu.IsVisible())
+		{
+			editorMenu.SetVisible(false, true);
+			m_HiddenEditorMenu = editorMenu;
+		}
+
+		HideTopLevelWidgets();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hide every visible child of the workspace and remember it. Called again on each frame of the wait, so a widget
+	//! that shows itself mid-grab (a new hint, a name tag layer) is caught too.
+	protected void HideTopLevelWidgets()
+	{
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
 			return;
@@ -228,6 +253,16 @@ class WP_CaptureService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected int GetFrameNumber()
+	{
+		BaseWorld world = GetGame().GetWorld();
+		if (!world)
+			return 0;
+
+		return world.GetFrameNumber();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void ShowOverlay()
 	{
 		foreach (Widget hidden : m_aHiddenUi)
@@ -236,6 +271,10 @@ class WP_CaptureService
 				hidden.SetVisible(true);
 		}
 		m_aHiddenUi.Clear();
+
+		if (m_HiddenEditorMenu)
+			m_HiddenEditorMenu.SetVisible(true, true);
+		m_HiddenEditorMenu = null;
 
 		WP_Viewfinder.SetHiddenForCapture(false);
 
@@ -249,9 +288,26 @@ class WP_CaptureService
 	//------------------------------------------------------------------------------------------------
 	protected void StepGrab()
 	{
-		// First tick after hiding: the UI is gone from this frame on, so take the screenshot now
+		// Wait a couple of frames after hiding, so the frame the engine grabs was drawn without the UI. Keep hiding
+		// anything that shows itself meanwhile.
 		if (!m_bScreenshotRequested)
 		{
+			WP_Settings settings = WP_Settings.Get();
+			// (the time limit covers a world whose frame number doesn't move, e.g. paused)
+			if (GetFrameNumber() - m_iHideFrame < settings.m_iCaptureHideFrames && System.GetTickCount() - m_iHideStarted < 250)
+			{
+				if (settings.m_bCaptureHideAllUi)
+					HideTopLevelWidgets();
+
+				SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
+				if (hud && hud.IsVisible())
+				{
+					hud.SetVisible(false);
+					m_bHidHud = true;
+				}
+				return;
+			}
+
 			m_bScreenshotRequested = true;
 			m_iGrabStarted = System.GetTickCount();
 			if (!System.MakeScreenshot(m_Grabbing.m_sRawName))
