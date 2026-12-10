@@ -1,0 +1,72 @@
+// War Photographer: RPC transport between the photographer's client and the server.
+// Owned by: Network. The player controller is owned by its player, so client -> server RPCs work from here.
+// Only thin transport lives in this modded class; logic stays in WP_PhotoService and the UI module.
+
+modded class SCR_PlayerController
+{
+	//------------------------------------------------------------------------------------------------
+	//! Client: send a shutter press to the server. Runs directly when this machine is the server (single player,
+	//! listen server host).
+	void WP_SendShutter(notnull WP_ShutterRequest request)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
+			return;
+		}
+
+		// Packed into vectors to keep the RPC signature short
+		vector fovAspectLens = Vector(request.m_fVerticalFov, request.m_fAspect, request.m_eLens);
+		vector exposure = Vector(request.m_fFocusDistance, request.m_fAperture, request.m_fShutterSpeed);
+		vector modeIso = Vector(request.m_eExposureMode, request.m_iIso, 0);
+		Rpc(RpcAsk_WP_Shutter, request.m_CameraId, request.m_vPosition, request.m_vAngles, fovAspectLens, exposure, modeIso);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_Shutter(RplId cameraId, vector position, vector angles, vector fovAspectLens, vector exposure, vector modeIso)
+	{
+		WP_ShutterRequest request = new WP_ShutterRequest();
+		request.m_CameraId = cameraId;
+		request.m_vPosition = position;
+		request.m_vAngles = angles;
+		request.m_fVerticalFov = fovAspectLens[0];
+		request.m_fAspect = fovAspectLens[1];
+		int lens = Math.Round(fovAspectLens[2]);
+		request.m_eLens = lens;
+		request.m_fFocusDistance = exposure[0];
+		request.m_fAperture = exposure[1];
+		request.m_fShutterSpeed = exposure[2];
+		int mode = Math.Round(modeIso[0]);
+		request.m_eExposureMode = mode;
+		request.m_iIso = Math.Round(modeIso[1]);
+
+		WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: tell the owning client how the shot went.
+	void WP_SendShutterResult(WP_EShutterResult result, int framesLeft, string breakdown)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
+			return;
+		}
+
+		Rpc(RpcDo_WP_ShutterResult, result, framesLeft, breakdown);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_ShutterResult(int result, int framesLeft, string breakdown)
+	{
+		WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool WP_IsAuthority()
+	{
+		return !Replication.IsRunning() || Replication.IsServer();
+	}
+}

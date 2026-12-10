@@ -1,0 +1,44 @@
+// War Photographer: one scored photo (plan: PhotoRecord). Written by the server when the shutter fires.
+// Owned by: Core. Scoring fills the scores, Filing stores and moves it, UI shows it.
+// Keep fields plain (numbers, strings, vectors) so the record can be serialised to JSON for the gallery.
+
+class WP_PhotoRecord
+{
+	int m_iPhotoId;
+	int m_iPhotographerId;
+	string m_sPhotographerName;
+	float m_fWorldTime;				//!< world time in ms when the shutter fired
+	float m_fTimeOfDay;				//!< 0-24, or -1 if unknown
+	vector m_vCameraPosition;
+	vector m_vCameraAngles;
+	WP_ELens m_eLens;
+
+	// Scores, each 0-100
+	float m_fSubject;
+	float m_fMoment;
+	float m_fTechnical;
+	float m_fComposition;
+	float m_fProximity;
+	float m_fTotal;					//!< weighted total, 0-100
+
+	WP_EStoryTag m_eStoryTag;
+	string m_sMainSubject;			//!< short description, e.g. "US rifleman, 42 m"
+	int m_iMainSubjectPlayerId;		//!< player id of the main subject, or 0 if AI (for "mentioned in dispatches")
+	vector m_vMainSubjectPosition;	//!< for captions (map location) and anti-exploit repeat checks
+
+	bool m_bFiled;
+
+	//------------------------------------------------------------------------------------------------
+	string GetStoryTagName()
+	{
+		return typename.EnumToString(WP_EStoryTag, m_eStoryTag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string FormatBreakdown()
+	{
+		return string.Format("Total %1 | Subject %2 | Moment %3 | Technical %4 | Composition %5 | Proximity %6 | %7",
+			Math.Round(m_fTotal), Math.Round(m_fSubject), Math.Round(m_fMoment), Math.Round(m_fTechnical),
+			Math.Round(m_fComposition), Math.Round(m_fProximity), GetStoryTagName());
+	}
+}

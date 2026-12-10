@@ -1,0 +1,8 @@
+GameProject {
+ ID "WarPhotographerMod"
+ GUID "6B14242E25EE95E4"
+ TITLE "WarPhotographerMod"
+ Dependencies {
+  "58D0FB3206B6F859"
+ }
+}

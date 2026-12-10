@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+ }
+}

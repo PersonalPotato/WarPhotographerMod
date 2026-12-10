@@ -1,0 +1,36 @@
+# War Photographer: code layout
+
+All script lives under `scripts/Game/WarPhotographer/`, one folder per module. Each module has one owner at a time so parallel work doesn't collide. Every class is prefixed `WP_`.
+
+| Module | Folder | Owns | Talks to |
+| --- | --- | --- | --- |
+| Core | `Core/` | Shared enums (`WP_Types`), settings, logging, data records (`WP_ShutterRequest`, `WP_PhotoRecord`), and `WP_PhotoService`, the server-side seam that runs a shutter press through the other modules | everything |
+| Camera | `Camera/` | `WP_CameraComponent` (gadget, shutter input, exposure settings, autofocus), `WP_LensData` | Network (sends requests) |
+| Network | `Network/` | `modded class SCR_PlayerController`: the shutter RPC to the server and the result RPC back to the owner. Transport only | Core, UI |
+| Snapshot | `Snapshot/` | `WP_SnapshotBuilder` (frustum, bone raycasts), `WP_Snapshot`, `WP_EventBuffer` (rolling event log) | Scoring reads its output |
+| Scoring | `Scoring/` | `WP_PhotoScorer`: category scores, weights, story tags, anti-exploit rules | reads Snapshot, writes `WP_PhotoRecord` |
+| Filing | `Filing/` | `WP_PhotoStore` (prototype stand-in), then film roll item, press point, gallery, Public Support, JSON persistence | Core |
+| Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
+| UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
+
+Prefabs live under `Prefabs/Items/WarPhotographer/`.
+
+## Shutter flow
+
+1. `WP_CameraComponent.ActivateAction` (gadget fire input while raised) waits the shutter lag, reads the rendered camera transform and FOV, autofocuses on the centre, builds a `WP_ShutterRequest`.
+2. `SCR_PlayerController.WP_SendShutter` sends it to the server (or calls straight through in single player / on a listen host).
+3. `WP_PhotoService.HandleShutter` validates (rate limit, camera held, camera near eyes, FOV within the lens range, frames left).
+4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.
+5. `SCR_PlayerController.WP_SendShutterResult` → `WP_PhotoFeedback.ShowShutterResult` on the photographer's client.
+
+## Rules for parallel work
+
+- Stay inside your module's folder. If you need a change in another module, keep it to a small, named API addition and say so in the PR.
+- `Core/WP_Types.c` and `Core/WP_PhotoRecord.c` are shared: add fields and enum values at the end, don't rename or reorder.
+- Use `modded class` only in `Network/` (and later in a game-mode layer), and keep each modded class thin.
+- Tunables go in `WP_Settings`, not as literals in module code.
+- Singletons reset themselves when the world changes, because statics survive between Workbench play sessions.
+
+## Testing in single player
+
+Open a world in Workbench (for example a Game Master or Conflict test world), place `Prefabs/Items/WarPhotographer/WP_Camera_SLR.et` near the player or in an arsenal, play, pick it up, equip it, raise it (right mouse) and fire (left mouse). Score breakdowns print in the hint box and in the Workbench log with the `[WarPhotographer]` prefix. Deaths of AI are recorded as events, so shooting a firefight scores Moment.
