@@ -167,8 +167,35 @@ lever.data.materials.append(M_CHROME)
 scene.cursor.location = PIVOT
 bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
 bpy.ops.object.shade_flat()
-lever.parent = camera
-lever.matrix_parent_inverse = camera.matrix_world.inverted()
+
+# --- Skeleton: a root bone and a lever bone whose head is the lever's pivot. ---
+# Enfusion only moves parts that are skinned to bones, so both meshes are skinned 100% to one bone each.
+# Script turns the lever with Animation.SetBone (WP_AdvanceLever), about the vertical axis through the pivot.
+ROOT_BONE = "i_root_WPCamera"
+LEVER_BONE = "i_advance_lever_WPCamera"
+arm_data = bpy.data.armatures.new("WP_Camera_SLR_skeleton")
+rig = bpy.data.objects.new("WP_Camera_SLR_rig", arm_data)
+scene.collection.objects.link(rig)
+bpy.ops.object.select_all(action='DESELECT')
+bpy.context.view_layer.objects.active = rig
+rig.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT')
+root_bone = arm_data.edit_bones.new(ROOT_BONE)
+root_bone.head = Vector((0, 0, 0))
+root_bone.tail = Vector((0, 0, 0.03))
+lever_bone = arm_data.edit_bones.new(LEVER_BONE)
+lever_bone.head = PIVOT
+lever_bone.tail = PIVOT + Vector((0, 0, 0.02))
+lever_bone.parent = root_bone
+bpy.ops.object.mode_set(mode='OBJECT')
+
+for mesh_obj, bone_name in ((camera, ROOT_BONE), (lever, LEVER_BONE)):
+    group = mesh_obj.vertex_groups.new(name=bone_name)
+    group.add([v.index for v in mesh_obj.data.vertices], 1.0, 'REPLACE')
+    mod = mesh_obj.modifiers.new("Armature", 'ARMATURE')
+    mod.object = rig
+    mesh_obj.parent = rig
+    mesh_obj.matrix_parent_inverse = rig.matrix_world.inverted()
 
 # --- Physics collider (box) ---
 bpy.ops.mesh.primitive_cube_add(size=1)
@@ -185,7 +212,7 @@ print("CAMERA_DIMS_M", tuple(round(d, 4) for d in dims), "TRIS", sum(len(p.verti
 
 bpy.ops.wm.save_as_mainfile(filepath=out_blend)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.fbx(filepath=out_fbx, use_selection=True, axis_forward='-Z', axis_up='Y',
+bpy.ops.export_scene.fbx(filepath=out_fbx, use_selection=True, object_types={'ARMATURE', 'MESH', 'EMPTY'}, axis_forward='-Z', axis_up='Y',
                          apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='FACE',
                          use_custom_props=True, bake_anim=False, add_leaf_bones=False)
 print("EXPORTED", out_fbx)
