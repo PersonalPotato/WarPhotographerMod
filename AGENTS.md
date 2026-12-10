@@ -148,6 +148,7 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   BMP header.
 - **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
   BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
+- **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
 - UI is built from script widgets (`CanvasWidget` + `FrameSlot`), with no `.layout` files, so it needs no Workbench GUIDs.
   Keep it that way unless the UI owner decides otherwise.
 

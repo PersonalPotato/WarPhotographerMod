@@ -99,6 +99,8 @@ class WP_Settings
 	bool m_bAutofocusNeedsButton = true;
 	//! How fast autofocus moves the lens to a new distance (per second; higher = snappier).
 	float m_fAutofocusRate = 6;
+	//! A locked character subject is focused (and bracketed) this far below eye height, about the chest, in metres.
+	float m_fFocusSubjectChestDrop = 0.35;
 	//! Server takes the focus distance the photographer's lens was at, so focus-and-reframe works. The server can't
 	//! see where the lens was focused; a cheat could claim perfect focus, which only affects the Technical score.
 	//! Off = the server measures the centre of the frame at the shutter.
@@ -141,17 +143,32 @@ class WP_Settings
 	int m_iLookPriorityGrain = 14;
 
 	// --- Viewfinder and front page (owned by UI) ---
-	//! Faint rule-of-thirds grid on the focusing screen.
+	//! Faint rule-of-thirds grid in the viewfinder.
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
 	int m_iViewfinderBlackoutMs = 110;
 	//! Frame counter blinks at or below this many frames left.
 	int m_iViewfinderLowFrames = 3;
-	//! Light meter scale: full needle deflection, in stops either side of correct.
-	float m_fMeterRangeEv = 2.0;
-	//! Readings within this many stops light the correct-exposure notch.
+	//! Corner brackets: size as a fraction of the frame width and height.
+	float m_fViewfinderBracketWidth = 0.34;
+	float m_fViewfinderBracketHeight = 0.42;
+	//! The autofocus square follows the subject the camera holds focus on (back to the centre when the lock ends).
+	bool m_bViewfinderTrackSubject = true;
+	//! How fast the autofocus square eases to its target; higher = snappier.
+	float m_fViewfinderTrackRate = 14;
+	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
+	//! when the picture is blown out.
+	float m_fViewfinderOutline = 1.5;
+	//! Solid black strips above and below the image for the top bar and the exposure scale, in 1080p pixels. The
+	//! image keeps its 3:2 shape and shrinks to fit (about 87% of the rendered height at 1080p, like the coverage
+	//! of a real finder).
+	float m_fViewfinderTopStrip = 66;
+	float m_fViewfinderBottomStrip = 80;
+	//! Exposure scale: stops either side of correct (whole stops; the scale is labelled -3 .. +3 at 3).
+	float m_fMeterRangeEv = 3.0;
+	//! Readings within this many stops turn the scale marker green.
 	float m_fMeterCorrectBandEv = 0.5;
-	//! Needle spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little, like a real needle.
+	//! Marker spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little.
 	float m_fMeterNeedleStiffness = 90;
 	float m_fMeterNeedleDamping = 14;
 	//! Supporting photos on the front page, besides the lead.
