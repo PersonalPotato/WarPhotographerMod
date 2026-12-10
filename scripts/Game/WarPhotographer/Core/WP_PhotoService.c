@@ -101,7 +101,12 @@ class WP_PhotoService
 		if (vector.Distance(eyes, request.m_vPosition) > settings.m_fMaxCameraOffset)
 			return WP_EShutterResult.TOO_FAR_FROM_CAMERA;
 
-		float expectedFov = WP_LensData.GetVerticalFov(camera.GetLens());
+		// The lens lives on the client (swaps are local); the server checks it is one this camera can carry and that
+		// the reported FOV matches it.
+		if (!camera.CanMountLens(request.m_eLens))
+			return WP_EShutterResult.BAD_FOV;
+
+		float expectedFov = WP_LensData.GetVerticalFov(request.m_eLens);
 		if (request.m_fVerticalFov <= 0 || request.m_fVerticalFov > expectedFov * settings.m_fFovTolerance || request.m_fVerticalFov < expectedFov / settings.m_fFovTolerance)
 			return WP_EShutterResult.BAD_FOV;
 
