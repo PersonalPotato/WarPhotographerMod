@@ -44,6 +44,8 @@ class WP_CaptureService
 	protected int m_iGrabStarted;
 	protected int m_iLastSize = -1;
 	protected bool m_bHidHud;
+	//! Top-level UI widgets this grab hid (hints, menus such as the Game Master editor, the HUD layer), shown again after.
+	protected ref array<Widget> m_aHiddenUi = {};
 
 	// Background processing (one shot at a time, the rest queue)
 	protected ref array<ref WP_CaptureShot> m_aQueue = {};
@@ -201,11 +203,40 @@ class WP_CaptureService
 			hud.SetVisible(false);
 			m_bHidHud = true;
 		}
+
+		// The HUD manager doesn't own everything on screen: the hint box (our own score hint after the last shot), open
+		// menus such as the Game Master editor and other mods' widgets sit straight under the workspace. Hide every
+		// visible top-level widget and remember which, so only those come back.
+		m_aHiddenUi.Clear();
+		if (!WP_Settings.Get().m_bCaptureHideAllUi)
+			return;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (!workspace)
+			return;
+
+		Widget child = workspace.GetChildren();
+		while (child)
+		{
+			if (child.IsVisible())
+			{
+				child.SetVisible(false);
+				m_aHiddenUi.Insert(child);
+			}
+			child = child.GetSibling();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void ShowOverlay()
 	{
+		foreach (Widget hidden : m_aHiddenUi)
+		{
+			if (hidden)
+				hidden.SetVisible(true);
+		}
+		m_aHiddenUi.Clear();
+
 		WP_Viewfinder.SetHiddenForCapture(false);
 
 		SCR_HUDManagerComponent hud = GetGame().GetHUDManager();

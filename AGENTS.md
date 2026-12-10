@@ -146,6 +146,9 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   `raw.bmp`); `raw.bmp` writes `raw.bmp.bmp`. The file lands a frame or two later, so wait for it to exist and stop
   growing. In a window, `System.GetNativeResolution` reports the monitor, not the screenshot: read the size from the
   BMP header.
+- **`SCR_HUDManagerComponent.SetVisible(false)` doesn't hide everything.** Hints (`SCR_HintManagerComponent`), menus
+  such as the Game Master editor and other mods' widgets stay on screen and end up in a screenshot. To clear the screen,
+  hide the visible children of `GetGame().GetWorkspace()` and show only those again (`WP_CaptureService.HideOverlay`).
 - **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
   BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
 - **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
