@@ -1,0 +1,7 @@
+RotBlurEffect {
+ Power 0
+ MinAnglePerSec 1
+ MaxAnglePerSec 90
+ MinDepth 2.5
+ MaxDepth 4.5
+}

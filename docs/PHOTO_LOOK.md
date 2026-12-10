@@ -1,0 +1,25 @@
+# Photo look: exposure settings change the picture
+
+While the camera is raised, the view looks the way the photo will come out. Code: `scripts/Game/WarPhotographer/Camera/WP_PhotoLook.c`. Materials: `UI/Materials/WarPhotographer/WP_Look_*.emat`. Tunables: the "Photo look" block in `WP_Settings`.
+
+| Setting | What you see | How |
+| --- | --- | --- |
+| Exposure (shutter, aperture, ISO vs the light) | Over-exposed: brighter, highlights blow out, colour washes out. Under-exposed: darker, shadows go murky and muddy. | `BaseWorld.AdjustCameraEV` shifts the engine's own exposure by the meter's error in stops, so the tone mapper clips highlights for real. A `ColorsEffect` pass lowers saturation and moves contrast a little per stop. |
+| Aperture | Wide open: shallow depth of field, background (or foreground) out of focus. Stopped down: more in focus. | `DepthOfFieldBokeh` pass with the lens focal length, the f-number and the autofocus distance (centre of the frame, eased like an autofocus motor). |
+| Shutter speed | Slow shutter smears the picture when the camera moves (hand sway, panning, suppression shake). | `RotBlur` pass, power grows with shutter time. Subjects moving across a still frame are not blurred: the engine has no per-object motion blur pass to drive. Scoring still counts subject blur. |
+| Film speed | ISO 100 clean, 400 light grain, 1600 heavy grain. Under-exposing adds grain. | `FilmGrain` pass. |
+
+The exposure error is the same number the meter needle shows (`WP_Exposure.GetExposureError`), so needle centred = normal picture. Auto mode at night runs out of aperture and shutter and shows dark, as a real camera would; the scorer still gives Auto full exposure marks (follow-up for Scoring).
+
+## Photo capture
+
+- Screenshot capture (tier 1) gets the look for free, because it is drawn on the main camera. Hide the viewfinder widgets for that frame.
+- Re-shoot through a `RenderTargetWidget` camera (tier 2): `new WP_PhotoLook().Apply(cameraIndex, WP_PhotoLookParams.FromRequest(request, sceneEv))`, then `Clear()` after.
+- `WP_PhotoLookDriver.GetOnScreen()` gives the look currently on screen.
+
+## Workbench checks (written without Workbench)
+
+1. The four `.emat` files register and load (run `WP_RegisterResourcesPlugin` on them if Workbench doesn't pick them up). The material class names and parameter names are taken from other Enfusion materials, not from the Reforger material editor: `DepthOfFieldEffectBokeh` (FocusDistance, FocalLength, FocalLengthNear, FStop), `RotBlurEffect` (Power, MinAnglePerSec, MaxAnglePerSec, MinDepth, MaxDepth), `ColorsEffect` (Saturation, Contrast), `FilmGrainEffect` (Intensity, GrainSize, NoiseMap). Fix any that the material editor names differently. A missing one logs `Photo look: ... has no parameter ...` once.
+2. The grain `NoiseMap` points at `Assets/_SharedData/Noises/ST_PerlinNoise_02_NMO.edds`; swap in any vanilla noise texture if that one isn't there.
+3. Post-process slots 11-14 don't clash with the world's own effects (`m_iLookPriority*`).
+4. The self-test (`run_playtest.ps1 -Auto`) checks the maths and that every pass loaded, then saves `look_correct`, `look_over2`, `look_under2`, `look_wide_open`, `look_stopped_down`, `look_slow_shutter` and `look_iso1600` screenshots to `$profile:WarPhotographer/`. Tune `m_fLookDofScale`, `m_fLookBlurPerSixtieth` and the grain values against those.

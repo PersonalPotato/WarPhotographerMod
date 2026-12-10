@@ -460,7 +460,86 @@ class WP_SelfTest
 			Print(string.Format("[WarPhotographer] SELFTEST sights FOV info %1, fov %2", sights.GetFOVInfo(), sights.GetFOVInfo() != null), LogLevel.NORMAL);
 
 		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_raised.bmp"), LogLevel.NORMAL);
-		GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+		GetGame().GetCallqueue().CallLater(Step4c2a_LookChecks, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Photo look: the maths, that the effects loaded, then one screenshot per setting (look_*.bmp) to compare.
+	protected void Step4c2a_LookChecks()
+	{
+		float maxEv = WP_Settings.Get().m_fLookMaxEv;
+		Check(WP_PhotoLookParams.ExposureShift(2) == -2 && WP_PhotoLookParams.ExposureShift(-1) == 1, "photo look: 2 stops under darkens by 2, 1 over brightens by 1");
+		Check(WP_PhotoLookParams.ExposureShift(100) == -maxEv, "photo look: brightness shift is clamped");
+
+		WP_PhotoLookParams maths = new WP_PhotoLookParams();
+		maths.m_iIso = 100;
+		float grain100 = maths.GetGrainIntensity();
+		maths.m_iIso = 1600;
+		Check(maths.GetGrainIntensity() > grain100, "photo look: ISO 1600 is grainier than ISO 100");
+		maths.m_fShutterSpeed = 0.125;
+		float slowBlur = maths.GetBlurPower();
+		maths.m_fShutterSpeed = 0.001;
+		Check(maths.GetBlurPower() < slowBlur, "photo look: 1/8 blurs more than 1/1000");
+
+		Check(WP_PhotoLookDriver.GetOnScreen() != null, "photo look is on while the camera is raised");
+		string broken = WP_PhotoLookDriver.Get().GetLook().GetBrokenPasses();
+		Check(broken.IsEmpty(), "photo look effects load and take their parameters (broken: " + broken + ")");
+
+		Step4c2b_LookShot(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static const ref array<string> LOOK_SHOTS = {"correct", "over2", "under2", "wide_open", "stopped_down", "slow_shutter", "iso1600"};
+
+	//------------------------------------------------------------------------------------------------
+	//! Set Manual exposure for one look screenshot. The base is ISO 100 at 1/250 with the aperture the meter wants.
+	protected void Step4c2b_LookShot(int index)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!camera || index >= LOOK_SHOTS.Count())
+		{
+			if (camera)
+				camera.GetExposureState().SetFromValues(WP_EExposureMode.AUTO, 5.6, 0.004, 400);
+
+			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 500);
+			return;
+		}
+
+		WP_ExposureState state = camera.GetExposureState();
+		int last = WP_Exposure.APERTURE_STOPS.Count() - 1;
+		int slowest = WP_Exposure.SHUTTER_STOPS.Count() - 1;
+		int widest = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, WP_LensData.GetMaxAperture(camera.GetLens()));
+		float sceneEv = WP_Exposure.GetCurrentSceneEv();
+		float baseAperture = WP_Exposure.SolveAperture(sceneEv, WP_Exposure.SHUTTER_STOPS[2], 100, 1, 64);
+		int ap = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, baseAperture);
+		int sh = 2;
+		int iso = 100;
+
+		switch (index) // order of LOOK_SHOTS
+		{
+			case 1: sh = 4; break;
+			case 2: sh = 0; break;
+			case 3: sh = Math.ClampInt(2 - (ap - widest), 0, slowest); ap = widest; break;
+			case 4: sh = Math.ClampInt(2 + (last - ap), 0, slowest); ap = last; break;
+			case 5: sh = slowest; ap = Math.ClampInt(ap + 5, widest, last); break;
+			case 6: iso = 1600; sh = 0; ap = Math.ClampInt(ap + 2, widest, last); break;
+		}
+
+		state.SetFromValues(WP_EExposureMode.MANUAL, WP_Exposure.APERTURE_STOPS[ap], WP_Exposure.SHUTTER_STOPS[sh], iso);
+		GetGame().GetCallqueue().CallLater(Step4c2c_LookScreenshot, 1500, false, index);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2c_LookScreenshot(int index)
+	{
+		string name = "look_" + LOOK_SHOTS[index];
+		WP_PhotoLookParams look = WP_PhotoLookDriver.GetOnScreen();
+		string described = "none";
+		if (look)
+			described = look.Describe();
+
+		Print(string.Format("[WarPhotographer] SELFTEST %1: %2 | screenshot %3", name, described, System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp")), LogLevel.NORMAL);
+		Step4c2b_LookShot(index + 1);
 	}
 
 	//------------------------------------------------------------------------------------------------

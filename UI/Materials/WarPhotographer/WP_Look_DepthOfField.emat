@@ -1,0 +1,6 @@
+DepthOfFieldEffectBokeh {
+ FocalLength 0.1
+ FocalLengthNear 0
+ FStop 5.6
+ FocusDistance 10
+}
