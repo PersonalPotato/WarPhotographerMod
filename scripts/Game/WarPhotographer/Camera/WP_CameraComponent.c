@@ -79,16 +79,13 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "WP_CameraLens", desc: "Input action: change to the next carried lens", category: "WarPhotographer Input")]
 	protected string m_sActionLens;
 
-	[Attribute(defvalue: "WeaponChangeMagnification", desc: "Input action (raised): signed value, + = selected exposure value up. The vanilla scope magnification action, which is the mouse wheel while aiming", category: "WarPhotographer Input")]
-	protected string m_sActionAdjust;
-
-	[Attribute(defvalue: "CharacterWeaponMagnificationContext", desc: "Input context to activate while raised so the adjust action reaches us (vanilla only turns it on for zoom scopes)", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraRaisedContext", desc: "Input context the camera activates every frame while raised; holds the adjust actions so the wheel changes exposure instead of movement speed", category: "WarPhotographer Input")]
 	protected string m_sAdjustContext;
 
-	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up (gamepad d-pad up)", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up (mouse wheel up, gamepad d-pad up)", category: "WarPhotographer Input")]
 	protected string m_sActionValueUp;
 
-	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down (gamepad d-pad down)", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down (mouse wheel down, gamepad d-pad down)", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
 
 	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
@@ -254,8 +251,9 @@ class WP_CameraComponent : ScriptComponent
 		if (raised != m_bFocused)
 			OnRaisedChanged(raised);
 
-		// While at the eye, turn on the magnification context so the mouse wheel reaches the adjust action. Vanilla
-		// only does this for zoom scopes; it has to be asked for every frame.
+		// While at the eye, turn on the camera's own input context (Configs/System/chimeraInputCommon.conf). It sits
+		// above the movement context, so the wheel adjusts exposure instead of movement speed. Contexts have to be
+		// asked for every frame.
 		if (m_bFocused && m_bInputsHooked && !m_sAdjustContext.IsEmpty())
 		{
 			InputManager input = GetGame().GetInputManager();
@@ -810,7 +808,6 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
-		input.AddActionListener(m_sActionAdjust, EActionTrigger.VALUE, OnAdjust);
 		input.AddActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 		input.AddActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
@@ -835,7 +832,6 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
-			input.RemoveActionListener(m_sActionAdjust, EActionTrigger.VALUE, OnAdjust);
 			input.RemoveActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
@@ -958,16 +954,6 @@ class WP_CameraComponent : ScriptComponent
 	protected void OnLensDown(float value = 0.0, EActionTrigger reason = 0)
 	{
 		StartLensSwap();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Mouse wheel: one notch arrives as a signed value.
-	protected void OnAdjust(float value = 0.0, EActionTrigger reason = 0)
-	{
-		if (value > 0)
-			HandleValueInput(1, 1);
-		else if (value < 0)
-			HandleValueInput(1, -1);
 	}
 
 	//------------------------------------------------------------------------------------------------
