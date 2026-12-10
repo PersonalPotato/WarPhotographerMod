@@ -1,6 +1,6 @@
-// War Photographer: RPC transport between the photographer's client and the server.
+// War Photographer: RPC transport between a player's client and the server.
 // Owned by: Network. The player controller is owned by its player, so client -> server RPCs work from here.
-// Only thin transport lives in this modded class; logic stays in WP_PhotoService and the UI module.
+// Only thin transport lives in this modded class; logic stays in WP_PhotoService, WP_FrontPageDesk and the UI module.
 
 modded class SCR_PlayerController
 {
@@ -83,6 +83,46 @@ modded class SCR_PlayerController
 	protected void RpcDo_WP_ShutterResult(int result, int framesLeft, string breakdown)
 	{
 		WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: show the round's front page on this player's screen. wire is WP_FrontPage.ToWire().
+	void WP_SendFrontPage(string wire)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_FrontPageUI.ShowFromWire(wire);
+			return;
+		}
+
+		Rpc(RpcDo_WP_FrontPage, wire);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_FrontPage(string wire)
+	{
+		WP_FrontPageUI.ShowFromWire(wire);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: tell the server which front page photo this player picked as their favourite.
+	void WP_SendFrontPageVote(int photoId)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_FrontPageDesk.Get().HandleVote(GetPlayerId(), photoId);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_FrontPageVote, photoId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_FrontPageVote(int photoId)
+	{
+		WP_FrontPageDesk.Get().HandleVote(GetPlayerId(), photoId);
 	}
 
 	//------------------------------------------------------------------------------------------------
