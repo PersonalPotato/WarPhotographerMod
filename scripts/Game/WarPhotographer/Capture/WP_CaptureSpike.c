@@ -9,6 +9,8 @@
 //      power of two, in case the loader wants that)
 //   4. load each one into an ImageWidget with LoadImageTexture(fromLocalStorage = true) and show them on screen
 //   5. screenshot the screen to spike_shown.bmp so a person can check the pictures (right colours, not upside down)
+//   6. take a landscape and a portrait shot through WP_CaptureService, the way the shutter does, and show both
+//      (spike_service.bmp)
 // Every check prints "[WarPhotographer] CAPTURESPIKE PASS/FAIL ...", and the last line "CAPTURESPIKE DONE ...".
 // Files go to $profile:WarPhotographer/capture/spike/.
 //
@@ -26,6 +28,8 @@ class WP_CaptureSpike
 	protected static const string SHOWN_NAME = "spike_shown";
 	protected static const string SHOWN = "spike_shown.bmp";
 	protected static const int FILE_WAIT_MS = 10000;
+	protected static const int SERVICE_WAIT_MS = 30000;
+	protected static const string SERVICE_SHOWN_NAME = "spike_service";
 
 	protected static ref WP_CaptureSpike s_Spike;
 
@@ -43,6 +47,9 @@ class WP_CaptureSpike
 	protected ref WP_DdsWriteJob m_WriteJob;
 	protected ref array<string> m_aTimings = {};
 	protected Widget m_wRoot;
+	protected ref array<int> m_aServiceShots = {};
+	protected ref array<string> m_aServicePaths = {};
+	protected int m_iServiceStart;
 
 	//------------------------------------------------------------------------------------------------
 	static void Start()
@@ -266,7 +273,7 @@ class WP_CaptureSpike
 
 		ShowOne(BC1, "BC1 960x640", 40, 60, 720, 480);
 		ShowOne(RGBA, "RGBA 960x640 (fallback)", 800, 60, 720, 480);
-		ShowOne(BC1_SQUARE, "BC1 512x512", 40, 600, 384, 384);
+		ShowOne(BC1_SQUARE, "BC1 512x512", 1560, 60, 320, 320);
 
 		GetGame().GetCallqueue().CallLater(ScreenshotShown, 1500);
 	}
@@ -274,9 +281,15 @@ class WP_CaptureSpike
 	//------------------------------------------------------------------------------------------------
 	protected void ShowOne(string file, string label, float x, float y, float w, float h)
 	{
+		ShowPath(PathOf(file), label, x, y, w, h);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowPath(string path, string label, float x, float y, float w, float h)
+	{
 		ImageWidget image = WP_UIHelper.CreateRect(m_wRoot, 0xFFFFFFFF, 1);
 		WP_UIHelper.Place(image, x, y, w, h);
-		bool loaded = image.LoadImageTexture(0, PathOf(file), true, true);
+		bool loaded = image.LoadImageTexture(0, path, true, true);
 		bool shown = loaded && image.SetImage(0);
 		Check(loaded, "LoadImageTexture loaded " + label);
 		Check(shown, "SetImage showed " + label);
@@ -293,6 +306,76 @@ class WP_CaptureSpike
 	protected void ScreenshotShown()
 	{
 		Check(System.MakeScreenshot(PathOf(SHOWN_NAME)), "screenshot of the loaded images requested (" + SHOWN + ", check the colours by eye)");
+		GetGame().GetCallqueue().CallLater(StartServiceTest, 2000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The real capture path (WP_CaptureService, as the shutter uses it): one landscape and one portrait shot of the
+	//! world, each cropped with WP_FilmFrame and written as BC1, then shown side by side.
+	protected void StartServiceTest()
+	{
+		if (m_wRoot)
+			m_wRoot.SetVisible(false);
+
+		m_aServiceShots.Clear();
+		m_aServicePaths.Clear();
+		WP_CaptureService.Get().GetOnShotReady().Insert(OnServiceShotReady);
+		m_iServiceStart = System.GetTickCount();
+		GetGame().GetCallqueue().CallLater(ServiceCaptureLandscape, 500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ServiceCaptureLandscape()
+	{
+		int shotId = WP_CaptureService.Get().Capture(false);
+		Check(shotId > 0, "capture service took a landscape shot");
+		m_aServiceShots.Insert(shotId);
+		GetGame().GetCallqueue().CallLater(ServiceCapturePortrait, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ServiceCapturePortrait()
+	{
+		int shotId = WP_CaptureService.Get().Capture(true);
+		Check(shotId > 0, "capture service took a portrait shot");
+		m_aServiceShots.Insert(shotId);
+		GetGame().GetCallqueue().CallLater(ServiceTimeout, SERVICE_WAIT_MS);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnServiceShotReady(int shotId, string path)
+	{
+		Print(string.Format("[WarPhotographer] CAPTURESPIKE TIME shot %1 ready %2 ms after the test started: %3", shotId, System.GetTickCount() - m_iServiceStart, path), LogLevel.NORMAL);
+		m_aServicePaths.Insert(path);
+		if (m_aServicePaths.Count() < 2)
+			return;
+
+		GetGame().GetCallqueue().Remove(ServiceTimeout);
+		WP_CaptureService.Get().GetOnShotReady().Remove(OnServiceShotReady);
+		Check(true, "capture service finished both shots");
+
+		if (m_wRoot)
+		{
+			m_wRoot.SetVisible(true);
+			ShowPath(m_aServicePaths[0], "Shutter capture, landscape", 40, 600, 540, 360);
+			ShowPath(m_aServicePaths[1], "Shutter capture, portrait", 620, 600, 240, 360);
+		}
+
+		GetGame().GetCallqueue().CallLater(ScreenshotService, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ServiceTimeout()
+	{
+		WP_CaptureService.Get().GetOnShotReady().Remove(OnServiceShotReady);
+		Check(false, string.Format("capture service finished both shots within %1 s (%2 done)", SERVICE_WAIT_MS / 1000, m_aServicePaths.Count()));
+		Finish();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ScreenshotService()
+	{
+		Check(System.MakeScreenshot(PathOf(SERVICE_SHOWN_NAME)), "screenshot of the shutter captures requested (" + SERVICE_SHOWN_NAME + ".bmp, the portrait one should be upright and 2:3)");
 		GetGame().GetCallqueue().CallLater(Finish, 3000);
 	}
 

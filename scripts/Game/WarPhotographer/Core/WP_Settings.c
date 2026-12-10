@@ -237,6 +237,14 @@ class WP_Settings
 	int m_iCaptureSamples = 2;
 	//! Folder for capture files on this machine.
 	string m_sCaptureFolder = "$profile:WarPhotographer/capture";
+	//! Take a real image at every shutter press on this machine. Off: every photo keeps its captioned frame.
+	bool m_bCaptureEnabled = true;
+	//! Shots waiting to be shrunk and encoded; a shot beyond this gets no image (a long burst on a slow PC).
+	int m_iCaptureQueueMax = 4;
+	//! Give up on a screenshot file after this long and stop capturing on this machine.
+	int m_iCaptureFileWaitMs = 5000;
+	//! Keep the full-screen BMP of each shot next to its image (debugging only: about 11 MB a shot at 1440p).
+	bool m_bCaptureKeepRaw = false;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

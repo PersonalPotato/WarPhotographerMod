@@ -8,24 +8,36 @@ them (captioned frame). Capture runs only on the photographer's own machine, nev
 
 ## How a photo is made
 
-1. `System.MakeScreenshot` writes a full-screen BMP to `m_sCaptureFolder` (pass the path without `.bmp`: the engine
-   always appends it). The file appears a frame or two after the call, so capture waits until it exists and its size stops changing. Script can't read pixels any other way:
-   `PixelRawData` and `ScreenshotTextureData` are opaque.
-2. `WP_BmpReader` reads it a row at a time (24- or 32-bit, either row order) as `0xRRGGBB` ints.
-3. `WP_ImageScaleJob` crops the film frame and shrinks it to `m_iPhotoWidth` x `m_iPhotoHeight` (960x640, 3:2),
-   averaging `m_iCaptureSamples` x `m_iCaptureSamples` source pixels per output pixel so the time doesn't grow with
-   screen resolution, a few rows per frame within `m_iCaptureSliceMs`.
-4. `WP_DdsWriteJob` writes a DDS: BC1 (DXT1, 300 KB at 960x640) or uncompressed RGBA (2.4 MB), also time-sliced.
-5. UI shows it with `ImageWidget.LoadImageTexture(0, path, true, true)` through `WP_PhotoThumbnail.Register`.
+`WP_CameraComponent` calls `WP_CaptureService.Get().Capture(portrait)` in the frame the shutter reads the camera
+transform, so the picture and the score describe the same instant. It returns this machine's shot id, or -1 if no
+image will be made.
 
-Not built yet: the shutter hook, hiding the HUD and viewfinder for the grab, the viewfinder's own frame rectangle,
-portrait, uploads and the front page push. See the plan's build steps.
+1. Hide the viewfinder overlay (`WP_Viewfinder.SetHiddenForCapture`) and the game HUD. The photo look (exposure,
+   depth of field, blur, grain) is post-process on the main camera, so it stays in the picture.
+2. Next frame, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
+   always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring
+   the overlay and HUD back: 2 to 4 frames in all, like an SLR's mirror blackout. Script can't read pixels any other
+   way: `PixelRawData` and `ScreenshotTextureData` are opaque.
+3. In the background, `m_iCaptureSliceMs` per frame, one shot at a time (`m_iCaptureQueueMax` waiting):
+   `WP_BmpReader` reads the BMP, `WP_ImageScaleJob` crops `WP_FilmFrame.GetRect(portrait, bmpW, bmpH)` (exactly the
+   viewfinder's frame lines) and shrinks it to `m_iPhotoWidth` x `m_iPhotoHeight` (960x640, or 640x960 portrait),
+   averaging `m_iCaptureSamples`^2 source pixels per output pixel. `WP_DdsWriteJob` writes `shots/<shotId>.dds` as
+   BC1 (about 300 KB), then a `<shotId>.done` marker, and the raw BMP is deleted.
+4. `GetOnShotReady()` fires with `(shotId, path)`. UI shows the file with
+   `ImageWidget.LoadImageTexture(0, path, true, true)` once it is registered against a photo id.
+
+If a screenshot never appears (a platform that can't write files), capture switches itself off for the session and
+every photo keeps its captioned frame. Capture never runs on a headless server. Files from the last session are
+deleted at start, because shot ids restart.
+
+Not built yet: matching shot ids to photo ids (step 3), uploads and the front page push. See the plan's build steps.
 
 ## Format test (`-wpCaptureSpike`)
 
-`WP_CaptureSpike` (diag builds only) runs steps 1 to 4 once, writes `spike_bc1.dds`, `spike_rgba.dds` and
+`WP_CaptureSpike` (diag builds only) first tests the format: it writes `spike_bc1.dds`, `spike_rgba.dds` and
 `spike_bc1_512.dds`, loads each into an `ImageWidget`, and screenshots the result to `spike_shown.bmp`, all in
-`$profile:WarPhotographer/capture/spike/`.
+`$profile:WarPhotographer/capture/spike/`. Then it takes a landscape and a portrait shot through `WP_CaptureService`,
+the way the shutter does, and screenshots them side by side to `spike_service.bmp`.
 
 ```
 powershell -ExecutionPolicy Bypass -File "<worktree>\tools\run_playtest.ps1" -CaptureSpike

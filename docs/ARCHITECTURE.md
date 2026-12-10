@@ -20,7 +20,7 @@ Prefabs live under `Prefabs/Items/WarPhotographer/`.
 
 ## Shutter flow
 
-1. `WP_CameraComponent.ActivateAction` (gadget fire input while raised) waits the shutter lag, reads the rendered camera transform and FOV, autofocuses on the centre, builds a `WP_ShutterRequest`.
+1. `WP_CameraComponent.ActivateAction` (gadget fire input while raised) waits the shutter lag, reads the rendered camera transform and FOV, autofocuses on the centre, builds a `WP_ShutterRequest`. `WP_CaptureService.Capture` takes the real image on the photographer's machine in the same frame (Capture, optional).
 2. `SCR_PlayerController.WP_SendShutter` sends it to the server (or calls straight through in single player / on a listen host).
 3. `WP_PhotoService.HandleShutter` validates (rate limit, camera held, camera near eyes, FOV within the lens range, frames left).
 4. `WP_SnapshotBuilder.Build` → `WP_PhotoScorer.Score` → `WP_PhotoStore.AddUnfiled`.

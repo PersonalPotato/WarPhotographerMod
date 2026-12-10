@@ -1,0 +1,402 @@
+// War Photographer: takes the real photo at the shutter, on the photographer's own machine.
+// Owned by: Capture.
+//
+// Camera calls Capture() in the same frame it reads the camera transform for the shutter request, so the picture and
+// the score describe the same instant. Then:
+//   1. hide the viewfinder overlay (WP_Viewfinder.SetHiddenForCapture) and the game HUD; the photo look stays on
+//   2. next frame (UI visibility applies a frame late), System.MakeScreenshot to shots/raw_<shotId>.bmp
+//   3. once the file exists and stops growing, bring the overlay and HUD back (2 to 4 frames in all: the SLR's
+//      mirror blackout)
+//   4. in the background, a few ms per frame: crop the film frame (WP_FilmFrame.GetRect with the shot's orientation),
+//      shrink to m_iPhotoWidth x m_iPhotoHeight (swapped for portrait), write shots/<shotId>.dds as BC1, then a
+//      <shotId>.done marker, and delete the raw BMP
+//   5. GetOnShotReady() fires with (shotId, path)
+// Shot ids are this machine's own; the shutter request carries them so the photo id can be matched later (plan
+// step 3). Nothing in scoring or filing waits on any of this: a shot with no image falls back to the captioned frame.
+// Client-only: Capture() refuses on a headless server (System.IsConsoleApp).
+
+void WP_ShotReady(int shotId, string path);
+typedef func WP_ShotReady;
+
+class WP_CaptureShot
+{
+	int m_iShotId;
+	bool m_bPortrait;
+	string m_sRawName;		//!< path without ".bmp", for MakeScreenshot (which always appends it)
+	string m_sRawPath;		//!< the file MakeScreenshot actually writes
+	string m_sImagePath;
+	string m_sDonePath;
+}
+
+class WP_CaptureService
+{
+	protected static ref WP_CaptureService s_Instance;
+	protected static BaseWorld s_World;
+
+	protected string m_sFolder;
+	protected int m_iNextShotId = 1;
+	protected bool m_bCaptureWorks = true;	//!< false once a screenshot never appeared on this machine
+	protected bool m_bTicking;
+
+	// The grab (one at a time)
+	protected ref WP_CaptureShot m_Grabbing;
+	protected bool m_bScreenshotRequested;
+	protected int m_iGrabStarted;
+	protected int m_iLastSize = -1;
+	protected bool m_bHidHud;
+
+	// Background processing (one shot at a time, the rest queue)
+	protected ref array<ref WP_CaptureShot> m_aQueue = {};
+	protected ref WP_CaptureShot m_Processing;
+	protected ref WP_BmpReader m_Reader;
+	protected ref WP_ImageScaleJob m_ScaleJob;
+	protected ref WP_DdsWriteJob m_WriteJob;
+	protected int m_iProcessStarted;
+
+	protected ref map<int, string> m_mReady = new map<int, string>();
+	protected ref ScriptInvokerBase<WP_ShotReady> m_OnShotReady = new ScriptInvokerBase<WP_ShotReady>();
+
+	//------------------------------------------------------------------------------------------------
+	//! The service for this world. Statics survive between Workbench play sessions, so a new world starts fresh.
+	static WP_CaptureService Get()
+	{
+		BaseWorld world = GetGame().GetWorld();
+		if (!s_Instance || s_World != world)
+		{
+			if (s_Instance)
+				s_Instance.Shutdown();
+
+			s_World = world;
+			s_Instance = new WP_CaptureService();
+		}
+
+		return s_Instance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void WP_CaptureService()
+	{
+		WP_Settings settings = WP_Settings.Get();
+		m_sFolder = settings.m_sCaptureFolder + "/shots";
+		FileIO.MakeDirectory("$profile:WarPhotographer");
+		FileIO.MakeDirectory(settings.m_sCaptureFolder);
+		FileIO.MakeDirectory(m_sFolder);
+		DeleteOldShots();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Take the photo for a shutter press now. Returns the shot id, or -1 if no image will be made for this shot
+	//! (capture off, not working on this machine, a headless server, or a grab or queue already full).
+	int Capture(bool portrait)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (!settings.m_bCaptureEnabled || !m_bCaptureWorks || System.IsConsoleApp())
+			return -1;
+
+		if (m_Grabbing)
+		{
+			WP_Log.Debug("Capture: still grabbing the last shot, no image for this one");
+			return -1;
+		}
+
+		if (m_aQueue.Count() >= settings.m_iCaptureQueueMax)
+		{
+			WP_Log.Debug("Capture: queue full, no image for this shot");
+			return -1;
+		}
+
+		WP_CaptureShot shot = new WP_CaptureShot();
+		shot.m_iShotId = m_iNextShotId;
+		m_iNextShotId++;
+		shot.m_bPortrait = portrait;
+		shot.m_sRawName = string.Format("%1/raw_%2", m_sFolder, shot.m_iShotId);
+		shot.m_sRawPath = shot.m_sRawName + ".bmp";
+		shot.m_sImagePath = string.Format("%1/%2.dds", m_sFolder, shot.m_iShotId);
+		shot.m_sDonePath = string.Format("%1/%2.done", m_sFolder, shot.m_iShotId);
+		FileIO.DeleteFile(shot.m_sRawPath);
+		FileIO.DeleteFile(shot.m_sDonePath);
+
+		m_Grabbing = shot;
+		m_bScreenshotRequested = false;
+		m_iLastSize = -1;
+		HideOverlay();
+		StartTicking();
+		return shot.m_iShotId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! (shotId, path) once a shot's image file is complete on this machine.
+	ScriptInvokerBase<WP_ShotReady> GetOnShotReady()
+	{
+		return m_OnShotReady;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Path of a finished shot's image, or empty if it isn't ready (or never will be).
+	string GetImagePath(int shotId)
+	{
+		string path;
+		m_mReady.Find(shotId, path);
+		return path;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! False once a screenshot failed to appear on this machine; later shots then make no image.
+	bool CanCapture()
+	{
+		return m_bCaptureWorks && !System.IsConsoleApp();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartTicking()
+	{
+		if (m_bTicking)
+			return;
+
+		m_bTicking = true;
+		GetGame().GetCallqueue().CallLater(Tick, 0, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Shutdown()
+	{
+		if (m_bTicking)
+			GetGame().GetCallqueue().Remove(Tick);
+
+		m_bTicking = false;
+		if (m_Reader)
+			m_Reader.Close();
+
+		if (m_Grabbing)
+			ShowOverlay();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Tick()
+	{
+		if (m_Grabbing)
+			StepGrab();
+
+		if (m_Processing || !m_aQueue.IsEmpty())
+			StepProcess(WP_Settings.Get().m_iCaptureSliceMs);
+
+		if (!m_Grabbing && !m_Processing && m_aQueue.IsEmpty())
+		{
+			GetGame().GetCallqueue().Remove(Tick);
+			m_bTicking = false;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// The grab
+	//------------------------------------------------------------------------------------------------
+	protected void HideOverlay()
+	{
+		WP_Viewfinder.SetHiddenForCapture(true);
+
+		m_bHidHud = false;
+		SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
+		if (hud && hud.IsVisible())
+		{
+			hud.SetVisible(false);
+			m_bHidHud = true;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowOverlay()
+	{
+		WP_Viewfinder.SetHiddenForCapture(false);
+
+		SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
+		if (hud && m_bHidHud)
+			hud.SetVisible(true);
+
+		m_bHidHud = false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StepGrab()
+	{
+		// First tick after hiding: the UI is gone from this frame on, so take the screenshot now
+		if (!m_bScreenshotRequested)
+		{
+			m_bScreenshotRequested = true;
+			m_iGrabStarted = System.GetTickCount();
+			if (!System.MakeScreenshot(m_Grabbing.m_sRawName))
+				EndGrab(false, "MakeScreenshot refused the path " + m_Grabbing.m_sRawName);
+
+			return;
+		}
+
+		int size = FileSize(m_Grabbing.m_sRawPath);
+		if (size > 0 && size == m_iLastSize)
+		{
+			EndGrab(true, string.Empty);
+			return;
+		}
+
+		m_iLastSize = size;
+		if (System.GetTickCount() - m_iGrabStarted > WP_Settings.Get().m_iCaptureFileWaitMs)
+			EndGrab(false, "the screenshot file never appeared");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void EndGrab(bool ok, string why)
+	{
+		ShowOverlay();
+
+		if (ok)
+		{
+			WP_Log.Debug(string.Format("Capture: shot %1 grabbed in %2 ms", m_Grabbing.m_iShotId, System.GetTickCount() - m_iGrabStarted));
+			m_aQueue.Insert(m_Grabbing);
+		}
+		else
+		{
+			// Most likely a platform that can't write screenshots: stop trying, shots keep their captioned frame
+			m_bCaptureWorks = false;
+			WP_Log.Warning("Capture: no image for this or later shots on this machine: " + why);
+		}
+
+		m_Grabbing = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Background processing
+	//------------------------------------------------------------------------------------------------
+	protected void StepProcess(int budgetMs)
+	{
+		if (!m_Processing)
+		{
+			m_Processing = m_aQueue[0];
+			m_aQueue.RemoveOrdered(0);
+			m_iProcessStarted = System.GetTickCount();
+			if (!StartScale())
+			{
+				FinishShot(false);
+				return;
+			}
+		}
+
+		if (m_ScaleJob)
+		{
+			if (!m_ScaleJob.Step(budgetMs))
+				return;
+
+			m_Reader.Close();
+			if (m_ScaleJob.HasFailed())
+			{
+				m_ScaleJob = null;
+				FinishShot(false);
+				return;
+			}
+
+			m_WriteJob = new WP_DdsWriteJob(m_ScaleJob.GetImage(), m_Processing.m_sImagePath, WP_EDdsFormat.BC1);
+			m_ScaleJob = null;
+			return;
+		}
+
+		if (m_WriteJob && m_WriteJob.Step(budgetMs))
+		{
+			bool written = !m_WriteJob.HasFailed();
+			m_WriteJob = null;
+			FinishShot(written);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool StartScale()
+	{
+		m_Reader = new WP_BmpReader();
+		if (!m_Reader.Open(m_Processing.m_sRawPath))
+			return false;
+
+		// Crop exactly at the frame lines, sized from the BMP itself (in a window it isn't the monitor's size)
+		int cropX;
+		int cropY;
+		int cropW;
+		int cropH;
+		WP_FilmFrame.GetRect(m_Processing.m_bPortrait, m_Reader.GetWidth(), m_Reader.GetHeight(), cropX, cropY, cropW, cropH);
+
+		WP_Settings settings = WP_Settings.Get();
+		int dstW = settings.m_iPhotoWidth;
+		int dstH = settings.m_iPhotoHeight;
+		if (m_Processing.m_bPortrait)
+		{
+			dstW = settings.m_iPhotoHeight;
+			dstH = settings.m_iPhotoWidth;
+		}
+
+		m_ScaleJob = new WP_ImageScaleJob(m_Reader, cropX, cropY, cropW, cropH, dstW, dstH, settings.m_iCaptureSamples);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishShot(bool ok)
+	{
+		if (m_Reader)
+			m_Reader.Close();
+
+		m_Reader = null;
+
+		if (!WP_Settings.Get().m_bCaptureKeepRaw)
+			FileIO.DeleteFile(m_Processing.m_sRawPath);
+
+		int shotId = m_Processing.m_iShotId;
+		string path = m_Processing.m_sImagePath;
+		string donePath = m_Processing.m_sDonePath;
+		int took = System.GetTickCount() - m_iProcessStarted;
+		m_Processing = null;
+
+		if (!ok)
+		{
+			WP_Log.Warning(string.Format("Capture: shot %1 could not be processed; it keeps the captioned frame", shotId));
+			FileIO.DeleteFile(path);
+			return;
+		}
+
+		// The marker goes last, so a half-written image is never taken for a finished one
+		FileHandle done = FileIO.OpenFile(donePath, FileMode.WRITE);
+		if (done)
+		{
+			done.WriteLine(path);
+			done.Close();
+		}
+
+		m_mReady.Set(shotId, path);
+		WP_Log.Debug(string.Format("Capture: shot %1 ready in %2 ms: %3", shotId, took, path));
+		m_OnShotReady.Invoke(shotId, path);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Files
+	//------------------------------------------------------------------------------------------------
+	protected int FileSize(string path)
+	{
+		FileHandle file = FileIO.OpenFile(path, FileMode.READ);
+		if (!file)
+			return -1;
+
+		int size = file.GetLength();
+		file.Close();
+		return size;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Shot ids restart every session, so the last session's files go. (The gallery keeps its own copies once
+	//! uploads exist, plan step 4.)
+	protected void DeleteOldShots()
+	{
+		array<string> files = {};
+		FileIO.FindFiles(files.Insert, m_sFolder, ".dds");
+		FileIO.FindFiles(files.Insert, m_sFolder, ".bmp");
+		FileIO.FindFiles(files.Insert, m_sFolder, ".done");
+		foreach (string file : files)
+		{
+			FileIO.DeleteFile(file);
+		}
+
+		if (!files.IsEmpty())
+			WP_Log.Debug(string.Format("Capture: removed %1 files from the last session", files.Count()));
+	}
+}
