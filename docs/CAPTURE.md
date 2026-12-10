@@ -18,7 +18,9 @@ image will be made.
    its own instant hide (`SCR_MenuEditorComponent.SetVisible(false, true)`) is used as well. Only what the grab hid
    is shown again. The photo look (exposure,
    depth of field, blur, grain) is post-process on the main camera, so it stays in the picture.
-2. `m_iCaptureHideFrames` frames later (2; a widget hidden this frame can still be in the grabbed frame), hiding
+2. After a wait (`m_iCaptureHideFrames` world frames, `m_iCaptureHideTicks` ticks and `m_iCaptureHideMs`, capped at
+   `m_iCaptureHideMaxMs`; launch parameters `-wpCaptureHideMs=` etc. override them; a widget hidden this frame can
+   still be in a grab taken soon after), hiding
    anything that showed itself meanwhile, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
    always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring
    the overlay and HUD back: 4 to 6 frames in all, like an SLR's mirror blackout. Script can't read pixels any other

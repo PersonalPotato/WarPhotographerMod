@@ -52,6 +52,12 @@ class WP_CaptureService
 	//! hidden this frame can still be in the frame the engine grabs (PC run 2: viewfinder lines, name tags, GM panels).
 	protected int m_iHideFrame;
 	protected int m_iHideStarted;
+	//! Ticks of this service since the hide. World frame numbers run faster than rendered frames (PC run 3: +2 in
+	//! 9 ms at 140 fps), so the wait counts our own ticks and milliseconds as well.
+	protected int m_iHideTicks;
+	protected int m_iHideFramesWanted;
+	protected int m_iHideTicksWanted;
+	protected int m_iHideMsWanted;
 
 	// Background processing (one shot at a time, the rest queue)
 	protected ref array<ref WP_CaptureShot> m_aQueue = {};
@@ -130,6 +136,8 @@ class WP_CaptureService
 		HideOverlay();
 		m_iHideFrame = GetFrameNumber();
 		m_iHideStarted = System.GetTickCount();
+		m_iHideTicks = 0;
+		ReadHideWait();
 		StartTicking();
 		return shot.m_iShotId;
 	}
@@ -222,6 +230,9 @@ class WP_CaptureService
 		// The Game Master editor fades most of its UI by opacity, not visibility, so use its own hide, instantly
 		m_HiddenEditorMenu = null;
 		SCR_MenuEditorComponent editorMenu = SCR_MenuEditorComponent.Cast(SCR_BaseEditorComponent.GetInstance(SCR_MenuEditorComponent));
+		if (editorMenu)
+			WP_Log.Debug(string.Format("Capture: GM editor menu component found, menu %1, visible %2", editorMenu.GetMenu() != null, editorMenu.IsVisible()));
+
 		if (editorMenu && editorMenu.GetMenu() && editorMenu.IsVisible())
 		{
 			editorMenu.SetVisible(false, true);
@@ -250,6 +261,25 @@ class WP_CaptureService
 			}
 			child = child.GetSibling();
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The wait between hiding the UI and the screenshot, from WP_Settings. Launch parameters -wpCaptureHideMs=,
+	//! -wpCaptureHideTicks= and -wpCaptureHideFrames= override it, to tune on a PC without a rebuild.
+	protected void ReadHideWait()
+	{
+		WP_Settings settings = WP_Settings.Get();
+		m_iHideMsWanted = settings.m_iCaptureHideMs;
+		m_iHideTicksWanted = settings.m_iCaptureHideTicks;
+		m_iHideFramesWanted = settings.m_iCaptureHideFrames;
+
+		string value;
+		if (System.GetCLIParam("wpCaptureHideMs", value))
+			m_iHideMsWanted = value.ToInt();
+		if (System.GetCLIParam("wpCaptureHideTicks", value))
+			m_iHideTicksWanted = value.ToInt();
+		if (System.GetCLIParam("wpCaptureHideFrames", value))
+			m_iHideFramesWanted = value.ToInt();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -293,8 +323,11 @@ class WP_CaptureService
 		if (!m_bScreenshotRequested)
 		{
 			WP_Settings settings = WP_Settings.Get();
-			// (the time limit covers a world whose frame number doesn't move, e.g. paused)
-			if (GetFrameNumber() - m_iHideFrame < settings.m_iCaptureHideFrames && System.GetTickCount() - m_iHideStarted < 250)
+			m_iHideTicks++;
+			int hideMs = System.GetTickCount() - m_iHideStarted;
+			int hideFrames = GetFrameNumber() - m_iHideFrame;
+			bool waited = hideFrames >= m_iHideFramesWanted && m_iHideTicks > m_iHideTicksWanted && hideMs >= m_iHideMsWanted;
+			if (!waited && hideMs < settings.m_iCaptureHideMaxMs)
 			{
 				if (settings.m_bCaptureHideAllUi)
 					HideTopLevelWidgets();
@@ -307,6 +340,9 @@ class WP_CaptureService
 				}
 				return;
 			}
+
+			WP_Log.Debug(string.Format("Capture: shot %1 grab after %2 ticks, %3 world frames, %4 ms; hid %5 top-level widgets, GM editor UI hidden %6",
+				m_Grabbing.m_iShotId, m_iHideTicks, hideFrames, hideMs, m_aHiddenUi.Count(), m_HiddenEditorMenu != null));
 
 			m_bScreenshotRequested = true;
 			m_iGrabStarted = System.GetTickCount();
