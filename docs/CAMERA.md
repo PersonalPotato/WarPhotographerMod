@@ -24,7 +24,7 @@ Notes:
 
 - V is the vanilla fire-mode key. The camera has one fire mode and one muzzle, so the vanilla action does nothing while
   the camera is in hand.
-- The adjust actions (`WP_CameraAdjustUp/Down`: mouse wheel up/down, d-pad up/down) live in their own context,
+- The adjust actions (`WP_CameraAdjustUp/Down` on the d-pad, `WP_CameraWheelUp/Down` on the wheel) live in their own context,
   `WP_CameraRaisedContext` (Priority 45, Flags `0xa 0`, written the way vanilla writes context flags). The camera
   activates it every frame while raised. It sits above `CharacterMovementContext` (Priority 10), where vanilla binds the
   plain wheel to movement speed, so while aiming the wheel changes exposure instead.
@@ -36,8 +36,10 @@ Notes:
   the aim context.
 - Vanilla scope zoom is RB + d-pad up/down in the magnification context, which the camera never activates, so the plain
   d-pad here doesn't clash with it.
-- Each wheel notch or d-pad press is one step (the camera listens for the press, not the value, which lingers for a
-  few frames after a wheel notch). Holding the d-pad doesn't repeat.
+- The wheel has its own actions, `WP_CameraWheelUp/Down` (`Type AnalogRelative`, same context). The camera polls their
+  values every frame while raised and steps once each time a value rises past 0.5, then waits for it to drop below 0.2
+  before stepping again. (Action listeners didn't work for the wheel: `VALUE` stepped every frame while the value
+  lingered, `DOWN` fired once per raise.) The d-pad keeps a `DOWN` listener: one step per press, no repeat when held.
 
 ## Exposure modes
 
@@ -54,3 +56,14 @@ shutter and aperture.
 
 The server never takes the camera-set values from the client: `WP_PhotoService` rebuilds a `WP_ExposureState` from the
 mode and the values the player sets in it, and solves the rest itself.
+
+## Autofocus subject lock
+
+While the focus button is held (or always, with `m_bAutofocusNeedsButton` off), autofocus locks on to the character or
+vehicle the focus area hits. While locked, focus follows that subject (a character's chest, a vehicle's centre)
+instead of whatever is in the middle of the frame, so you can lock on and reframe. The lock drops when you let go of the
+focus button (the focus distance stays), lower the camera, or the subject dies, is deleted or leaves the frame.
+
+`WP_CameraComponent.GetFocusSubject()` and `GetFocusSubjectPoint()` give the UI the subject and the world point to draw
+the focus brackets at. The server doesn't know about the lock: with `m_bTrustClientFocus` on it takes the client's focus
+distance, otherwise it measures the centre of the frame.
