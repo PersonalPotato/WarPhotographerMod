@@ -489,15 +489,19 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! wide_open and slow_shutter can't be exposed correctly in daylight at ISO 100 (a real photographer would use an
-	//! ND filter), so those shots switch the brightness shift off to show their own effect. dof_strong exaggerates the
-	//! depth of field to show whether the shader responds at all; dof_slot8 tries vanilla's DOF slot instead of ours,
-	//! in case the engine runs only one bokeh pass per camera.
+	//! Every shot is metered with the exposure triangle (shutter solved for the aperture and film speed), except
+	//! over2 / under2 on purpose and slow_shutter: f/16 at 1/8 can't be exposed correctly in daylight, so that shot
+	//! switches the brightness shift off to show the blur. A US soldier stands 3 m in front of the camera for the
+	//! aperture shots, so autofocus locks on him and the trees behind show the depth of field. dof_strong
+	//! exaggerates the blur to show whether the shader responds at all; dof_slot8 tries vanilla's DOF slot instead
+	//! of ours, in case the engine runs only one bokeh pass per camera.
 	protected static const ref array<string> LOOK_SHOTS = {"correct", "over2", "under2", "wide_open", "stopped_down", "slow_shutter", "iso1600", "dof_strong", "dof_slot8"};
+	protected static const ResourceName NEAR_SUBJECT_PREFAB = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
 
 	protected float m_fLookExposureScale = -1;
 	protected float m_fLookDofScale;
 	protected int m_iLookPriorityDof;
+	protected IEntity m_NearSubject;
 
 	//------------------------------------------------------------------------------------------------
 	//! Put the look tunables back as they were before the look shots, and re-attach the passes if a slot moved.
@@ -522,6 +526,28 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Index of the shutter stop nearest to a speed in seconds.
+	protected int ShutterStop(float seconds)
+	{
+		return WP_Exposure.FindNearestStop(WP_Exposure.SHUTTER_STOPS, seconds);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stand a soldier 3 m in front of the view, facing it, for the depth-of-field shots.
+	protected void SpawnNearSubject()
+	{
+		if (m_NearSubject)
+			return;
+
+		vector mat[4];
+		GetGame().GetWorld().GetCurrentCamera(mat);
+		vector flat = Vector(mat[2][0], 0, mat[2][2]).Normalized();
+		vector pos = mat[3] + flat * 3;
+		m_NearSubject = Spawn(NEAR_SUBJECT_PREFAB, Ground(pos[0], pos[2]), flat.ToYaw() + 180);
+		Check(m_NearSubject != null, "photo look: spawn a soldier 3 m ahead for the depth-of-field shots");
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Set Manual exposure for one look screenshot. The base is ISO 100 at 1/250 with the aperture the meter wants.
 	protected void Step4c2b_LookShot(int index)
 	{
@@ -533,6 +559,9 @@ class WP_SelfTest
 			if (camera)
 				camera.GetExposureState().SetFromValues(WP_EExposureMode.AUTO, 5.6, 0.004, 400);
 
+			if (m_NearSubject)
+				SCR_EntityHelper.DeleteEntityAndChildren(m_NearSubject);
+
 			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 500);
 			return;
 		}
@@ -543,25 +572,35 @@ class WP_SelfTest
 		int slowest = WP_Exposure.SHUTTER_STOPS.Count() - 1;
 		int widest = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, WP_LensData.GetMaxAperture(camera.GetLens()));
 		float sceneEv = WP_Exposure.GetCurrentSceneEv();
-		float baseAperture = WP_Exposure.SolveAperture(sceneEv, WP_Exposure.SHUTTER_STOPS[2], 100, 1, 64);
+		int base = ShutterStop(0.004);
+		float baseAperture = WP_Exposure.SolveAperture(sceneEv, WP_Exposure.SHUTTER_STOPS[base], 100, 1, 64);
 		int ap = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, baseAperture);
-		int sh = 2;
+		int sh = base;
 		int iso = 100;
+
+		// Aperture shots: open up or stop down, and meter the shutter for it
+		if (index == 3 || index == 7 || index == 8)
+			ap = widest;
+		else if (index == 4)
+			ap = last;
+
+		if (index >= 3 && index <= 8 && index != 5)
+		{
+			SpawnNearSubject();
+			if (index == 6)
+				iso = 1600;
+
+			sh = ShutterStop(WP_Exposure.SolveShutter(sceneEv, WP_Exposure.APERTURE_STOPS[ap], iso));
+		}
 
 		switch (index) // order of LOOK_SHOTS
 		{
-			case 1: sh = 4; break;
-			case 2: sh = 0; break;
-			case 3: sh = 0; ap = widest; settings.m_fLookExposureScale = 0; break;
-			case 4: sh = Math.ClampInt(2 + (last - ap), 0, slowest); ap = last; break;
+			case 1: sh = Math.ClampInt(base + 2, 0, slowest); break;
+			case 2: sh = Math.ClampInt(base - 2, 0, slowest); break;
 			case 5: sh = slowest; ap = last; settings.m_fLookExposureScale = 0; break;
-			case 6: iso = 1600; sh = 0; ap = Math.ClampInt(ap + 2, widest, last); break;
-			case 7: sh = 0; ap = widest; settings.m_fLookExposureScale = 0; settings.m_fLookDofScale = 8; break;
+			case 7: settings.m_fLookDofScale = 8; break;
 			case 8:
 			{
-				sh = 0;
-				ap = widest;
-				settings.m_fLookExposureScale = 0;
 				settings.m_fLookDofScale = 8;
 				settings.m_iLookPriorityDof = 8;
 				WP_PhotoLookDriver.Get().GetLook().Clear();
@@ -582,7 +621,12 @@ class WP_SelfTest
 		if (look)
 			described = look.Describe();
 
-		Print(string.Format("[WarPhotographer] SELFTEST %1: %2 | screenshot %3", name, described, System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp")), LogLevel.NORMAL);
+		float meter;
+		WP_CameraComponent camera = FindCamera();
+		if (camera)
+			meter = -WP_Exposure.GetExposureError(camera);
+
+		Print(string.Format("[WarPhotographer] SELFTEST %1: %2 | meter %3 EV | screenshot %4", name, described, meter.ToString(-1, 1), System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp")), LogLevel.NORMAL);
 		Step4c2b_LookShot(index + 1);
 	}
 

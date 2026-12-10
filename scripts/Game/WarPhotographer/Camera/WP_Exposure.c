@@ -15,8 +15,9 @@ enum WP_EExposureSetting
 
 class WP_Exposure
 {
-	//! Shutter speeds in seconds, fastest first (1/1000 .. 1/8).
-	static const ref array<float> SHUTTER_STOPS = {0.001, 0.002, 0.004, 0.008, 0.016667, 0.033333, 0.066667, 0.125};
+	//! Shutter speeds in seconds, fastest first (1/8000 .. 1/8), like a late pro SLR. The fast end is what lets f/2
+	//! work in full sun at ISO 100 (sunny 16: f/16 at 1/125 = f/2 at 1/8000).
+	static const ref array<float> SHUTTER_STOPS = {0.000125, 0.00025, 0.0005, 0.001, 0.002, 0.004, 0.008, 0.016667, 0.033333, 0.066667, 0.125};
 
 	//! Full f-stops, widest first.
 	static const ref array<float> APERTURE_STOPS = {2, 2.8, 4, 5.6, 8, 11, 16};
@@ -153,7 +154,7 @@ class WP_ExposureState
 	WP_EExposureSetting m_eSelected = WP_EExposureSetting.MODE;
 
 	//! Values the player set (used as-is in Manual; shutter also in Shutter priority).
-	int m_iShutterIndex = 2;	//!< 1/250
+	int m_iShutterIndex = 5;	//!< 1/250
 	int m_iApertureIndex = 3;	//!< f/5.6
 	int m_iIso = 400;
 
