@@ -48,7 +48,7 @@ class WP_EventBuffer
 			return;
 
 		gameMode.GetOnControllableDestroyed().Insert(buffer.OnControllableDestroyed);
-		gameMode.GetOnControllableSpawned().Insert(buffer.OnControllableSpawned);
+
 		buffer.m_HookedGameMode = gameMode;
 		WP_Log.Debug("Event buffer hooked to game mode.");
 	}
@@ -69,12 +69,6 @@ class WP_EventBuffer
 		EventHandlerManagerComponent handlers = EventHandlerManagerComponent.Cast(entity.FindComponent(EventHandlerManagerComponent));
 		if (handlers)
 			handlers.RegisterScriptHandler("OnProjectileShot", this, OnProjectileShot);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OnControllableSpawned(IEntity entity)
-	{
-		WatchShots(entity);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -33,3 +33,16 @@ modded class SCR_VehicleDamageManagerComponent
 		WP_EventBuffer.Get().OnDamageTaken(GetOwner(), damageContext);
 	}
 }
+
+//------------------------------------------------------------------------------------------------
+modded class SCR_CharacterControllerComponent
+{
+	override void OnInit(IEntity owner)
+	{
+		super.OnInit(owner);
+
+		// Every character, AI or player, however it was spawned: listen for its shots.
+		if (WP_EventBuffer.IsAuthority())
+			WP_EventBuffer.Get().WatchShots(owner);
+	}
+}
