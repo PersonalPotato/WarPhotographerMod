@@ -87,6 +87,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 
 	//! Client: an input is held down and may turn into its hold action.
 	protected bool m_bAdvanceHeld;
+	protected ref WP_AdvanceLever m_AdvanceLever;
 	protected bool m_bSelectHeld;
 
 	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
@@ -359,8 +360,19 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			return;
 
 		m_bAdvancing = true;
+		GetAdvanceLever().Play(WP_Settings.Get().m_fFilmAdvanceTime);
 		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The lever on the model, created on first use (the model's bones are ready by then).
+	WP_AdvanceLever GetAdvanceLever()
+	{
+		if (!m_AdvanceLever)
+			m_AdvanceLever = new WP_AdvanceLever(GetOwner());
+
+		return m_AdvanceLever;
 	}
 
 	//------------------------------------------------------------------------------------------------

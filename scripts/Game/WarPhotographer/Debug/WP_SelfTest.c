@@ -272,10 +272,94 @@ class WP_SelfTest
 		if (camera && gadgets)
 		{
 			Check(gadgets.GetHeldGadget() == camera.GetOwner(), "camera is held in hand");
-			// Put it back so a hands-on session starts with the camera stowed
-			if (System.IsCLIParam("wpSelfTestStay"))
-				gadgets.RemoveHeldGadget();
 		}
+
+		Step4d_LeverAxis(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Find which SetBone angle turns the lever about the vertical, and which way swings the tip out to the right.
+	protected void Step4d_LeverAxis(int axis)
+	{
+		WP_CameraComponent camera = FindCamera();
+		if (!camera)
+		{
+			Step5_Combat();
+			return;
+		}
+
+		WP_AdvanceLever lever = camera.GetAdvanceLever();
+		if (axis == 0)
+		{
+			Check(lever.IsValid(), "camera model has the advance lever bone");
+			if (!lever.IsValid())
+			{
+				Step5_Combat();
+				return;
+			}
+
+			lever.SetAngle(0);
+			GetGame().GetCallqueue().CallLater(Step4e_LeverRest, 200);
+			return;
+		}
+
+		WP_AdvanceLever.s_iAxis = axis - 1;
+		WP_AdvanceLever.s_fSign = 1;
+		lever.SetAngle(90);
+		GetGame().GetCallqueue().CallLater(Step4f_LeverRead, 1000, false, axis);
+	}
+
+	protected vector m_vLeverRest[4];
+	protected int m_iLeverAxisFound = -1;
+	protected float m_fLeverSignFound;
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4e_LeverRest()
+	{
+		FindCamera().GetAdvanceLever().GetBoneMatrix(m_vLeverRest);
+		Print(string.Format("[WarPhotographer] SELFTEST lever rest: x %1 y %2 z %3 pos %4", m_vLeverRest[0], m_vLeverRest[1], m_vLeverRest[2], m_vLeverRest[3]), LogLevel.NORMAL);
+		Step4d_LeverAxis(1);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4f_LeverRead(int axis)
+	{
+		WP_AdvanceLever lever = FindCamera().GetAdvanceLever();
+		vector mat[4];
+		lever.GetBoneMatrix(mat);
+
+		// Where the lever tip (model -Z from the pivot at rest) points after turning 90 degrees
+		vector tip = "0 0 -1";
+		vector rotated = mat[0] * (tip * m_vLeverRest[0]) + mat[1] * (tip * m_vLeverRest[1]) + mat[2] * (tip * m_vLeverRest[2]);
+		float turned = Math.Atan2(rotated[0], -rotated[2]) * Math.RAD2DEG;
+		Print(string.Format("[WarPhotographer] SELFTEST lever angle[%1]=90: tip points %2, turned %3 deg, length %4", axis - 1, rotated, turned, rotated.Length()), LogLevel.NORMAL);
+
+		if (Math.AbsFloat(rotated[1]) < 0.1 && Math.AbsFloat(rotated[0]) > 0.5)
+		{
+			m_iLeverAxisFound = axis - 1;
+			m_fLeverSignFound = 1;
+			if (rotated[0] < 0)
+				m_fLeverSignFound = -1;
+		}
+
+		lever.SetAngle(0);
+		if (axis < 3)
+		{
+			Step4d_LeverAxis(axis + 1);
+			return;
+		}
+
+		Check(m_iLeverAxisFound >= 0, string.Format("lever turns about the vertical: angle[%1], sign %2", m_iLeverAxisFound, m_fLeverSignFound));
+		if (m_iLeverAxisFound >= 0)
+		{
+			WP_AdvanceLever.s_iAxis = m_iLeverAxisFound;
+			WP_AdvanceLever.s_fSign = m_fLeverSignFound;
+		}
+
+		// Put it back so a hands-on session starts with the camera stowed
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
+		if (gadgets && System.IsCLIParam("wpSelfTestStay"))
+			gadgets.RemoveHeldGadget();
 
 		Step5_Combat();
 	}

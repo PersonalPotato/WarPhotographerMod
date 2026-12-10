@@ -2,6 +2,8 @@ MetaFileClass {
  Name "{E508860930C8AE7C}Assets/Items/WarPhotographer/Camera_SLR/WP_Camera_SLR.xob"
  Configurations {
   FBXResourceClass PC {
+   ExportSkinning 1
+   ExportSceneHierarchy 1
    MaterialAssigns {
     MaterialAssignClass "{6B142D26B748109E}" {
      SourceMaterial "WP_Camera_Chrome"
