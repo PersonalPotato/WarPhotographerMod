@@ -13,6 +13,7 @@ All script lives under `scripts/Game/WarPhotographer/`, one folder per module. E
 | Loadout | `Loadout/` | Press role: vest, loadout prefab, arsenal entries, roll and lens items, spare bodies | Camera, Filing prefabs |
 | UI | `UI/` | `WP_PhotoFeedback` (prototype hint), then viewfinder overlay, meter needle, gallery, front page | Network calls into it |
 | GameMode | `GameMode/` | Round-level server logic: `WP_FrontPageDesk` sends the front page to every player at round end and collects their votes | UI (page data), Filing (gallery), Network |
+| Capture | `Capture/` | Real photo images on the photographer's machine: screenshot, crop to the film frame, shrink, encode to DDS (see [CAPTURE](CAPTURE.md)). Client-only, optional: nothing in scoring or filing waits on it | UI (`WP_PhotoThumbnail.Register`), Camera |
 | Debug | `Debug/` | `WP_SelfTest`, the automated in-game smoke test (diag builds and `-wpSelfTest` only) | calls each module's own test file |
 
 Prefabs live under `Prefabs/Items/WarPhotographer/`.

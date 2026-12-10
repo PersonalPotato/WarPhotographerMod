@@ -209,6 +209,15 @@ class WP_Settings
 	//! Longest caption a player may write, in characters.
 	int m_iMaxCaptionLength = 100;
 
+	// --- Photo capture (added by Capture) ---
+	//! Width and height of a stored photo in pixels, 3:2 like 35mm film. Both multiples of 4 (BC1 blocks).
+	int m_iPhotoWidth = 960;
+	int m_iPhotoHeight = 640;
+	//! Milliseconds of script work per frame for decoding, scaling and encoding a photo, so capture never hitches.
+	int m_iCaptureSliceMs = 3;
+	//! Folder for capture files on this machine.
+	string m_sCaptureFolder = "$profile:WarPhotographer/capture";
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

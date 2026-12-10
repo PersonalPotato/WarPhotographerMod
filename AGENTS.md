@@ -5,14 +5,14 @@ the rest), in a cloud session or on the PC. `CLAUDE.md` points here, so there is
 
 The repo is an Arma Reforger mod written in Enforce Script (Enfusion engine). Start with
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout, the shutter flow and the front page flow. Module
-docs: [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md).
+docs: [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md), [CAPTURE](docs/CAPTURE.md).
 
 Several agents work on this mod at the same time. Most of these rules exist to keep them out of each other's way.
 
 ## 1. Stay in your module
 
 - Each folder under `scripts/Game/WarPhotographer/` is a module with one owner at a time: Core, Camera, Network,
-  Snapshot, Scoring, Filing, Loadout, UI, GameMode, plus Debug (the self-test). The table in ARCHITECTURE.md says what
+  Snapshot, Scoring, Filing, Loadout, UI, GameMode, Capture, plus Debug (the self-test). The table in ARCHITECTURE.md says what
   each one owns.
 - Work only inside the module you were given. If you need something from another module, add a small, named API to
   it (one method or one field) and list it under "Touches other modules" in the PR. Anything bigger goes back to
