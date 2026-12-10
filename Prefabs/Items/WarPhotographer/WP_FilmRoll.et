@@ -1,22 +1,30 @@
 GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
  ID "5D95B30652F0AF5E"
  components {
-  InventoryItemComponent "{E220EFB3ADC62B97}" {
-   Attributes SCR_ItemAttributeCollection "{F51EF651A6793395}" {
-    ItemDisplayName UIInfo "{09EC0B4506E8B6D5}" {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
      Name "35mm Film Roll"
      Description "36 exposures. Shoot it, then carry it to a press point to file."
     }
-    ItemPhysAttributes ItemPhysicalAttributes "{DA5FAD4A0735CCA3}" {
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
      Weight 0.03
      SizeSetupStrategy Manual
-     ItemDimensions 4 4 4
+     ItemDimensions 4 4 6
      ItemVolume 50
     }
+    CustomAttributes {
+     PreviewRenderAttributes "{6B1430F0A21C5E11}" {
+      CameraPreset Front
+      CameraDistanceToItem 0.12
+     }
+    }
+    m_Size SLOT_1x1
+    m_SlotType SLOT_LOADOUT_STORAGE
    }
   }
   MeshObject "{7AFF71B023580259}" {
-   Object "{8838D0FE9D8142AE}Assets/Items/Equipment/Binoculars/Binoculars_B8/Binoculars_B8.xob"
+   Object "{EDDD2D148187B094}Assets/Items/WarPhotographer/FilmRoll/WP_FilmRoll.xob"
   }
   RigidBody "{24030DF23B2C399C}" {
    Mass 0.03

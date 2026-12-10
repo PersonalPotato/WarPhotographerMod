@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{9F6F068FB699E280}Assets/Items/WarPhotographer/FilmRoll/data/WP_FilmRoll_Film.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

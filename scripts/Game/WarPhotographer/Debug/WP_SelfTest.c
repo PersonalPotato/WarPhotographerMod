@@ -1,0 +1,254 @@
+// War Photographer: automated in-game smoke test. Diag builds only, and only with the -wpSelfTest launch flag.
+// Owned by: Debug (playtest tooling).
+//
+// Runs the server side end to end without input: spawns a press character (loadout), possesses it, spawns an AI
+// subject, fires the shutter twice (alive, then dead), files the roll at a spawned press point, checks the gallery,
+// then closes the game. Every check prints "[WarPhotographer] SELFTEST ..." to the log.
+//
+// ArmaReforgerSteamDiag.exe -addonsDir "<folder holding WarPhotographerMod>,<game addons>" -addons WarPhotographerMod
+//   -world worlds/GameMaster/GM_Arland.ent -wpSelfTest -window
+
+#ifdef ENABLE_DIAG
+modded class SCR_BaseGameMode
+{
+	override void OnGameStart()
+	{
+		super.OnGameStart();
+
+		if (System.IsCLIParam("wpSelfTest"))
+			GetGame().GetCallqueue().CallLater(WP_SelfTest.Start, 8000);
+	}
+}
+
+class WP_SelfTest
+{
+	protected static const ResourceName SUBJECT_PREFAB = "{DCB41B3746FDD1BE}Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_Rifleman.et";
+	protected static const ResourceName PRESS_POINT_PREFAB = "{4B54A4B6DD1BF16B}Prefabs/Items/WarPhotographer/WP_PressPoint.et";
+
+	protected static ref WP_SelfTest s_Test;
+
+	protected int m_iFailures;
+	protected IEntity m_Photographer;
+	protected IEntity m_Subject;
+	protected int m_iPlayerId;
+
+	//------------------------------------------------------------------------------------------------
+	static void Start()
+	{
+		s_Test = new WP_SelfTest();
+		s_Test.Step1_Spawn();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Check(bool ok, string what)
+	{
+		if (ok)
+		{
+			Print("[WarPhotographer] SELFTEST PASS " + what, LogLevel.NORMAL);
+		}
+		else
+		{
+			Print("[WarPhotographer] SELFTEST FAIL " + what, LogLevel.ERROR);
+			m_iFailures++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected IEntity Spawn(ResourceName prefab, vector pos, float yaw = 0)
+	{
+		Resource res = Resource.Load(prefab);
+		if (!res || !res.IsValid())
+			return null;
+
+		EntitySpawnParams params = new EntitySpawnParams();
+		params.TransformMode = ETransformMode.WORLD;
+		vector rot[3];
+		Math3D.AnglesToMatrix(Vector(yaw, 0, 0), rot);
+		params.Transform[0] = rot[0];
+		params.Transform[1] = rot[1];
+		params.Transform[2] = rot[2];
+		params.Transform[3] = pos;
+		return GetGame().SpawnEntityPrefab(res, GetGame().GetWorld(), params);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector Ground(float x, float z)
+	{
+		return Vector(x, GetGame().GetWorld().GetSurfaceY(x, z), z);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step1_Spawn()
+	{
+		vector origin = "0 0 0";
+		CameraBase cam = GetGame().GetCameraManager().CurrentCamera();
+		if (cam)
+			origin = cam.GetOrigin();
+
+		vector photographerPos = Ground(origin[0], origin[2]);
+		Print("[WarPhotographer] SELFTEST start at " + photographerPos.ToString(), LogLevel.NORMAL);
+
+		// Every mod prefab must load and spawn
+		Check(Spawn("{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et", photographerPos + "2 0.5 2") != null, "spawn camera prefab");
+		Check(Spawn(WP_FilmRollComponent.DEFAULT_PREFAB, photographerPos + "2 0.5 3") != null, "spawn film roll prefab");
+		Check(Spawn(WP_PressKit.VEST_PREFAB, photographerPos + "2 0.5 4") != null, "spawn press vest prefab");
+		Check(Spawn("{D12467644ED2C82E}Prefabs/Characters/WarPhotographer/WP_Character_Press_USSR.et", photographerPos + "-3 0 -3") != null, "spawn USSR press character");
+
+		m_Photographer = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", photographerPos);
+		Check(m_Photographer != null, "spawn US press character");
+		if (!m_Photographer)
+		{
+			Finish();
+			return;
+		}
+
+		// Subject 15 m north, facing the photographer
+		m_Subject = Spawn(SUBJECT_PREFAB, Ground(photographerPos[0], photographerPos[2] + 15), 180);
+		Check(m_Subject != null, "spawn AI subject");
+
+		PlayerController pc = GetGame().GetPlayerController();
+		Check(pc != null, "local player controller exists");
+		if (pc)
+		{
+			Check(pc.SetControlledEntity(m_Photographer), "possess press character");
+			m_iPlayerId = pc.GetPlayerId();
+		}
+
+		GetGame().GetCallqueue().CallLater(Step2_CheckKit, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step2_CheckKit()
+	{
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(m_Photographer.FindComponent(InventoryStorageManagerComponent));
+		Check(inventory != null, "photographer has inventory");
+		if (inventory)
+			Check(WP_PressKit.HasCamera(inventory), "press kit gave a camera");
+
+		Check(WP_FilmRollComponent.CountFreshRolls(m_Photographer) > 0, string.Format("press kit gave film (%1 fresh rolls)", WP_FilmRollComponent.CountFreshRolls(m_Photographer)));
+		Check(GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iPlayerId) == m_Photographer, "player manager sees the possessed photographer");
+
+		Shoot("alive subject");
+		GetGame().GetCallqueue().CallLater(Step3_KillAndShoot, 1500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected WP_CameraComponent FindCamera()
+	{
+		array<IEntity> items = {};
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(m_Photographer.FindComponent(InventoryStorageManagerComponent));
+		if (!inventory)
+			return null;
+
+		inventory.GetItems(items);
+		foreach (IEntity item : items)
+		{
+			WP_CameraComponent camera = WP_CameraComponent.Cast(item.FindComponent(WP_CameraComponent));
+			if (camera)
+				return camera;
+		}
+
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Shoot(string label)
+	{
+		WP_CameraComponent camera = FindCamera();
+		Check(camera != null, "find camera in inventory (" + label + ")");
+		if (!camera || !m_Subject)
+			return;
+
+		ChimeraCharacter photographer = ChimeraCharacter.Cast(m_Photographer);
+		vector eye = photographer.EyePosition();
+		vector target = m_Subject.GetOrigin() + "0 1.2 0";
+		vector dir = (target - eye).Normalized();
+
+		vector rot[3];
+		Math3D.DirectionAndUpMatrix(dir, "0 1 0", rot);
+
+		WP_ShutterRequest request = new WP_ShutterRequest();
+		request.m_CameraId = Replication.FindItemId(RplComponent.Cast(camera.GetOwner().FindComponent(RplComponent)));
+		request.m_vPosition = eye;
+		request.m_vAngles = Math3D.MatrixToAngles(rot);
+		request.m_fVerticalFov = WP_LensData.GetVerticalFov(camera.GetLens());
+		request.m_fAspect = WP_LensData.FRAME_ASPECT;
+		request.m_eLens = camera.GetLens();
+		request.m_eExposureMode = WP_EExposureMode.AUTO;
+		request.m_fFocusDistance = vector.Distance(eye, target);
+		request.m_fAperture = 5.6;
+		request.m_fShutterSpeed = 0.004;
+		request.m_iIso = 400;
+
+		WP_PhotoService.Get().HandleShutter(m_iPlayerId, request);
+
+		WP_FilmRollComponent roll = WP_FilmRollComponent.FindLoadedRoll(m_Photographer);
+		Check(roll != null && roll.HasPhotos(), "shutter (" + label + ") put a photo on the loaded roll");
+		if (roll && roll.HasPhotos())
+		{
+			array<ref WP_PhotoRecord> records = roll.GetRecords();
+			WP_PhotoRecord last = records[records.Count() - 1];
+			Print("[WarPhotographer] SELFTEST photo: " + last.m_sMainSubject + " | " + last.FormatBreakdown(), LogLevel.NORMAL);
+			Check(last.m_fSubject > 0, "subject was seen in frame (" + label + ")");
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step3_KillAndShoot()
+	{
+		SCR_CharacterDamageManagerComponent damage = SCR_CharacterDamageManagerComponent.Cast(m_Subject.FindComponent(SCR_CharacterDamageManagerComponent));
+		Check(damage != null, "subject has damage manager");
+		if (damage)
+			damage.Kill(Instigator.CreateInstigatorGM());
+
+		GetGame().GetCallqueue().CallLater(Step3b_ShootDead, 200);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step3b_ShootDead()
+	{
+		Shoot("just killed subject");
+		GetGame().GetCallqueue().CallLater(Step4_File, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4_File()
+	{
+		IEntity pressPoint = Spawn(PRESS_POINT_PREFAB, m_Photographer.GetOrigin() + "3 0 0");
+		Check(pressPoint != null, "spawn press point prefab");
+		if (pressPoint)
+		{
+			WP_PressPointComponent press = WP_PressPointComponent.Cast(pressPoint.FindComponent(WP_PressPointComponent));
+			Check(press != null, "press point has its component");
+			if (press)
+			{
+				int before = WP_GalleryManager.Get().GetPhotos().Count();
+				press.FileFilm(m_Photographer);
+				int after = WP_GalleryManager.Get().GetPhotos().Count();
+				Check(after > before, string.Format("filing moved photos to the gallery (%1 -> %2)", before, after));
+				Print("[WarPhotographer] SELFTEST gallery file: " + WP_GalleryManager.Get().GetFilePath(), LogLevel.NORMAL);
+			}
+		}
+
+		Finish();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Close()
+	{
+		GetGame().RequestClose();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Finish()
+	{
+		if (m_iFailures == 0)
+			Print("[WarPhotographer] SELFTEST DONE: all checks passed", LogLevel.NORMAL);
+		else
+			Print(string.Format("[WarPhotographer] SELFTEST DONE: %1 failures", m_iFailures), LogLevel.ERROR);
+
+		if (!System.IsCLIParam("wpSelfTestStay"))
+			GetGame().GetCallqueue().CallLater(Close, 2000);
+	}
+}
+#endif
