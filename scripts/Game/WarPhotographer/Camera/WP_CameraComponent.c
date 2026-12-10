@@ -2,14 +2,16 @@
 // Owned by: Camera.
 //
 // Built on the binoculars gadget so raising, the optic view and inventory handling come from the base game.
-// The gadget "activate" input (fire while the gadget is in hand) is the shutter.
+// Inputs follow the base game's gadget bindings: left mouse (GadgetCancel, "put away" for other gadgets) is the
+// shutter when raised and raises the camera when it is not (WP_CameraInput.c); R (GadgetActivate, and CharacterReload
+// below) works the film advance lever. B puts the camera away, as for binoculars.
 //
 // Client: reads the rendered camera transform and FOV, packs a WP_ShutterRequest, sends it through the player
 // controller (Network module). Also owns the hand-held state: mounted lens and lens changes, exposure mode and values,
 // the film advance lever, and sway / suppression shake (WP_CameraShake).
 //
 // Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
-//   fire (raised)               shutter
+//   left mouse                  raise to the eye; when raised, shutter
 //   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
 //   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
 //   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
@@ -87,6 +89,8 @@ class WP_CameraComponent : SCR_BinocularsComponent
 
 	//! Client: an input is held down and may turn into its hold action.
 	protected bool m_bAdvanceHeld;
+	protected ref WP_AdvanceLever m_AdvanceLever;
+	protected float m_fLastAdvanceMs = -10000;
 	protected bool m_bSelectHeld;
 
 	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
@@ -173,7 +177,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool IsLocalPlayerCamera()
+	bool IsLocalPlayerCamera()
 	{
 		return m_CharacterOwner && m_CharacterOwner == SCR_PlayerController.GetLocalControlledEntity();
 	}
@@ -236,7 +240,26 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	// Shutter
 	//------------------------------------------------------------------------------------------------
 	//! Gadget activate input = shutter. Only works while the camera is raised to the eye.
+	//! Gadget "activate" input (R by default): the film advance lever, same as a tap of the advance input.
 	override void ActivateAction()
+	{
+		if (!IsLocalPlayerCamera())
+			return;
+
+		if (!m_bFilmAdvanced)
+			WorkAdvanceLever();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True while the camera is up at the eye.
+	bool IsRaised()
+	{
+		return m_bFocused;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Shutter release (left mouse while raised, see WP_CameraInput.c).
+	void PressShutter()
 	{
 		if (!m_bFocused || m_bShutterPending)
 			return;
@@ -359,8 +382,20 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			return;
 
 		m_bAdvancing = true;
+		m_fLastAdvanceMs = GetGame().GetWorld().GetWorldTime();
+		GetAdvanceLever().Play(WP_Settings.Get().m_fFilmAdvanceTime);
 		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The lever on the model, created on first use (the model's bones are ready by then).
+	WP_AdvanceLever GetAdvanceLever()
+	{
+		if (!m_AdvanceLever)
+			m_AdvanceLever = new WP_AdvanceLever(GetOwner());
+
+		return m_AdvanceLever;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -670,6 +705,10 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			WorkAdvanceLever();
 			return;
 		}
+
+		// The same R press may already have worked the lever through the gadget activate input.
+		if (GetGame().GetWorld().GetWorldTime() - m_fLastAdvanceMs < 800)
+			return;
 
 		if (IsRollFinished())
 		{
