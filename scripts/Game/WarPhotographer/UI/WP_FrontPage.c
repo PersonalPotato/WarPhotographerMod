@@ -19,6 +19,23 @@ class WP_FrontPageEntry
 	float m_fTimeOfDay;		//!< 0-24, or -1 if unknown
 	string m_sCaption;		//!< the player's caption, or the automatic one (WP_PhotoRecord.GetCaptionText)
 
+	// Where and how the photo was taken, for the re-shoot when there is no image (WP_PhotoReshoot). WPFP3 and later.
+	vector m_vCameraPosition;
+	vector m_vCameraAngles;	//!< yaw, pitch, roll in degrees (WP_ShutterRequest.m_vAngles)
+	WP_ELens m_eLens;
+	float m_fAperture;		//!< 0 = unknown (older wire or record): re-shoot without the exposure look
+	float m_fShutterSpeed;
+	int m_iIso;
+	float m_fFocusDistance;
+	bool m_bHasCamera;		//!< the camera fields above are real
+
+	//------------------------------------------------------------------------------------------------
+	//! Exposure settings are known, so the re-shoot can apply the photo look.
+	bool HasExposure()
+	{
+		return m_fAperture > 0 && m_fShutterSpeed > 0 && m_iIso > 0;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	static WP_FrontPageEntry FromRecord(notnull WP_PhotoRecord record)
 	{
@@ -30,6 +47,15 @@ class WP_FrontPageEntry
 		entry.m_fTotal = record.m_fTotal;
 		entry.m_fTimeOfDay = record.m_fTimeOfDay;
 		entry.m_sCaption = record.GetCaptionText();
+
+		entry.m_vCameraPosition = record.m_vCameraPosition;
+		entry.m_vCameraAngles = record.m_vCameraAngles;
+		entry.m_eLens = record.m_eLens;
+		entry.m_fAperture = record.m_fAperture;
+		entry.m_fShutterSpeed = record.m_fShutterSpeed;
+		entry.m_iIso = record.m_iIso;
+		entry.m_fFocusDistance = record.m_fFocusDistance;
+		entry.m_bHasCamera = record.m_vCameraPosition != vector.Zero;
 
 		// Locate the story where the subject was; fall back to where the photographer stood.
 		vector where = record.m_vMainSubjectPosition;
@@ -105,7 +131,8 @@ class WP_FrontPageEntry
 
 class WP_FrontPage
 {
-	protected static const string WIRE_VERSION = "WPFP2";	//!< WPFP2 added the caption; WPFP1 is still read
+	protected static const string WIRE_VERSION = "WPFP3";	//!< WPFP2 added the caption, WPFP3 the camera; older still read
+	protected static const int CAMERA_FIRST_FIELD = 8;	//!< WPFP3: fields 8-19 are the camera (see ToWire)
 	protected static const string FIELD_SEP = "|";
 	protected static const string ENTRY_SEP = "\n";
 
@@ -235,6 +262,24 @@ class WP_FrontPage
 			fields.Insert(entry.m_fTimeOfDay.ToString());
 			fields.Insert(Clean(entry.m_sCaption));
 
+			// Camera for the re-shoot: plain numbers, one per field, so nothing depends on vector.ToString's format.
+			string hasCamera = "0";
+			if (entry.m_bHasCamera)
+				hasCamera = "1";
+			int lens = entry.m_eLens;
+			fields.Insert(hasCamera);
+			fields.Insert(entry.m_vCameraPosition[0].ToString());
+			fields.Insert(entry.m_vCameraPosition[1].ToString());
+			fields.Insert(entry.m_vCameraPosition[2].ToString());
+			fields.Insert(entry.m_vCameraAngles[0].ToString());
+			fields.Insert(entry.m_vCameraAngles[1].ToString());
+			fields.Insert(entry.m_vCameraAngles[2].ToString());
+			fields.Insert(lens.ToString());
+			fields.Insert(entry.m_fAperture.ToString());
+			fields.Insert(entry.m_fShutterSpeed.ToString());
+			fields.Insert(entry.m_iIso.ToString());
+			fields.Insert(entry.m_fFocusDistance.ToString());
+
 			wire += ENTRY_SEP;
 			wire += string.Join(FIELD_SEP, fields, false);
 		}
@@ -254,7 +299,7 @@ class WP_FrontPage
 
 		array<string> header = {};
 		lines[0].Split(FIELD_SEP, header, false);
-		if (header.Count() < 2 || (header[0] != WIRE_VERSION && header[0] != "WPFP1"))
+		if (header.Count() < 2 || (header[0] != WIRE_VERSION && header[0] != "WPFP2" && header[0] != "WPFP1"))
 		{
 			WP_Log.Warning("Front page: unknown wire format, ignoring.");
 			return page;
@@ -281,6 +326,9 @@ class WP_FrontPage
 			if (fields.Count() >= 8)
 				entry.m_sCaption = fields[7];
 
+			if (fields.Count() >= 20)
+				ReadCamera(fields, CAMERA_FIRST_FIELD, entry);
+
 			if (!page.m_Lead)
 				page.m_Lead = entry;
 			else
@@ -288,6 +336,20 @@ class WP_FrontPage
 		}
 
 		return page;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadCamera(notnull array<string> fields, int first, notnull WP_FrontPageEntry entry)
+	{
+		entry.m_bHasCamera = fields[first].ToInt() != 0;
+		entry.m_vCameraPosition = Vector(fields[first + 1].ToFloat(), fields[first + 2].ToFloat(), fields[first + 3].ToFloat());
+		entry.m_vCameraAngles = Vector(fields[first + 4].ToFloat(), fields[first + 5].ToFloat(), fields[first + 6].ToFloat());
+		int lens = fields[first + 7].ToInt();
+		entry.m_eLens = lens;
+		entry.m_fAperture = fields[first + 8].ToFloat();
+		entry.m_fShutterSpeed = fields[first + 9].ToFloat();
+		entry.m_iIso = fields[first + 10].ToInt();
+		entry.m_fFocusDistance = fields[first + 11].ToFloat();
 	}
 
 	//------------------------------------------------------------------------------------------------

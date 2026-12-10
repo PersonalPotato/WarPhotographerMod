@@ -180,6 +180,16 @@ class WP_Settings
 	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
 	//! in milliseconds.
 	int m_iFrontPageDelayMs = 1500;
+	//! When the lead photo has no captured image, render the spot it was taken from live, through the photo look
+	//! (WP_PhotoReshoot). Off: the captioned placeholder frame until the screenshot arrives. Off by default: Simon
+	//! (10 Dec 2026) prefers the caption, because a live render of the place isn't the photo.
+	bool m_bFrontPageReshoot = false;
+	//! Render camera index for the re-shoot (0-31). Not 0 (the main view) and not 8 (the default for scope
+	//! picture-in-picture).
+	int m_iFrontPageReshootCamera = 14;
+	//! Re-shoot render resolution as a fraction of the widget size, and its frame-rate cap (it is a still).
+	float m_fFrontPageReshootResolution = 1.0;
+	int m_iFrontPageReshootMaxFps = 15;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.

@@ -259,6 +259,9 @@ class WP_SelfTest
 		// Image formats and the server's upload rules (Capture)
 		m_iFailures += WP_ImageTests.Run(m_iPlayerId);
 
+		// Front page wire format and re-shoot inputs (UI)
+		m_iFailures += WP_FrontPageTests.Run();
+
 		Step4a_PoseModels();
 	}
 

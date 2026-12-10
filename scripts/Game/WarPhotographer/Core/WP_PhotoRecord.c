@@ -54,6 +54,12 @@ class WP_PhotoRecord
 	// Real image (added by Capture)
 	int m_iClientShotId;			//!< the photographer's capture id: their image file for this photo, 0 if none
 
+	// Exposure at the shutter (added by UI, so the front page can re-shoot a photo that has no image)
+	float m_fAperture;				//!< f-number; 0 on records from before this field existed
+	float m_fShutterSpeed;			//!< seconds
+	int m_iIso;
+	float m_fFocusDistance;			//!< metres
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
