@@ -98,6 +98,16 @@ class WP_Settings
 	//! Folder for gallery JSON files. $profile is the game or server profile folder.
 	string m_sGalleryFolder = "$profile:WarPhotographer";
 
+	// --- Loadout (added by Loadout) ---
+	//! Fresh film rolls a press photographer spawns with (on top of the camera).
+	int m_iPressStartRolls = 3;
+	//! One press slot per faction for every this many players on that faction. 0 or less means no limit.
+	int m_iPlayersPerPressSlot = 10;
+	//! Hard cap on press slots per faction. 0 or less means no cap.
+	int m_iMaxPressSlotsPerFaction = 3;
+	//! Factions whose arsenals get the press vest, camera and film rolls.
+	ref array<string> m_aPressArsenalFactions = {"US", "USSR", "FIA"};
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{
