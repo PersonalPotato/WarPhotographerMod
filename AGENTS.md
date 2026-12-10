@@ -91,6 +91,8 @@ Several PRs written this way had compile errors the first time; don't claim some
 On the PC:
 
 1. Compile the scripts in Workbench (both the Game and WorkbenchGame script modules). Fix errors before anything else.
+   Do this after **every** branch switch, merge or new worktree, before you start the game: it rebuilds
+   `resourceDatabase.rdb` (see the gotcha in section 5).
 2. Run the automated self-test (diag build, Arland, closes itself):
    ```
    powershell -ExecutionPolicy Bypass -File "<worktree>\tools\run_playtest.ps1" -Auto
@@ -104,9 +106,9 @@ On the PC:
    test window and has changed stance and view mid-test, giving false fails.
 5. Combat-event counts are informational: whether the AI squads find each other varies from run to run.
 
-Known flakes, as of 10 Dec 2026: "draw the camera like a pistol" fails some runs, and the game once crashed in the base
-game's Logitech keyboard-lighting code while the camera was drawn. Re-run before blaming your change, and report both
-runs.
+Known flake, as of 10 Dec 2026: "draw the camera like a pistol" fails some runs. Re-run before blaming your change, and
+report both runs. A crash during a run (one showed up in the base game's Logitech keyboard-lighting code) most likely
+means a stale resource index: compile after switching branch, before starting the game.
 
 Self-test and test-only code goes inside `#ifdef ENABLE_DIAG` and behind a `-wpSelfTest...` launch flag, so it never
 ships in a release build.
@@ -121,6 +123,10 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   (not `DepthOfFieldEffectBokeh`); see vanilla `Common/Postprocess/DOF.emat`. Copy class and parameter names from a
   vanilla file, never from another game or memory. Ranges can clamp silently: the DOF pass needs `FStopMin` and
   `FStopMax` or f/2-f/16 get clamped.
+- **A stale `resourceDatabase.rdb` crashes the game.** The file is git-ignored and Workbench rewrites it when it
+  compiles, so it doesn't change when you switch branches. Running the game on an index from another branch has caused
+  access-violation crashes that looked like game bugs. Recompile in Workbench after every checkout, merge or new
+  worktree, then run. Each worktree has its own `.rdb`, so a fresh worktree needs a build too.
 - **Statics survive between Workbench play sessions.** Singletons must reset themselves when the world changes.
 - **Inventory items need a slot size and type** in the prefab, or `TrySpawnPrefabToStorage` refuses them (the film roll
   spawned nowhere until this was fixed).
