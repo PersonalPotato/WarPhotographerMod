@@ -260,6 +260,7 @@ class WP_SelfTest
 	//! the camera, so screenshots show the hold from outside. Only with -wpSelfTestPose.
 	protected ref array<IEntity> m_aPoseModels = {};
 	protected IEntity m_BinocModel;
+	protected ref array<IEntity> m_aVestModels = {};
 	protected IEntity m_Binoculars;
 
 	protected void Step4a_PoseModels()
@@ -273,9 +274,28 @@ class WP_SelfTest
 		vector pos = m_Photographer.GetOrigin();
 		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.8, pos[2] + 2.6), 180));
 		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.9, pos[2] + 2.6), 90));
+		// Vest models: one facing the photographer, one facing away, close up, to check the press vest front and back
+		m_aVestModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.45, pos[2] + 1.6), 180));
+		m_aVestModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.45, pos[2] + 1.6), 0));
+		m_aVestModels.Insert(Spawn(WP_PressKit.VEST_PREFAB, Ground(pos[0], pos[2] + 1.0), 0));
+
 		// Third model: vanilla binoculars, to compare the binocular raise with the sidearm hold
 		m_BinocModel = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 2.4, pos[2] + 3.2), 90);
-		GetGame().GetCallqueue().CallLater(Step4a1_PoseDraw, 3000);
+		GetGame().GetCallqueue().CallLater(Step4a0_VestShot, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4a0_VestShot()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot vest " + System.MakeScreenshot("$profile:WarPhotographer/pose_vest.bmp"), LogLevel.NORMAL);
+		foreach (IEntity vestModel : m_aVestModels)
+		{
+			if (vestModel)
+				SCR_EntityHelper.DeleteEntityAndChildren(vestModel);
+		}
+
+		m_aVestModels.Clear();
+		Step4a1_PoseDraw();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -329,6 +349,12 @@ class WP_SelfTest
 
 			if (m_BinocModel)
 				SCR_EntityHelper.DeleteEntityAndChildren(m_BinocModel);
+
+			foreach (IEntity vestModel : m_aVestModels)
+			{
+				if (vestModel)
+					SCR_EntityHelper.DeleteEntityAndChildren(vestModel);
+			}
 
 			Step4b_RaiseCamera();
 			return;
@@ -529,13 +555,247 @@ class WP_SelfTest
 			Print(string.Format("[WarPhotographer] SELFTEST sights FOV info %1, fov %2", sights.GetFOVInfo(), sights.GetFOVInfo() != null), LogLevel.NORMAL);
 
 		Print("[WarPhotographer] SELFTEST screenshot " + System.MakeScreenshot("$profile:WarPhotographer/selftest_raised.bmp"), LogLevel.NORMAL);
+		// The pose check moves the photographer about, so that run skips the photo look shots
 		if (System.IsCLIParam("wpSelfTestPose"))
 		{
 			Step4c2a_OutsideShot(0);
 			return;
 		}
 
-		GetGame().GetCallqueue().CallLater(Step4c3_Lower, 1000);
+		GetGame().GetCallqueue().CallLater(Step4c2a_LookChecks, 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Photo look: the maths, that the effects loaded, then one screenshot per setting (look_*.bmp) to compare.
+	protected void Step4c2a_LookChecks()
+	{
+		float maxEv = WP_Settings.Get().m_fLookMaxEv;
+		Check(WP_PhotoLookParams.ExposureShift(2) == -2 && WP_PhotoLookParams.ExposureShift(-1) == 1, "photo look: 2 stops under darkens by 2, 1 over brightens by 1");
+		Check(WP_PhotoLookParams.ExposureShift(100) == -maxEv, "photo look: brightness shift is clamped");
+
+		WP_PhotoLookParams maths = new WP_PhotoLookParams();
+		maths.m_iIso = 100;
+		float grain100 = maths.GetGrainIntensity();
+		maths.m_iIso = 1600;
+		Check(maths.GetGrainIntensity() > grain100, "photo look: ISO 1600 is grainier than ISO 100");
+		maths.m_fShutterSpeed = 0.125;
+		float slowBlur = maths.GetBlurPower();
+		maths.m_fShutterSpeed = 0.001;
+		Check(maths.GetBlurPower() < slowBlur, "photo look: 1/8 blurs more than 1/1000");
+
+		Check(WP_PhotoLookDriver.GetOnScreen() != null, "photo look is on while the camera is raised");
+		string broken = WP_PhotoLookDriver.Get().GetLook().GetBrokenPasses();
+		Check(broken.IsEmpty(), "photo look effects load and take their parameters (broken: " + broken + ")");
+
+		Step4c2b_LookShot(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every shot is metered with the exposure triangle (shutter solved for the aperture and film speed), except
+	//! over2 / under2 on purpose and slow_shutter: f/16 at 1/8 can't be exposed correctly in daylight, so that shot
+	//! switches the brightness shift off to show the blur. A US soldier stands 3 m in front of the camera for the
+	//! aperture shots, so autofocus locks on him and the trees behind show the depth of field. dof_strong
+	//! exaggerates the blur to show whether the shader responds at all; dof_slot8 tries vanilla's DOF slot instead
+	//! of ours, in case the engine runs only one bokeh pass per camera.
+	protected static const ref array<string> LOOK_SHOTS = {"correct", "over2", "under2", "wide_open", "stopped_down", "slow_shutter", "iso1600", "dof_strong", "dof_slot8"};
+	protected static const ResourceName NEAR_SUBJECT_PREFAB = "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
+
+	protected float m_fLookExposureScale = -1;
+	protected float m_fLookDofScale;
+	protected int m_iLookPriorityDof;
+	protected IEntity m_NearSubject;
+	protected static const float NEAR_SUBJECT_DISTANCE = 3;
+	protected static const float NEAR_SUBJECT_CHEST = 1.3;
+
+	//------------------------------------------------------------------------------------------------
+	//! Put the look tunables back as they were before the look shots, and re-attach the passes if a slot moved.
+	protected void RestoreLookSettings()
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (m_fLookExposureScale < 0)
+		{
+			m_fLookExposureScale = settings.m_fLookExposureScale;
+			m_fLookDofScale = settings.m_fLookDofScale;
+			m_iLookPriorityDof = settings.m_iLookPriorityDof;
+			return;
+		}
+
+		settings.m_fLookExposureScale = m_fLookExposureScale;
+		settings.m_fLookDofScale = m_fLookDofScale;
+		if (settings.m_iLookPriorityDof != m_iLookPriorityDof)
+		{
+			settings.m_iLookPriorityDof = m_iLookPriorityDof;
+			WP_PhotoLookDriver.Get().GetLook().Clear();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Index of the shutter stop nearest to a speed in seconds.
+	protected int ShutterStop(float seconds)
+	{
+		return WP_Exposure.FindNearestStop(WP_Exposure.SHUTTER_STOPS, seconds);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stand a soldier 3 m in front of the photographer, facing him, and keep the photographer's aim on the
+	//! soldier's chest for the aperture shots (the start view pitches up, which put the soldier below the frame).
+	protected void SpawnNearSubject()
+	{
+		if (m_NearSubject)
+			return;
+
+		CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+		if (!view)
+			return;
+
+		vector mat[4];
+		view.GetWorldCameraTransform(mat);
+		vector flat = Vector(mat[2][0], 0, mat[2][2]).Normalized();
+		vector spot = mat[3] + flat * NEAR_SUBJECT_DISTANCE;
+		m_NearSubject = Spawn(NEAR_SUBJECT_PREFAB, Ground(spot[0], spot[2]), flat.ToYaw() + 180);
+		Check(m_NearSubject != null, string.Format("photo look: spawn a soldier %1 m ahead for the depth-of-field shots", NEAR_SUBJECT_DISTANCE));
+		if (!m_NearSubject)
+			return;
+
+		GetGame().GetCallqueue().CallLater(AimAtNearSubject, 0, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every frame while the near subject stands: point the photographer's aim at its chest (like
+	//! CharacterCinematicTrack does), since player input would otherwise keep the start pitch.
+	protected void AimAtNearSubject()
+	{
+		CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+		CharacterControllerComponent controller = GetController();
+		if (!m_NearSubject || !view || !controller)
+		{
+			GetGame().GetCallqueue().Remove(AimAtNearSubject);
+			return;
+		}
+
+		vector mat[4];
+		view.GetWorldCameraTransform(mat);
+		vector chest = m_NearSubject.GetOrigin() + Vector(0, NEAR_SUBJECT_CHEST, 0);
+		vector aim[4];
+		Math3D.DirectionAndUpMatrix(vector.Direction(mat[3], chest).Normalized(), "0 1 0", aim);
+		vector rot[3];
+		rot[0] = aim[0];
+		rot[1] = aim[1];
+		rot[2] = aim[2];
+		vector angles = Math3D.MatrixToAngles(rot);
+		controller.GetInputContext().SetAimingAngles(Vector(angles[0] * Math.DEG2RAD, angles[1] * Math.DEG2RAD, 0));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! View pitch in degrees (+ = up), for the log.
+	protected float GetViewPitch()
+	{
+		CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+		if (!view)
+			return 0;
+
+		vector mat[4];
+		view.GetWorldCameraTransform(mat);
+		vector rot[3];
+		rot[0] = mat[0];
+		rot[1] = mat[1];
+		rot[2] = mat[2];
+		return Math3D.MatrixToAngles(rot)[1];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Set Manual exposure for one look screenshot. The base is ISO 100 at 1/250 with the aperture the meter wants.
+	protected void Step4c2b_LookShot(int index)
+	{
+		RestoreLookSettings();
+
+		WP_CameraComponent camera = FindCamera();
+		if (!camera || index >= LOOK_SHOTS.Count())
+		{
+			if (camera)
+				camera.GetExposureState().SetFromValues(WP_EExposureMode.AUTO, 5.6, 0.004, 400);
+
+			GetGame().GetCallqueue().Remove(AimAtNearSubject);
+			if (m_NearSubject)
+				SCR_EntityHelper.DeleteEntityAndChildren(m_NearSubject);
+
+			GetGame().GetCallqueue().CallLater(Step4c3_Lower, 500);
+			return;
+		}
+
+		WP_Settings settings = WP_Settings.Get();
+		WP_ExposureState state = camera.GetExposureState();
+		int last = WP_Exposure.APERTURE_STOPS.Count() - 1;
+		int slowest = WP_Exposure.SHUTTER_STOPS.Count() - 1;
+		int widest = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, WP_LensData.GetMaxAperture(camera.GetLens()));
+		float sceneEv = WP_Exposure.GetCurrentSceneEv();
+		int base = ShutterStop(0.004);
+		float baseAperture = WP_Exposure.SolveAperture(sceneEv, WP_Exposure.SHUTTER_STOPS[base], 100, 1, 64);
+		int ap = WP_Exposure.FindNearestStop(WP_Exposure.APERTURE_STOPS, baseAperture);
+		int sh = base;
+		int iso = 100;
+
+		// Aperture shots: open up or stop down, and meter the shutter for it
+		if (index == 3 || index == 7 || index == 8)
+			ap = widest;
+		else if (index == 4)
+			ap = last;
+
+		if (index >= 3 && index <= 8 && index != 5)
+		{
+			SpawnNearSubject();
+			if (index == 6)
+				iso = 1600;
+
+			sh = ShutterStop(WP_Exposure.SolveShutter(sceneEv, WP_Exposure.APERTURE_STOPS[ap], iso));
+		}
+
+		switch (index) // order of LOOK_SHOTS
+		{
+			case 1: sh = Math.ClampInt(base + 2, 0, slowest); break;
+			case 2: sh = Math.ClampInt(base - 2, 0, slowest); break;
+			case 5: sh = slowest; ap = last; settings.m_fLookExposureScale = 0; break;
+			case 7: settings.m_fLookDofScale = 8; break;
+			case 8:
+			{
+				settings.m_fLookDofScale = 8;
+				settings.m_iLookPriorityDof = 8;
+				WP_PhotoLookDriver.Get().GetLook().Clear();
+				break;
+			}
+		}
+
+		state.SetFromValues(WP_EExposureMode.MANUAL, WP_Exposure.APERTURE_STOPS[ap], WP_Exposure.SHUTTER_STOPS[sh], iso);
+		GetGame().GetCallqueue().CallLater(Step4c2c_LookScreenshot, 1500, false, index);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c2c_LookScreenshot(int index)
+	{
+		string name = "look_" + LOOK_SHOTS[index];
+		WP_PhotoLookParams look = WP_PhotoLookDriver.GetOnScreen();
+		string described = "none";
+		if (look)
+			described = look.Describe();
+
+		float meter;
+		WP_CameraComponent camera = FindCamera();
+		if (camera)
+			meter = -WP_Exposure.GetExposureError(camera);
+
+		Print(string.Format("[WarPhotographer] SELFTEST %1: %2 | meter %3 EV | screenshot %4", name, described, meter.ToString(-1, 1), System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp")), LogLevel.NORMAL);
+
+		// The first aperture shot: autofocus should be on the soldier, not the background
+		if (index == 3 && m_NearSubject)
+		{
+			float focus = WP_PhotoLookDriver.GetFocusDistance();
+			vector viewMat[4];
+			GetGame().GetWorld().GetCurrentCamera(viewMat);
+			float toSubject = vector.Distance(viewMat[3], m_NearSubject.GetOrigin() + Vector(0, NEAR_SUBJECT_CHEST, 0));
+			Print(string.Format("[WarPhotographer] SELFTEST photo look: view pitch %1 deg, soldier %2 m away, focus %3 m", GetViewPitch().ToString(-1, 1), toSubject.ToString(-1, 1), focus.ToString(-1, 1)), LogLevel.NORMAL);
+			Check(focus > 0 && focus < toSubject + 1.5 && WP_PhotoLookDriver.IsFocusLocked(), string.Format("photo look: autofocus locks on the soldier %1 m away (focus %2 m)", toSubject.ToString(-1, 1), focus.ToString(-1, 1)));
+		}
+		Step4c2b_LookShot(index + 1);
 	}
 
 	protected CameraBase m_OutsideCamera;

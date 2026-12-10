@@ -5,8 +5,8 @@
 // Pick rules: the top-scoring filed photo is the lead; then up to N supporting shots, best first, taking one per story
 // tag before any tag repeats, so the page shows a spread (pillar 4: story over gore).
 //
-// ToWire()/FromWire() flatten the page to one string so the game-mode layer can broadcast it to every client with a
-// single RPC; clients then call WP_FrontPageUI.ShowFromWire(). That broadcast does not exist yet.
+// ToWire()/FromWire() flatten the page to one string so the server (WP_FrontPageDesk) can send it to every player
+// with a single RPC; clients then call WP_FrontPageUI.ShowFromWire().
 
 class WP_FrontPageEntry
 {
@@ -154,7 +154,8 @@ class WP_FrontPage
 		array<WP_PhotoRecord> sorted = {};
 		foreach (WP_PhotoRecord record : filed)
 		{
-			if (!record)
+			// The spare frames of a burst score nothing and repeat a picture already in the running.
+			if (!record || record.m_bRepeat)
 				continue;
 
 			int index = 0;

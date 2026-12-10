@@ -2,15 +2,13 @@
 // players should see what was taken and be able to vote for a favourite).
 // Owned by: UI. Client only. Built from script widgets, no .layout file.
 //
-// When it shows:
-//   - Single player and listen host: at SCR_BaseGameMode.GetOnGameModeEnd (fires on every machine), the authority
-//     composes the page from WP_PhotoStore.Get().GetFiled() and shows it after a short delay, over the end screen.
-//   - Dedicated server clients: need the game-mode layer to broadcast WP_FrontPage.ToWire() and call
-//     ShowFromWire() on each client. Not built yet; see the PR notes.
+// When it shows: at round end the server (WP_FrontPageDesk) composes the page and sends it to every player; each
+// machine with a screen gets it through ShowFromWire() and shows it after a short delay, over the stock end screen.
+// Single player, a listen host and dedicated-server clients all take that one path.
 //
 // Controls (menu actions, so keyboard, mouse-less and controller all work the same):
 //   MenuLeft / MenuRight  move between photos
-//   MenuSelect            vote for the highlighted photo (local for now; GetOnVote() is the hook for networking it)
+//   MenuSelect            vote for the highlighted photo (sent to the server; GetOnVote() also fires locally)
 //   MenuBack              close the page
 //
 // No thumbnails yet: each photo is a captioned placeholder frame until image capture lands (research thread).
@@ -34,7 +32,7 @@ class WP_FrontPageUI
 	protected static ref ScriptInvokerBase<WP_FrontPageVote> s_OnVote;
 
 	protected BaseWorld m_World;
-	protected SCR_BaseGameMode m_GameMode;
+	protected string m_sPendingWire;
 
 	protected ref WP_FrontPage m_Page;
 	protected ref array<WP_FrontPageEntry> m_aEntries = {};
@@ -47,7 +45,6 @@ class WP_FrontPageUI
 	protected int m_iFocused;
 	protected int m_iVotedPhotoId = -1;
 	protected bool m_bListening;
-	protected int m_iHookAttempts;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_FrontPageUI Get()
@@ -66,32 +63,17 @@ class WP_FrontPageUI
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Listen for the end of the round. Safe to call any number of times.
+	//! The round-end listener lives on the server (WP_FrontPageDesk). On a machine that is its own server (single
+	//! player, listen host) the first camera with a screen makes sure it is running; on clients this does nothing.
+	//! Safe to call any number of times.
 	static void EnsureHooked()
 	{
-		WP_FrontPageUI ui = Get();
-		if (ui.m_GameMode)
-			return;
-
-		ui.m_GameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
-		if (ui.m_GameMode)
-		{
-			ui.m_GameMode.GetOnGameModeEnd().Insert(ui.OnGameModeEnd);
-			return;
-		}
-
-		// Cameras placed in the world can initialise before the game mode does; try again shortly.
-		ui.m_iHookAttempts++;
-		if (ui.m_iHookAttempts > 30)
-			return;
-
-		ScriptCallQueue queue = GetGame().GetCallqueue();
-		queue.Remove(EnsureHooked);
-		queue.CallLater(EnsureHooked, 1000);
+		WP_FrontPageDesk.EnsureHooked();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Invoked with the photo id when the local player votes. Networking the vote is not built yet.
+	//! Invoked with the photo id when the local player votes, for UI that wants to react. The vote itself goes to
+	//! the server through SCR_PlayerController.WP_SendFrontPageVote.
 	static ScriptInvokerBase<WP_FrontPageVote> GetOnVote()
 	{
 		if (!s_OnVote)
@@ -101,18 +83,36 @@ class WP_FrontPageUI
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Client entry point for a broadcast page (see WP_FrontPage.ToWire).
+	//! Client entry point for the page the server sends at round end (see WP_FrontPage.ToWire). Waits
+	//! WP_Settings.m_iFrontPageDelayMs so the stock end screen opens first and the page lands on top of it.
 	static void ShowFromWire(string wire)
 	{
 		if (System.IsConsoleApp())
 			return;
 
-		Get().Show(WP_FrontPage.FromWire(wire));
+		Get().m_sPendingWire = wire;
+
+		ScriptCallQueue queue = GetGame().GetCallqueue();
+		queue.Remove(ShowPending);
+		queue.CallLater(ShowPending, WP_Settings.Get().m_iFrontPageDelayMs);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Compose from this machine's filed photos and show. Authority only (single player, listen host); also handy
-	//! from the Workbench script console for testing the layout: WP_FrontPageUI.ShowLocal();
+	protected static void ShowPending()
+	{
+		WP_FrontPageUI ui = Get();
+		if (ui.m_sPendingWire.IsEmpty())
+			return;
+
+		string wire = ui.m_sPendingWire;
+		ui.m_sPendingWire = string.Empty;
+		ui.Show(WP_FrontPage.FromWire(wire));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Compose from this machine's filed photos and show at once, without the server round trip. Only useful where
+	//! this machine is the server; meant for testing the layout from the Workbench script console:
+	//! WP_FrontPageUI.ShowLocal();  Votes cast on a page shown this way are ignored by the server.
 	static void ShowLocal()
 	{
 		WP_FrontPage page = WP_FrontPage.Compose(WP_PhotoStore.Get().GetFiled(), WP_Settings.Get().m_iFrontPageSupporting);
@@ -127,23 +127,10 @@ class WP_FrontPageUI
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnGameModeEnd(SCR_GameModeEndData endData)
-	{
-		if (Replication.IsRunning() && !Replication.IsServer())
-			return; // clients wait for the broadcast
-
-		// Let the stock end screen open first so the page lands on top of it.
-		GetGame().GetCallqueue().CallLater(ShowLocal, 1500);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected void Release()
 	{
+		GetGame().GetCallqueue().Remove(ShowPending);
 		Close();
-		if (m_GameMode)
-			m_GameMode.GetOnGameModeEnd().Remove(OnGameModeEnd);
-
-		m_GameMode = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -419,6 +406,11 @@ class WP_FrontPageUI
 
 		m_iVotedPhotoId = m_aEntries[m_iFocused].m_iPhotoId;
 		RefreshSelection();
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (controller)
+			controller.WP_SendFrontPageVote(m_iVotedPhotoId);
+
 		GetOnVote().Invoke(m_iVotedPhotoId);
 		WP_Log.Info(string.Format("Front page: voted for photo #%1", m_iVotedPhotoId));
 	}
