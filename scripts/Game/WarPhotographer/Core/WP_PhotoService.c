@@ -169,14 +169,14 @@ class WP_PhotoService
 			return false;
 
 		int mode = request.m_eExposureMode;
-		if (mode < WP_EExposureMode.AUTO || mode > WP_EExposureMode.MANUAL)
+		if (!WP_Exposure.IsValidMode(mode))
 			return false;
 
-		// Auto works both values out on the server, so only the modes that use the player's values need them.
-		if (mode != WP_EExposureMode.AUTO && !InRange(request.m_fShutterSpeed, 0.00001, 60))
+		// The server works out the automatic values itself, so only the values the player sets in this mode are needed.
+		if (WP_Exposure.PlayerSetsShutter(mode) && !InRange(request.m_fShutterSpeed, 0.00001, 60))
 			return false;
 
-		if (mode == WP_EExposureMode.MANUAL && !InRange(request.m_fAperture, 0.5, 64))
+		if (WP_Exposure.PlayerSetsAperture(mode) && !InRange(request.m_fAperture, 0.5, 64))
 			return false;
 
 		return true;
