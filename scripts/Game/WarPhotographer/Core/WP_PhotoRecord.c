@@ -33,6 +33,11 @@ class WP_PhotoRecord
 	string m_sFiledByName;
 	float m_fFiledWorldTime;		//!< world time in ms when the photo was filed
 
+	// Scoring rules (added by Scoring)
+	float m_fBaseTotal;				//!< weighted total before anti-exploit and variety rules; m_fTotal is after
+	bool m_bRepeat;					//!< not the best shot of a burst of the same subject, so it scores (almost) nothing
+	string m_sScoreNotes;			//!< why m_fTotal is below m_fBaseTotal, for the breakdown; empty if it isn't
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
@@ -42,8 +47,13 @@ class WP_PhotoRecord
 	//------------------------------------------------------------------------------------------------
 	string FormatBreakdown()
 	{
-		return string.Format("Total %1 | Subject %2 | Moment %3 | Technical %4 | Composition %5 | Proximity %6 | %7",
+		string text = string.Format("Total %1 | Subject %2 | Moment %3 | Technical %4 | Composition %5 | Proximity %6 | %7",
 			Math.Round(m_fTotal), Math.Round(m_fSubject), Math.Round(m_fMoment), Math.Round(m_fTechnical),
 			Math.Round(m_fComposition), Math.Round(m_fProximity), GetStoryTagName());
+
+		if (!m_sScoreNotes.IsEmpty())
+			text += string.Format(" | before rules %1: %2", Math.Round(m_fBaseTotal), m_sScoreNotes);
+
+		return text;
 	}
 }
