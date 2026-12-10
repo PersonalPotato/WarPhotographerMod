@@ -29,6 +29,11 @@ enum WP_ESelectResult
 	CAPTIONS_OFF		//!< this server doesn't take player captions
 }
 
+//! (record, playerId, selected) when a select is picked or dropped. Capture's image store asks for the image here.
+void WP_SelectChangedMethod(WP_PhotoRecord record, int playerId, bool selected);
+typedef func WP_SelectChangedMethod;
+typedef ScriptInvokerBase<WP_SelectChangedMethod> WP_SelectChangedInvoker;
+
 class WP_PictureDesk
 {
 	protected static const int SAVE_DELAY_MS = 2000;
@@ -37,6 +42,7 @@ class WP_PictureDesk
 
 	protected BaseWorld m_World;
 	protected int m_iNextSheetId = 1;
+	protected ref WP_SelectChangedInvoker m_OnSelectChanged = new WP_SelectChangedInvoker();
 
 	//------------------------------------------------------------------------------------------------
 	static WP_PictureDesk Get()
@@ -108,6 +114,13 @@ class WP_PictureDesk
 		}
 
 		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: invoked after a select is picked or dropped (added for Capture's uploads).
+	WP_SelectChangedInvoker GetOnSelectChanged()
+	{
+		return m_OnSelectChanged;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -340,6 +353,7 @@ class WP_PictureDesk
 		WP_Log.Info(string.Format("Picture desk: %1 %2 photo #%3 (%4 selects now)", GetGame().GetPlayerManager().GetPlayerName(playerId), verb, record.m_iPhotoId, CountSelects(playerId)));
 
 		QueueSave();
+		m_OnSelectChanged.Invoke(record, playerId, selected);
 	}
 
 	//------------------------------------------------------------------------------------------------

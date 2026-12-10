@@ -115,6 +115,15 @@ class WP_Settings
 	float m_fLookMaxEv = 4.0;
 	//! How fast the brightness follows a settings change (per second; higher = snappier).
 	float m_fLookExposureRate = 14;
+	//! Do the brightness shift through the engine's camera exposure (BaseWorld.AdjustCameraEV, false) or the look's
+	//! ColorsEffect Brightness (true). Off: the PC test of PR 34 showed ColorsEffect works in HDR before auto exposure,
+	//! so its Brightness adds light that auto exposure then evens out (2 under came out brighter and harsher).
+	bool m_bLookExposureInPostProcess = false;
+	//! Gamma of the picture the post-process pass sees: one stop is 2^(1/gamma) there. 1 if it turns out to be linear.
+	float m_fLookDisplayGamma = 2.2;
+	//! The ColorsEffect Brightness parameter adds (0 = unchanged) instead of multiplying (1 = unchanged). The PC test
+	//! of PR 34 showed it adds: Brightness 1 turned the picture white.
+	bool m_bLookBrightnessIsOffset = true;
 	//! Colour lost per stop over (washed out) or under (murky), 0-1.
 	float m_fLookSaturationPerStop = 0.1;
 	//! Contrast lost per stop under and gained per stop over. Off: in the PC test a lower contrast lifted the blacks
@@ -143,17 +152,32 @@ class WP_Settings
 	int m_iLookPriorityGrain = 14;
 
 	// --- Viewfinder and front page (owned by UI) ---
-	//! Faint rule-of-thirds grid on the focusing screen.
+	//! Faint rule-of-thirds grid in the viewfinder.
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
 	int m_iViewfinderBlackoutMs = 110;
 	//! Frame counter blinks at or below this many frames left.
 	int m_iViewfinderLowFrames = 3;
-	//! Light meter scale: full needle deflection, in stops either side of correct.
-	float m_fMeterRangeEv = 2.0;
-	//! Readings within this many stops light the correct-exposure notch.
+	//! Corner brackets: size as a fraction of the frame width and height.
+	float m_fViewfinderBracketWidth = 0.34;
+	float m_fViewfinderBracketHeight = 0.42;
+	//! The autofocus square follows the subject the camera holds focus on (back to the centre when the lock ends).
+	bool m_bViewfinderTrackSubject = true;
+	//! How fast the autofocus square eases to its target; higher = snappier.
+	float m_fViewfinderTrackRate = 14;
+	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
+	//! when the picture is blown out.
+	float m_fViewfinderOutline = 1.5;
+	//! Solid black strips above and below the image for the top bar and the exposure scale, in 1080p pixels. The
+	//! image keeps its 3:2 shape and shrinks to fit (about 87% of the rendered height at 1080p, like the coverage
+	//! of a real finder).
+	float m_fViewfinderTopStrip = 66;
+	float m_fViewfinderBottomStrip = 80;
+	//! Exposure scale: stops either side of correct (whole stops; the scale is labelled -3 .. +3 at 3).
+	float m_fMeterRangeEv = 3.0;
+	//! Readings within this many stops turn the scale marker green.
 	float m_fMeterCorrectBandEv = 0.5;
-	//! Needle spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little, like a real needle.
+	//! Marker spring: higher = snappier. Damping below about 2 * sqrt(stiffness) overshoots a little.
 	float m_fMeterNeedleStiffness = 90;
 	float m_fMeterNeedleDamping = 14;
 	//! Supporting photos on the front page, besides the lead.
@@ -165,6 +189,16 @@ class WP_Settings
 	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
 	//! in milliseconds.
 	int m_iFrontPageDelayMs = 1500;
+	//! When the lead photo has no captured image, render the spot it was taken from live, through the photo look
+	//! (WP_PhotoReshoot). Off: the captioned placeholder frame until the screenshot arrives. Off by default: Simon
+	//! (10 Dec 2026) prefers the caption, because a live render of the place isn't the photo.
+	bool m_bFrontPageReshoot = false;
+	//! Render camera index for the re-shoot (0-31). Not 0 (the main view) and not 8 (the default for scope
+	//! picture-in-picture).
+	int m_iFrontPageReshootCamera = 14;
+	//! Re-shoot render resolution as a fraction of the widget size, and its frame-rate cap (it is a still).
+	float m_fFrontPageReshootResolution = 1.0;
+	int m_iFrontPageReshootMaxFps = 15;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.
@@ -210,6 +244,62 @@ class WP_Settings
 	bool m_bPlayerCaptions = true;
 	//! Longest caption a player may write, in characters.
 	int m_iMaxCaptionLength = 100;
+
+	// --- Photo capture (added by Capture) ---
+	//! Width and height of a stored photo in pixels, 3:2 like 35mm film. Both multiples of 4 (BC1 blocks).
+	int m_iPhotoWidth = 960;
+	int m_iPhotoHeight = 640;
+	//! Milliseconds of script work per frame for decoding, scaling and encoding a photo, so capture never hitches.
+	int m_iCaptureSliceMs = 3;
+	//! Source pixels averaged per output pixel along each axis when shrinking a screenshot (2 = 2x2). Keeps the cost
+	//! the same at any screen resolution; raise for smoother photos from 4K screens at the cost of time.
+	int m_iCaptureSamples = 2;
+	//! Folder for capture files on this machine.
+	string m_sCaptureFolder = "$profile:WarPhotographer/capture";
+	//! Take a real image at every shutter press on this machine. Off: every photo keeps its captioned frame.
+	bool m_bCaptureEnabled = true;
+	//! Shots waiting to be shrunk and encoded; a shot beyond this gets no image (a long burst on a slow PC).
+	int m_iCaptureQueueMax = 4;
+	//! Give up on a screenshot file after this long and stop capturing on this machine.
+	int m_iCaptureFileWaitMs = 5000;
+	//! Keep the full-screen BMP of each shot next to its image (debugging only: about 11 MB a shot at 1440p).
+	bool m_bCaptureKeepRaw = false;
+	//! Hide every visible top-level UI widget for the 2 to 4 frames of a grab (hints, Game Master editor, other mods'
+	//! UI), not only the viewfinder and the HUD manager's layer.
+	bool m_bCaptureHideAllUi = true;
+	//! Wait between hiding the UI and taking the screenshot: all three must pass (world frames, ticks of the capture
+	//! service, milliseconds), capped at m_iCaptureHideMaxMs. A shorter wait left the viewfinder lines, name tags and
+	//! GM panels in the picture on the PC. Launch parameters -wpCaptureHideMs=, -wpCaptureHideTicks= and
+	//! -wpCaptureHideFrames= override these for tuning.
+	int m_iCaptureHideFrames = 2;
+	int m_iCaptureHideTicks = 2;
+	int m_iCaptureHideMs = 60;
+	int m_iCaptureHideMaxMs = 400;
+
+	// Uploads and the server's images (Capture: WP_ImageUploader, WP_ImageStore)
+	//! Admin switch for real photo images. Off: nothing is uploaded; photos use the re-shoot or the captioned frame.
+	bool m_bPhotoImages = true;
+	//! Long side of the copy a photographer uploads when a photo is picked (720 = 720x480, or 480x720 in portrait).
+	int m_iWireImageLongSide = 720;
+	//! Largest image side the server (or an uploader) accepts.
+	int m_iMaxImageSide = 1024;
+	//! Largest upload the server takes for one photo. 720x480 BC1 is about 170 KB.
+	int m_iMaxImageBytes = 262144;
+	//! Ints per upload part (2048 = 8 KB).
+	int m_iImagePartInts = 2048;
+	//! Per uploader. The server drops an upload that sends faster than twice this.
+	int m_iImageUploadBytesPerSec = 65536;
+	//! How long a photographer's machine waits for a shot that is still being processed when it is asked for it.
+	int m_iImageUploadWaitMs = 20000;
+	//! The server gives up on an upload with no part for this long.
+	int m_iImageUploadTimeoutMs = 30000;
+	//! Server memory for images; dropped selects go first, then the oldest.
+	int m_iImageCacheMaxBytes = 33554432;
+	//! Server host setting: also write images to m_sImageFolder, so the gallery keeps them after the round.
+	bool m_bKeepImages = false;
+	//! With m_bKeepImages, delete kept images older than this many days when the server starts (0 = keep forever).
+	int m_iImageRetentionDays = 14;
+	string m_sImageFolder = "$profile:WarPhotographer/images";
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

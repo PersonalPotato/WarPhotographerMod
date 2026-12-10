@@ -17,6 +17,8 @@ class WP_ExposureTests
 		tests.TestSelection();
 		tests.TestServerModeCheck();
 		tests.TestFrameCheck();
+		tests.TestPortrait();
+		tests.TestLookBrightness();
 		return tests.m_iFailures;
 	}
 
@@ -32,6 +34,24 @@ class WP_ExposureTests
 			Print("[WarPhotographer] SELFTEST FAIL exposure: " + what, LogLevel.ERROR);
 			m_iFailures++;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The ColorsEffect Brightness for the exposure look (used when m_bLookExposureInPostProcess is on): neutral when
+	//! correctly exposed, brighter over, darker under, and never negative as a multiplier.
+	protected void TestLookBrightness()
+	{
+		WP_PhotoLookParams look = new WP_PhotoLookParams();
+		float neutral = WP_PhotoLookParams.GetNeutralBrightness();
+		look.m_fEvShift = 0;
+		Check(Math.AbsFloat(look.GetBrightness() - neutral) < 0.001, string.Format("photo look: correct exposure leaves brightness at %1 (got %2)", neutral, look.GetBrightness()));
+
+		look.m_fEvShift = 2;
+		float over = look.GetBrightness();
+		look.m_fEvShift = -3;
+		float under = look.GetBrightness();
+		Check(over > neutral && under < neutral, string.Format("photo look: 2 over brightens (%1), 3 under darkens (%2)", over.ToString(-1, 3), under.ToString(-1, 3)));
+		Check(WP_Settings.Get().m_bLookBrightnessIsOffset || under > 0, "photo look: brightness multiplier stays above 0 at 3 under");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -121,6 +141,35 @@ class WP_ExposureTests
 		Check(WP_Autofocus.IsInFrame(mat, vfov, "3 0 10"), "autofocus: a subject inside the wide side of the 3:2 frame is in frame");
 		Check(!WP_Autofocus.IsInFrame(mat, vfov, "0 3 10"), "autofocus: the same offset upwards is out of frame");
 		Check(!WP_Autofocus.IsInFrame(mat, vfov, "0 0 -10"), "autofocus: a subject behind the camera is out of frame");
+	}
+	//------------------------------------------------------------------------------------------------
+	//! Portrait: a 2:3 frame whose long (vertical) side keeps the lens's full 36 mm angle.
+	protected void TestPortrait()
+	{
+		WP_ELens lens = WP_ELens.STANDARD_50;
+		Check(Math.AbsFloat(WP_LensData.GetFrameAspect(true) * WP_LensData.FRAME_ASPECT - 1) < 0.001, "portrait: the frame is 2:3");
+		Check(WP_LensData.GetFrameAspect(false) == WP_LensData.FRAME_ASPECT, "portrait: level stays 3:2");
+		Check(WP_LensData.GetFrameVerticalFov(lens, false) == WP_LensData.GetVerticalFov(lens), "portrait: level FOV is the lens FOV");
+
+		float levelTan = Math.Tan(WP_LensData.GetVerticalFov(lens) * Math.DEG2RAD * 0.5);
+		float portraitV = WP_LensData.GetFrameVerticalFov(lens, true);
+		float portraitTan = Math.Tan(portraitV * Math.DEG2RAD * 0.5);
+		Check(Math.AbsFloat(portraitTan / levelTan - WP_LensData.FRAME_ASPECT) < 0.001, "portrait: the view is 1.5x as tall");
+
+		// The short side across: the horizontal FOV in portrait is the level vertical FOV.
+		WP_ShutterRequest request = new WP_ShutterRequest();
+		request.m_fVerticalFov = portraitV;
+		request.m_fAspect = WP_LensData.GetFrameAspect(true);
+		Check(Math.AbsFloat(request.GetHorizontalFov() - WP_LensData.GetVerticalFov(lens)) < 0.05, "portrait: the frame is as wide as the level frame is tall");
+
+		vector mat[4];
+		mat[0] = "1 0 0";
+		mat[1] = "0 1 0";
+		mat[2] = "0 0 1";
+		mat[3] = "0 0 0";
+		float aspect = WP_LensData.GetFrameAspect(true);
+		Check(WP_Autofocus.IsInFrame(mat, portraitV, "0 3 10", aspect), "portrait: a subject above centre is in the tall frame");
+		Check(!WP_Autofocus.IsInFrame(mat, portraitV, "3 0 10", aspect), "portrait: the same offset sideways is out of frame");
 	}
 }
 #endif

@@ -11,6 +11,7 @@ modded class SCR_PlayerController
 	{
 		if (WP_IsAuthority())
 		{
+			WP_ImageStore.Get(); // starts listening for picks (Capture uploads)
 			WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
 			return;
 		}
@@ -19,19 +20,22 @@ modded class SCR_PlayerController
 		vector fovAspectLens = Vector(request.m_fVerticalFov, request.m_fAspect, request.m_eLens);
 		vector exposure = Vector(request.m_fFocusDistance, request.m_fAperture, request.m_fShutterSpeed);
 		vector modeIso = Vector(request.m_eExposureMode, request.m_iIso, request.m_fCameraShake);
-		Rpc(RpcAsk_WP_Shutter, request.m_CameraId, request.m_vPosition, request.m_vAngles, fovAspectLens, exposure, modeIso);
+		Rpc(RpcAsk_WP_Shutter, request.m_CameraId, request.m_vPosition, request.m_vAngles, fovAspectLens, exposure, modeIso, request.m_iClientShotId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void RpcAsk_WP_Shutter(RplId cameraId, vector position, vector angles, vector fovAspectLens, vector exposure, vector modeIso)
+	protected void RpcAsk_WP_Shutter(RplId cameraId, vector position, vector angles, vector fovAspectLens, vector exposure, vector modeIso, int clientShotId)
 	{
 		WP_ShutterRequest request = new WP_ShutterRequest();
+		request.m_iClientShotId = clientShotId;
 		request.m_CameraId = cameraId;
 		request.m_vPosition = position;
 		request.m_vAngles = angles;
 		request.m_fVerticalFov = fovAspectLens[0];
 		request.m_fAspect = fovAspectLens[1];
+		// Orientation rides on the aspect (3:2 level, 2:3 portrait); the server sets the aspect again from it.
+		request.m_bPortrait = fovAspectLens[1] < 1;
 		int lens = Math.Round(fovAspectLens[2]);
 		request.m_eLens = lens;
 		request.m_fFocusDistance = exposure[0];
@@ -42,6 +46,7 @@ modded class SCR_PlayerController
 		request.m_iIso = Math.Round(modeIso[1]);
 		request.m_fCameraShake = Math.Max(modeIso[2], 0);
 
+		WP_ImageStore.Get(); // starts listening for picks (Capture uploads)
 		WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
 	}
 
@@ -66,23 +71,26 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: tell the owning client how the shot went.
-	void WP_SendShutterResult(WP_EShutterResult result, int framesLeft, string breakdown)
+	//! Server: tell the owning client how the shot went. photoId / clientShotId match the client's own image to the
+	//! photo (Capture); 0 means no photo was made or no image was taken.
+	void WP_SendShutterResult(WP_EShutterResult result, int framesLeft, string breakdown, int photoId = 0, int clientShotId = 0)
 	{
 		if (this == GetGame().GetPlayerController())
 		{
 			WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
+			WP_CaptureService.Get().LinkShot(clientShotId, photoId);
 			return;
 		}
 
-		Rpc(RpcDo_WP_ShutterResult, result, framesLeft, breakdown);
+		Rpc(RpcDo_WP_ShutterResult, result, framesLeft, breakdown, photoId, clientShotId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void RpcDo_WP_ShutterResult(int result, int framesLeft, string breakdown)
+	protected void RpcDo_WP_ShutterResult(int result, int framesLeft, string breakdown, int photoId, int clientShotId)
 	{
 		WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
+		WP_CaptureService.Get().LinkShot(clientShotId, photoId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -245,6 +253,50 @@ modded class SCR_PlayerController
 	protected void RpcDo_WP_CaptionResult(int photoId, string caption, int result)
 	{
 		WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: ask this player's machine for photoId's image at longSide pixels (0 = cancel). Capture.
+	void WP_RequestImage(int photoId, int longSide)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ImageUploader.Get().HandleRequest(photoId, longSide);
+			return;
+		}
+
+		Rpc(RpcDo_WP_RequestImage, photoId, longSide);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_RequestImage(int photoId, int longSide)
+	{
+		WP_ImageUploader.Get().HandleRequest(photoId, longSide);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: one part of an image the server asked for (WP_ImageUploader), up to m_iImagePartInts ints (8 KB).
+	//! partCount 0 = no image here. The server checks everything (WP_ImageStore.HandleImagePart).
+	void WP_SendImagePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_ImagePart, photoId, part, partCount, totalInts, checksum, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_ImagePart(int photoId, int part, int partCount, int totalInts, int checksum, array<int> data)
+	{
+		if (!data)
+			return;
+
+		WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------

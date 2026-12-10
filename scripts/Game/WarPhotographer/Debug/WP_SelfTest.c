@@ -17,6 +17,10 @@ modded class SCR_BaseGameMode
 
 		if (System.IsCLIParam("wpSelfTest"))
 			GetGame().GetCallqueue().CallLater(WP_SelfTest.Start, 8000);
+
+		// Capture format test (Capture/WP_CaptureSpike.c)
+		if (System.IsCLIParam("wpCaptureSpike"))
+			GetGame().GetCallqueue().CallLater(WP_CaptureSpike.Start, 8000);
 	}
 }
 
@@ -251,6 +255,12 @@ class WP_SelfTest
 
 		// Exposure modes and the mode button (Camera)
 		m_iFailures += WP_ExposureTests.Run();
+
+		// Image formats and the server's upload rules (Capture)
+		m_iFailures += WP_ImageTests.Run(m_iPlayerId);
+
+		// Front page wire format and re-shoot inputs (UI)
+		m_iFailures += WP_FrontPageTests.Run();
 
 		Step4a_PoseModels();
 	}
@@ -810,8 +820,14 @@ class WP_SelfTest
 			Check(focus > 0 && focus < toSubject + 1.5 && camera.IsFocusLocked(), string.Format("photo look: autofocus locks on the soldier %1 m away (focus %2 m)", toSubject.ToString(-1, 1), focus.ToString(-1, 1)));
 		}
 
+		// 1 cm of slack rather than exact float equality. The details say why it failed if it does: autofocus back on
+		// (the button held again, by input or script) or the lens moved with autofocus off.
 		if (index == 4 && camera && WP_Settings.Get().m_bAutofocusNeedsButton)
-			Check(!camera.IsAutofocusing() && camera.GetFocusDistance() == m_fHeldFocus, string.Format("focus stays where it was after letting go of the focus button (%1 m)", camera.GetFocusDistance().ToString(-1, 1)));
+		{
+			float nowFocus = camera.GetFocusDistance();
+			bool stayed = !camera.IsAutofocusing() && Math.AbsFloat(nowFocus - m_fHeldFocus) < 0.01;
+			Check(stayed, string.Format("focus stays where it was after letting go of the focus button (held %1 m, now %2 m, autofocusing %3, button held %4, subject %5)", m_fHeldFocus.ToString(-1, 2), nowFocus.ToString(-1, 2), camera.IsAutofocusing(), camera.IsFocusButtonHeld(), camera.GetFocusSubject()));
+		}
 		Step4c2b_LookShot(index + 1);
 	}
 

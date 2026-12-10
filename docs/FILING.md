@@ -42,6 +42,8 @@ point reopens it to look again or swap picks, until the round ends.
   is open; it closes on death and when the front page appears.
 - Front page: `WP_FrontPageDesk` composes from `WP_PictureDesk.GetFrontPageCandidates`: the selects, or every filed
   photo if nobody picked anything all round (so a round is never blank).
+- `WP_PictureDesk.GetOnSelectChanged()` fires after every pick or drop `(record, playerId, selected)`. Capture's image
+  store listens to ask the photographer's machine for the picked photo's image (see [CAPTURE](CAPTURE.md)).
 - Captions: every photo gets an automatic caption at the shutter (`WP_CaptionWriter`, Scoring), built from what was in
   frame: side, role or vehicle type, how many, what was happening (firing, under fire, a blast, medics at work, a
   comrade falling, a wreck, a look into the lens) and the light (dawn, dusk, night). On the contact sheet the player
