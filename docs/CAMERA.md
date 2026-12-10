@@ -56,14 +56,3 @@ shutter and aperture.
 
 The server never takes the camera-set values from the client: `WP_PhotoService` rebuilds a `WP_ExposureState` from the
 mode and the values the player sets in it, and solves the rest itself.
-
-## Autofocus subject lock
-
-While the focus button is held (or always, with `m_bAutofocusNeedsButton` off), autofocus locks on to the character or
-vehicle the focus area hits. While locked, focus follows that subject (a character's chest, a vehicle's centre)
-instead of whatever is in the middle of the frame, so you can lock on and reframe. The lock drops when you let go of the
-focus button (the focus distance stays), lower the camera, or the subject dies, is deleted or leaves the frame.
-
-`WP_CameraComponent.GetFocusSubject()` and `GetFocusSubjectPoint()` give the UI the subject and the world point to draw
-the focus brackets at. The server doesn't know about the lock: with `m_bTrustClientFocus` on it takes the client's focus
-distance, otherwise it measures the centre of the frame.
