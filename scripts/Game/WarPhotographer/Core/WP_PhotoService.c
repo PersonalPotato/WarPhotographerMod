@@ -49,7 +49,7 @@ class WP_PhotoService
 		if (result != WP_EShutterResult.OK)
 		{
 			WP_Log.Debug(string.Format("Shutter from player %1 refused: %2", playerId, typename.EnumToString(WP_EShutterResult, result)));
-			Reply(playerId, result, 0, string.Empty);
+			Reply(playerId, result, 0, string.Empty, 0, request.m_iClientShotId);
 			return;
 		}
 
@@ -67,6 +67,8 @@ class WP_PhotoService
 		record.m_vCameraPosition = request.m_vPosition;
 		record.m_vCameraAngles = request.m_vAngles;
 		record.m_eLens = request.m_eLens;
+		record.m_bPortrait = request.m_bPortrait;
+		record.m_iClientShotId = request.m_iClientShotId;
 		record.m_fAperture = request.m_fAperture;
 		record.m_fShutterSpeed = request.m_fShutterSpeed;
 		record.m_iIso = request.m_iIso;
@@ -88,7 +90,7 @@ class WP_PhotoService
 		if (WP_Settings.Get().m_bShowScoreOnShutter)
 			breakdown = string.Format("%1\n%2", record.m_sMainSubject, record.FormatBreakdown());
 
-		Reply(playerId, WP_EShutterResult.OK, camera.GetFramesLeft(), breakdown);
+		Reply(playerId, WP_EShutterResult.OK, camera.GetFramesLeft(), breakdown, record.m_iPhotoId, request.m_iClientShotId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -133,7 +135,8 @@ class WP_PhotoService
 		if (!camera.CanMountLens(request.m_eLens))
 			return WP_EShutterResult.BAD_FOV;
 
-		float expectedFov = WP_LensData.GetVerticalFov(request.m_eLens);
+		// In portrait the frame's long side is vertical, so the rendered view is taller (WP_LensData.GetFrameVerticalFov).
+		float expectedFov = WP_LensData.GetFrameVerticalFov(request.m_eLens, request.m_bPortrait);
 		if (!InRange(request.m_fVerticalFov, expectedFov / settings.m_fFovTolerance, expectedFov * settings.m_fFovTolerance))
 			return WP_EShutterResult.BAD_FOV;
 
@@ -192,15 +195,16 @@ class WP_PhotoService
 	{
 		WP_Settings settings = WP_Settings.Get();
 
-		// Frame shape: always the 36 x 24 film frame the viewfinder masks to.
-		request.m_fAspect = WP_LensData.FRAME_ASPECT;
+		// Frame shape: the 36 x 24 film frame the viewfinder masks to, 3:2 held level or 2:3 in portrait. The client
+		// only chooses the orientation; the aspect follows from it.
+		request.m_fAspect = WP_LensData.GetFrameAspect(request.m_bPortrait);
 
 		// Field of view: never tighter than the longest carried lens.
 		array<WP_ELens> lenses = camera.GetCarriedLenses();
 		float narrowestFov = MAX_FOV;
 		foreach (WP_ELens carried : lenses)
 		{
-			narrowestFov = Math.Min(narrowestFov, WP_LensData.GetVerticalFov(carried));
+			narrowestFov = Math.Min(narrowestFov, WP_LensData.GetFrameVerticalFov(carried, request.m_bPortrait));
 		}
 
 		request.m_fVerticalFov = Math.Max(request.m_fVerticalFov, narrowestFov / settings.m_fFovZoomSlack);
@@ -211,7 +215,7 @@ class WP_PhotoService
 		float bestDiff = float.MAX;
 		foreach (WP_ELens lens : lenses)
 		{
-			float diff = Math.AbsFloat(Math.Log2(request.m_fVerticalFov / WP_LensData.GetVerticalFov(lens)));
+			float diff = Math.AbsFloat(Math.Log2(request.m_fVerticalFov / WP_LensData.GetFrameVerticalFov(lens, request.m_bPortrait)));
 			if (diff < bestDiff)
 			{
 				bestDiff = diff;
@@ -254,10 +258,11 @@ class WP_PhotoService
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Reply(int playerId, WP_EShutterResult result, int framesLeft, string breakdown)
+	//! photoId and clientShotId let the photographer's machine match its image to the photo (0: no photo / no image).
+	protected void Reply(int playerId, WP_EShutterResult result, int framesLeft, string breakdown, int photoId, int clientShotId)
 	{
 		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 		if (controller)
-			controller.WP_SendShutterResult(result, framesLeft, breakdown);
+			controller.WP_SendShutterResult(result, framesLeft, breakdown, photoId, clientShotId);
 	}
 }

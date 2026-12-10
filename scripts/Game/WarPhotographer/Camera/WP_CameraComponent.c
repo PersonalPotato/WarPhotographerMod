@@ -100,6 +100,9 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "WP_CameraFocus", desc: "Input action (raised): hold to autofocus on the centre of the frame; let go to keep that focus", category: "WarPhotographer Input")]
 	protected string m_sActionFocus;
 
+	[Attribute(defvalue: "WP_CameraOrientation", desc: "Input action (raised): turn the camera on its side (2:3 portrait frame) or back level (3:2)", category: "WarPhotographer Input")]
+	protected string m_sActionOrientation;
+
 	//! Whoever carries the camera (updated every frame), and whether it is drawn and raised.
 	protected IEntity m_CharacterOwner;
 	protected bool m_bHeld;
@@ -133,6 +136,9 @@ class WP_CameraComponent : ScriptComponent
 	protected float m_fFocusTarget = -1;
 	protected float m_fNextFocusTraceMs;
 	protected bool m_bFocusHeld;
+
+	//! Client: the camera is turned on its side, so the frame is 2:3 instead of 3:2.
+	protected bool m_bPortrait;
 
 	//! Client: the character or vehicle autofocus locked on to; focus follows it while it stays locked.
 	protected IEntity m_FocusSubject;
@@ -186,7 +192,7 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Lens, lens change, exposure mode or values, selected value or film advance changed on the local player's camera.
+	//! Lens, lens change, exposure mode or values, selected value, orientation or film advance changed on the local player's camera.
 	static ScriptInvokerBase<WP_CameraEvent> GetOnCameraStateChanged()
 	{
 		if (!s_OnCameraStateChanged)
@@ -424,7 +430,8 @@ class WP_CameraComponent : ScriptComponent
 		request.m_vPosition = mat[3];
 		request.m_vAngles = Math3D.MatrixToAngles(rot);
 		request.m_fVerticalFov = camera.GetVerticalFOV();
-		request.m_fAspect = WP_LensData.FRAME_ASPECT;
+		request.m_fAspect = WP_LensData.GetFrameAspect(m_bPortrait);
+		request.m_bPortrait = m_bPortrait;
 		request.m_eLens = m_eLens;
 		request.m_eExposureMode = GetExposureMode();
 		// The lens stays where it was focused (focus, then reframe); a camera never focused yet measures now.
@@ -444,6 +451,11 @@ class WP_CameraComponent : ScriptComponent
 
 		GetOnShutterFired().Invoke(this);
 		GetOnCameraStateChanged().Invoke(this);
+
+		// The real image, taken this frame on this machine (Capture). Optional: the shot scores either way.
+		int shotId = WP_CaptureService.Get().Capture(request.m_bPortrait);
+		if (shotId > 0)
+			request.m_iClientShotId = shotId;
 
 		controller.WP_SendShutter(request);
 	}
@@ -578,7 +590,7 @@ class WP_CameraComponent : ScriptComponent
 			else
 			{
 				vector point = WP_Autofocus.GetSubjectPoint(m_FocusSubject);
-				if (WP_Autofocus.IsInFrame(mat, verticalFov, point))
+				if (WP_Autofocus.IsInFrame(mat, verticalFov, point, WP_LensData.GetFrameAspect(m_bPortrait)))
 					return Math.Clamp(vector.Distance(mat[3], point), WP_Autofocus.MIN_DISTANCE, WP_Autofocus.RANGE);
 
 				m_FocusSubject = null;
@@ -712,10 +724,38 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Field of view of the mounted lens, in degrees, for WP_LensFOVInfo.
+	//! Vertical field of view of the mounted lens as the camera is held, in degrees, for WP_LensFOVInfo. Taller in
+	//! portrait, so the frame's long side keeps the lens's full angle.
 	float GetLensFov()
 	{
-		return WP_LensData.GetVerticalFov(m_eLens);
+		return WP_LensData.GetFrameVerticalFov(m_eLens, m_bPortrait);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Orientation
+	//------------------------------------------------------------------------------------------------
+	//! Is the camera turned on its side? The viewfinder masks to a 2:3 frame and the shutter request says so.
+	bool IsPortrait()
+	{
+		return m_bPortrait;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: turn the camera on its side, or back level. The field of view follows at once (WP_LensFOVInfo reads
+	//! GetLensFov every frame).
+	void SetPortrait(bool portrait)
+	{
+		if (m_bPortrait == portrait)
+			return;
+
+		m_bPortrait = portrait;
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ToggleOrientation()
+	{
+		SetPortrait(!m_bPortrait);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -902,6 +942,7 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
 		input.AddActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
 		input.AddActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
+		input.AddActionListener(m_sActionOrientation, EActionTrigger.DOWN, OnOrientationDown);
 		m_bInputsHooked = true;
 	}
 
@@ -925,6 +966,7 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.UP, OnFocusUp);
+			input.RemoveActionListener(m_sActionOrientation, EActionTrigger.DOWN, OnOrientationDown);
 		}
 
 		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
@@ -1037,6 +1079,14 @@ class WP_CameraComponent : ScriptComponent
 	protected void OnModeDown(float value = 0.0, EActionTrigger reason = 0)
 	{
 		CycleExposureMode();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only at the eye: the action lives in WP_CameraRaisedContext, and its gamepad button means something else lowered.
+	protected void OnOrientationDown(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (m_bFocused)
+			ToggleOrientation();
 	}
 
 	//------------------------------------------------------------------------------------------------

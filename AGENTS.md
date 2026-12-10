@@ -5,14 +5,15 @@ the rest), in a cloud session or on the PC. `CLAUDE.md` points here, so there is
 
 The repo is an Arma Reforger mod written in Enforce Script (Enfusion engine). Start with
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout, the shutter flow and the front page flow. Module
-docs: [CAMERA](docs/CAMERA.md), [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md).
+docs: [CAMERA](docs/CAMERA.md), [FILING](docs/FILING.md), [LOADOUT](docs/LOADOUT.md), [PHOTO_LOOK](docs/PHOTO_LOOK.md),
+[CAPTURE](docs/CAPTURE.md).
 
 Several agents work on this mod at the same time. Most of these rules exist to keep them out of each other's way.
 
 ## 1. Stay in your module
 
 - Each folder under `scripts/Game/WarPhotographer/` is a module with one owner at a time: Core, Camera, Network,
-  Snapshot, Scoring, Filing, Loadout, UI, GameMode, plus Debug (the self-test). The table in ARCHITECTURE.md says what
+  Snapshot, Scoring, Filing, Loadout, UI, GameMode, Capture, plus Debug (the self-test). The table in ARCHITECTURE.md says what
   each one owns.
 - Work only inside the module you were given. If you need something from another module, add a small, named API to
   it (one method or one field) and list it under "Touches other modules" in the PR. Anything bigger goes back to
@@ -141,6 +142,21 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   so the `.meta` and GUID are real.
 - **Every `.meta` lists all six platform configurations**: PC, XBOX_ONE, XBOX_SERIES, PS4, PS5, HEADLESS. A PC-only
   `.meta` breaks the mod on console and dedicated servers.
+- **`System.MakeScreenshot` always appends `.bmp`.** Pass the path without an extension (`.../raw` writes
+  `raw.bmp`); `raw.bmp` writes `raw.bmp.bmp`. The file lands a frame or two later, so wait for it to exist and stop
+  growing. In a window, `System.GetNativeResolution` reports the monitor, not the screenshot: read the size from the
+  BMP header.
+- **`SCR_HUDManagerComponent.SetVisible(false)` doesn't hide everything.** Hints (`SCR_HintManagerComponent`), menus
+  such as the Game Master editor and other mods' widgets stay on screen and end up in a screenshot. To clear the screen,
+  hide the visible children of `GetGame().GetWorkspace()` and show only those again (`WP_CaptureService.HideOverlay`),
+  **except the world view** (the top-level `RenderTargetWidget`): hiding it freezes the presented frame, so the screenshot
+  grabs the last frame with all the UI on it. Hiding the workspace itself crashes the game.
+  The Game Master editor fades its panels by opacity, so also call `SCR_MenuEditorComponent.SetVisible(false, true)`.
+  A widget hidden this frame can still be in a screenshot taken a few frames later. World frame numbers run faster
+  than rendered frames, so wait in ticks and milliseconds too (`m_iCaptureHideMs`).
+- **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
+  BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
+- **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
 - UI is built from script widgets (`CanvasWidget` + `FrameSlot`), with no `.layout` files, so it needs no Workbench GUIDs.
   Keep it that way unless the UI owner decides otherwise.
 

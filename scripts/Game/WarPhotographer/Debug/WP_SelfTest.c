@@ -17,6 +17,10 @@ modded class SCR_BaseGameMode
 
 		if (System.IsCLIParam("wpSelfTest"))
 			GetGame().GetCallqueue().CallLater(WP_SelfTest.Start, 8000);
+
+		// Capture format test (Capture/WP_CaptureSpike.c)
+		if (System.IsCLIParam("wpCaptureSpike"))
+			GetGame().GetCallqueue().CallLater(WP_CaptureSpike.Start, 8000);
 	}
 }
 
