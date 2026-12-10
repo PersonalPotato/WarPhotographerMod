@@ -24,3 +24,9 @@ the stock binocular optics HUD is hidden for that time.
   band measured 24% darker than a blown-out picture, and lighter than an under-exposed one). Only opaque black stays
   black when brightened, so the readouts sit on opaque black strips outside the image, and lines and text inside the
   image get an opaque black edge and drop shadow (`m_fViewfinderOutline`).
+- **Portrait:** while `WP_CameraComponent.IsPortrait()` the image turns to 2:3 at the same height; the readouts stay
+  spread over the landscape width so they don't jump, and the brackets turn with the frame.
+- **Shared frame rectangle:** `WP_FilmFrame.GetRect(portrait, screenW, screenH, out x, y, w, h)` in native pixels is
+  the one place the frame is worked out. The viewfinder draws from it and Capture crops the screenshot with it.
+- **Capture:** `WP_Viewfinder.SetHiddenForCapture(true)` hides the whole overlay for the frames of a screenshot
+  (photo look stays on); `false` brings it back.

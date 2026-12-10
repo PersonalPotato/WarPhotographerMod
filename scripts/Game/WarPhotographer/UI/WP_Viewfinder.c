@@ -5,7 +5,8 @@
 // Replaces the binocular look while the camera is raised: the stock 2D optics HUD (round binocular mask, reticle,
 // blur) is hidden and a clean, thin-line finder is drawn instead on one CanvasWidget (look agreed with Simon from a
 // reference picture, 10 Dec 2026):
-//   - a 3:2 film frame at full screen height, thin white border, black outside it
+//   - a 3:2 film frame (2:3 while WP_CameraComponent.IsPortrait()) with a thin white border, between solid black
+//     strips that carry the readouts; the rectangle comes from WP_FilmFrame, which Capture crops with too
 //   - top bar inside the frame: mode (AUTO / A / S / M), shutter, aperture, ISO, and frames left at the right with a
 //     film cassette mark; the value the adjust input changes is underlined, values the camera sets itself are dimmer
 //   - large corner brackets around the middle of the frame and the small autofocus square (green once focus locks);
@@ -71,6 +72,11 @@ class WP_Viewfinder
 	protected float m_fFrameX1;
 	protected float m_fFrameY1;
 	protected float m_fScale;	//!< screen height / 1080
+	protected bool m_bPortrait;	//!< orientation the layout was built for
+	//! Width the readouts are spread over: the landscape frame's, so they don't move when the camera turns portrait.
+	protected float m_fBarX0;
+	protected float m_fBarX1;
+	protected bool m_bHiddenForCapture;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Viewfinder Get()
@@ -114,6 +120,18 @@ class WP_Viewfinder
 	static void SetFramesLeft(int framesLeft)
 	{
 		Get().m_iFramesLeft = framesLeft;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For Capture: hide the overlay (frame lines, readouts and black strips) for the frames of a screenshot, so the
+	//! photo is the clean view with the photo look still on. Call with false once the file exists. The stock
+	//! binocular HUD stays hidden either way. Safe to call while the viewfinder is down.
+	static void SetHiddenForCapture(bool hidden)
+	{
+		WP_Viewfinder viewfinder = Get();
+		viewfinder.m_bHiddenForCapture = hidden;
+		if (viewfinder.m_wRoot && hidden)
+			viewfinder.m_wRoot.SetVisible(false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -272,8 +290,9 @@ class WP_Viewfinder
 		// Step aside for the pause menu and other full-screen menus opened while the camera is still raised
 		MenuManager menus = GetGame().GetMenuManager();
 		bool menuOpen = menus && (menus.IsAnyMenuOpen() || menus.IsAnyDialogOpen());
-		m_wRoot.SetVisible(!menuOpen);
-		if (menuOpen)
+		bool hide = menuOpen || m_bHiddenForCapture;
+		m_wRoot.SetVisible(!hide);
+		if (hide)
 			return;
 
 		Draw(now, dt);
@@ -326,32 +345,28 @@ class WP_Viewfinder
 			h = workspace.GetHeight();
 		}
 
-		if (w == m_fScreenW && h == m_fScreenH)
+		bool portrait = m_Camera && m_Camera.IsPortrait();
+		if (w == m_fScreenW && h == m_fScreenH && portrait == m_bPortrait)
 			return;
 
 		m_fScreenW = w;
 		m_fScreenH = h;
 		m_fScale = h / 1080;
+		m_bPortrait = portrait;
 
-		// Largest 3:2 image (WP_LensData.FRAME_ASPECT, the aspect the camera reports to the server) that leaves solid
-		// black strips above and below for the readouts, like the data display under a real finder image. The
-		// readouts sit on opaque black, which the exposure shift can't brighten, so they read at any exposure.
-		WP_Settings settings = WP_Settings.Get();
-		float topStrip = settings.m_fViewfinderTopStrip * m_fScale;
-		float bottomStrip = settings.m_fViewfinderBottomStrip * m_fScale;
-		float availH = h - topStrip - bottomStrip;
-		float frameH = availH;
-		float frameW = frameH * WP_LensData.FRAME_ASPECT;
-		if (frameW > w)
-		{
-			frameW = w;
-			frameH = frameW / WP_LensData.FRAME_ASPECT;
-		}
+		// 3:2 or 2:3 image between solid black strips for the readouts, like the data display under a real finder
+		// image. The readouts sit on opaque black, which the exposure shift can't brighten, so they read at any
+		// exposure. WP_FilmFrame is the one place the rectangle is worked out; Capture crops with the same call.
+		float fx, fy, fw, fh;
+		WP_FilmFrame.GetRectF(portrait, w, h, fx, fy, fw, fh);
+		m_fFrameX0 = fx;
+		m_fFrameX1 = fx + fw;
+		m_fFrameY0 = fy;
+		m_fFrameY1 = fy + fh;
 
-		m_fFrameX0 = (w - frameW) * 0.5;
-		m_fFrameX1 = m_fFrameX0 + frameW;
-		m_fFrameY0 = topStrip + (availH - frameH) * 0.5;
-		m_fFrameY1 = m_fFrameY0 + frameH;
+		WP_FilmFrame.GetRectF(false, w, h, fx, fy, fw, fh);
+		m_fBarX0 = fx;
+		m_fBarX1 = fx + fw;
 
 		m_fAfX = -1;
 		m_fAfY = -1;
@@ -437,6 +452,12 @@ class WP_Viewfinder
 		WP_Settings settings = WP_Settings.Get();
 		float halfW = frameW * settings.m_fViewfinderBracketWidth * 0.5;
 		float halfH = frameH * settings.m_fViewfinderBracketHeight * 0.5;
+		if (m_bPortrait)
+		{
+			// Same shape of box as in landscape, turned with the frame
+			halfW = frameW * settings.m_fViewfinderBracketHeight * 0.5;
+			halfH = frameH * settings.m_fViewfinderBracketWidth * 0.5;
+		}
 		float arm = Math.Min(halfW, halfH) * 0.25;
 		float width = 3 * s;
 
@@ -526,7 +547,7 @@ class WP_Viewfinder
 	protected void DrawTopBar(int now)
 	{
 		float s = m_fScale;
-		float frameW = m_fFrameX1 - m_fFrameX0;
+		float barW = m_fBarX1 - m_fBarX0;
 		float y = m_fFrameY0 - 52 * s;
 		float size = 34 * s;
 		bool blinkOn = (now / 350) % 2 == 0;
@@ -537,7 +558,7 @@ class WP_Viewfinder
 		WP_EExposureMode mode = m_Camera.GetExposureMode();
 
 		// Mode: large, at the left
-		float modeX = m_fFrameX0 + frameW * 0.035;
+		float modeX = m_fBarX0 + barW * 0.035;
 		string modeLabel = GetModeLabel(mode);
 		AddText(modeLabel, modeX, y - 6 * s, 40 * s, COLOR_TEXT);
 		if (selected == WP_EExposureSetting.MODE)
@@ -548,7 +569,7 @@ class WP_Viewfinder
 		if (!WP_Exposure.PlayerSetsShutter(mode))
 			shutterColor = COLOR_TEXT_DIM;
 
-		float shutterX = m_fFrameX0 + frameW * 0.24;
+		float shutterX = m_fBarX0 + barW * 0.24;
 		string shutter = FormatShutter(m_Camera.GetShutterSpeed());
 		AddText(shutter, shutterX, y, size, shutterColor);
 		if (selected == WP_EExposureSetting.SHUTTER)
@@ -559,14 +580,14 @@ class WP_Viewfinder
 		if (!WP_Exposure.PlayerSetsAperture(mode))
 			apertureColor = COLOR_TEXT_DIM;
 
-		float apertureX = m_fFrameX0 + frameW * 0.42;
+		float apertureX = m_fBarX0 + barW * 0.42;
 		string aperture = FormatAperture(m_Camera.GetAperture());
 		AddText(aperture, apertureX, y, size, apertureColor);
 		if (selected == WP_EExposureSetting.APERTURE)
 			AddUnderline(apertureX, y + 40 * s, EstimateTextWidth(aperture, size));
 
 		// Film speed (fixed per roll)
-		AddText(string.Format("ISO %1", m_Camera.GetIso()), m_fFrameX0 + frameW * 0.59, y, size, COLOR_TEXT);
+		AddText(string.Format("ISO %1", m_Camera.GetIso()), m_fBarX0 + barW * 0.59, y, size, COLOR_TEXT);
 
 		// Frames left, with a film cassette mark where a digital camera shows its battery. Blinks when nearly out.
 		// The loaded roll is the source of truth; the last shutter result covers the moment before it replicates.
@@ -592,7 +613,7 @@ class WP_Viewfinder
 			}
 		}
 
-		float cassetteX = m_fFrameX0 + frameW * 0.80;
+		float cassetteX = m_fBarX0 + barW * 0.80;
 		DrawCassette(cassetteX, y + 6 * s, framesColor);
 		AddText(frames, cassetteX + 62 * s, y, size, framesColor);
 
@@ -631,9 +652,9 @@ class WP_Viewfinder
 	protected void DrawExposureScale(int now)
 	{
 		float s = m_fScale;
-		float frameW = m_fFrameX1 - m_fFrameX0;
-		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
-		float halfSpan = frameW * 0.29;
+		float barW = m_fBarX1 - m_fBarX0;
+		float cx = (m_fBarX0 + m_fBarX1) * 0.5;
+		float halfSpan = barW * 0.29;
 		int stops = Math.Round(WP_Settings.Get().m_fMeterRangeEv);
 		if (stops < 1)
 			stops = 1;
