@@ -73,6 +73,15 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Spawn checks for loose items: remove them again so they don't lie around in a hands-on session.
+	protected void CheckSpawnAndRemove(IEntity spawned, string what)
+	{
+		Check(spawned != null, what);
+		if (spawned)
+			SCR_EntityHelper.DeleteEntityAndChildren(spawned);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected vector Ground(float x, float z)
 	{
 		return Vector(x, GetGame().GetWorld().GetSurfaceY(x, z), z);
@@ -88,9 +97,9 @@ class WP_SelfTest
 		Print("[WarPhotographer] SELFTEST start at " + photographerPos.ToString(), LogLevel.NORMAL);
 
 		// Every mod prefab must load and spawn
-		Check(Spawn("{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et", photographerPos + "2 0.5 2") != null, "spawn camera prefab");
-		Check(Spawn(WP_FilmRollComponent.DEFAULT_PREFAB, photographerPos + "2 0.5 3") != null, "spawn film roll prefab");
-		Check(Spawn(WP_PressKit.VEST_PREFAB, photographerPos + "2 0.5 4") != null, "spawn press vest prefab");
+		CheckSpawnAndRemove(Spawn("{3E76772B9F838D99}Prefabs/Items/WarPhotographer/WP_Camera_SLR.et", photographerPos + "2 0.5 2"), "spawn camera prefab");
+		CheckSpawnAndRemove(Spawn(WP_FilmRollComponent.DEFAULT_PREFAB, photographerPos + "2 0.5 3"), "spawn film roll prefab");
+		CheckSpawnAndRemove(Spawn(WP_PressKit.VEST_PREFAB, photographerPos + "2 0.5 4"), "spawn press vest prefab");
 		Check(Spawn("{D12467644ED2C82E}Prefabs/Characters/WarPhotographer/WP_Character_Press_USSR.et", photographerPos + "-3 0 -3") != null, "spawn USSR press character");
 
 		m_Photographer = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", photographerPos);
@@ -232,6 +241,41 @@ class WP_SelfTest
 		// Scoring rules on made-up snapshots (repeat shots, body decay, tag variety, camera shake)
 		if (m_Subject)
 			m_iFailures += WP_ScorerTests.Run(m_Subject);
+
+		Step4b_RaiseCamera();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The binoculars key raises the camera only if the gadget manager knows it. Check that, then take it in hand.
+	protected void Step4b_RaiseCamera()
+	{
+		WP_CameraComponent camera = FindCamera();
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
+		Check(gadgets != null, "photographer has a gadget manager");
+		if (!camera || !gadgets)
+		{
+			Step5_Combat();
+			return;
+		}
+
+		Print(string.Format("[WarPhotographer] SELFTEST camera gadget mode %1, binoculars-key gadget %2", typename.EnumToString(EGadgetMode, camera.GetMode()), gadgets.GetGadgetByType(EGadgetType.BINOCULARS)), LogLevel.NORMAL);
+		Check(gadgets.GetGadgetByType(EGadgetType.BINOCULARS) == camera.GetOwner(), "binoculars key finds the camera");
+		gadgets.SetGadgetMode(camera.GetOwner(), EGadgetMode.IN_HAND);
+		GetGame().GetCallqueue().CallLater(Step4c_CheckHeld, 2500);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4c_CheckHeld()
+	{
+		WP_CameraComponent camera = FindCamera();
+		SCR_GadgetManagerComponent gadgets = SCR_GadgetManagerComponent.GetGadgetManager(m_Photographer);
+		if (camera && gadgets)
+		{
+			Check(gadgets.GetHeldGadget() == camera.GetOwner(), "camera is held in hand");
+			// Put it back so a hands-on session starts with the camera stowed
+			if (System.IsCLIParam("wpSelfTestStay"))
+				gadgets.RemoveHeldGadget();
+		}
 
 		Step5_Combat();
 	}
