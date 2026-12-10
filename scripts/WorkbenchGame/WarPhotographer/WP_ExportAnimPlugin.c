@@ -38,8 +38,9 @@ class WP_ExportAnimPlugin : WorkbenchPlugin
 		array<string> parts = {};
 		string line;
 		int lineInChannel = -1;
-		while (file.ReadLine(line) >= 0)
+		while (!file.IsEOF())
 		{
+			file.ReadLine(line);
 			line = line.Trim();
 			if (line.IsEmpty())
 				continue;
