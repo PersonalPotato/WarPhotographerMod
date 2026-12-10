@@ -49,8 +49,6 @@ class WP_CaptureService
 	//! Bisecting on the PC: -wpCaptureHideIdx=0,2 hides only those top-level widgets (index among all workspace
 	//! children, as the debug log lists them). Empty = all.
 	protected ref array<int> m_aHideOnlyIdx = {};
-	//! -wpCaptureHideWorkspace: hide the whole workspace instead of its children (test).
-	protected bool m_bHidWorkspace;
 	//! The Game Master editor's own "hide interface" (entity browser, weather panel, icons, compass), if this grab used it.
 	protected SCR_MenuEditorComponent m_HiddenEditorMenu;
 	//! World frame the UI was hidden on. The screenshot waits m_iCaptureHideFrames frames after it, because a widget
@@ -291,17 +289,6 @@ class WP_CaptureService
 		}
 
 		ReadHideFilter();
-		if (System.IsCLIParam("wpCaptureHideWorkspace"))
-		{
-			WorkspaceWidget workspace = GetGame().GetWorkspace();
-			if (workspace && workspace.IsVisible())
-			{
-				workspace.SetVisible(false);
-				m_bHidWorkspace = true;
-			}
-			return;
-		}
-
 		HideTopLevelWidgets(true);
 	}
 
@@ -334,7 +321,11 @@ class WP_CaptureService
 		Widget child = workspace.GetChildren();
 		while (child)
 		{
-			bool wanted = m_aHideOnlyIdx.IsEmpty() || m_aHideOnlyIdx.Contains(index);
+			// Never hide the world view (top-level #0 on the PC, a RenderTargetWidget): with it hidden the engine keeps
+			// presenting the last frame, UI and all, and the screenshot grabs that frozen frame (PC bisect, 10 Dec).
+			// Hiding the whole workspace crashed the game, so that's out too.
+			bool worldView = RenderTargetWidget.Cast(child) != null;
+			bool wanted = !worldView && (m_aHideOnlyIdx.IsEmpty() || m_aHideOnlyIdx.Contains(index));
 			bool hide = wanted && child.IsVisible();
 			if (log)
 			{
@@ -391,14 +382,6 @@ class WP_CaptureService
 		}
 		m_aHiddenUi.Clear();
 
-		if (m_bHidWorkspace)
-		{
-			WorkspaceWidget workspace = GetGame().GetWorkspace();
-			if (workspace)
-				workspace.SetVisible(true);
-		}
-		m_bHidWorkspace = false;
-
 		if (m_HiddenEditorMenu)
 			m_HiddenEditorMenu.SetVisible(true, true);
 		m_HiddenEditorMenu = null;
@@ -426,7 +409,7 @@ class WP_CaptureService
 			bool waited = hideFrames >= m_iHideFramesWanted && m_iHideTicks > m_iHideTicksWanted && hideMs >= m_iHideMsWanted;
 			if (!waited && hideMs < settings.m_iCaptureHideMaxMs)
 			{
-				if (settings.m_bCaptureHideAllUi && !m_bHidWorkspace)
+				if (settings.m_bCaptureHideAllUi)
 					HideTopLevelWidgets();
 
 				SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
