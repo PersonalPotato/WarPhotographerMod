@@ -408,6 +408,37 @@ class WP_Viewfinder
 		AddCircle(cx, cy, splitR, COLOR_FOCUS, 1.5 * s);
 		AddLine({cx - splitR, cy, cx + splitR, cy}, COLOR_FOCUS, 1 * s, false);
 		AddCircle(cx, cy, prismR, COLOR_FOCUS_FAINT, 1 * s);
+
+		DrawFocusPoint(cx, cy, frameH);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_PhotoLookDriver),
+	//! white while it hunts, green once focus locks. Hidden when the photo look is off.
+	protected void DrawFocusPoint(float cx, float cy, float frameH)
+	{
+		if (WP_PhotoLookDriver.GetFocusDistance() < 0)
+			return;
+
+		float s = m_fScale;
+		float half = frameH * 0.5 * WP_PhotoLookDriver.FOCUS_AREA;
+		float arm = half * 0.4;
+		int color = COLOR_FOCUS;
+		float width = 1.5 * s;
+		if (WP_PhotoLookDriver.IsFocusLocked())
+		{
+			color = COLOR_GOOD;
+			width = 2 * s;
+		}
+
+		float x0 = cx - half;
+		float x1 = cx + half;
+		float y0 = cy - half;
+		float y1 = cy + half;
+		AddLine({x0, y0 + arm, x0, y0, x0 + arm, y0}, color, width, false);
+		AddLine({x1 - arm, y0, x1, y0, x1, y0 + arm}, color, width, false);
+		AddLine({x1, y1 - arm, x1, y1, x1 - arm, y1}, color, width, false);
+		AddLine({x0 + arm, y1, x0, y1, x0, y1 - arm}, color, width, false);
 	}
 
 	//------------------------------------------------------------------------------------------------

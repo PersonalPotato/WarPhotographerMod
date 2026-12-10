@@ -169,6 +169,9 @@ class WP_CameraComponent : ScriptComponent
 		// Make sure the server starts recording events as soon as a camera exists in the world.
 		if (Replication.IsServer() || !Replication.IsRunning())
 			GetGame().GetCallqueue().CallLater(HookEventBuffer, 0);
+
+		// Clients: exposure, depth of field, blur and grain on the view while raised (does nothing on a dedicated server).
+		WP_PhotoLookDriver.EnsureHooked();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1058,6 +1061,13 @@ class WP_CameraComponent : ScriptComponent
 	int GetIso()
 	{
 		return m_Exposure.m_iIso;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client exposure state. For debug and self-test code that sets exposure values directly.
+	WP_ExposureState GetExposureState()
+	{
+		return m_Exposure;
 	}
 
 	//------------------------------------------------------------------------------------------------
