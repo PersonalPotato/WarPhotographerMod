@@ -46,6 +46,11 @@ class WP_CaptureService
 	protected bool m_bHidHud;
 	//! Top-level UI widgets this grab hid (hints, menus such as the Game Master editor, the HUD layer), shown again after.
 	protected ref array<Widget> m_aHiddenUi = {};
+	//! Bisecting on the PC: -wpCaptureHideIdx=0,2 hides only those top-level widgets (index among all workspace
+	//! children, as the debug log lists them). Empty = all.
+	protected ref array<int> m_aHideOnlyIdx = {};
+	//! -wpCaptureHideWorkspace: hide the whole workspace instead of its children (test).
+	protected bool m_bHidWorkspace;
 	//! The Game Master editor's own "hide interface" (entity browser, weather panel, icons, compass), if this grab used it.
 	protected SCR_MenuEditorComponent m_HiddenEditorMenu;
 	//! World frame the UI was hidden on. The screenshot waits m_iCaptureHideFrames frames after it, because a widget
@@ -285,27 +290,65 @@ class WP_CaptureService
 			m_HiddenEditorMenu = editorMenu;
 		}
 
-		HideTopLevelWidgets();
+		ReadHideFilter();
+		if (System.IsCLIParam("wpCaptureHideWorkspace"))
+		{
+			WorkspaceWidget workspace = GetGame().GetWorkspace();
+			if (workspace && workspace.IsVisible())
+			{
+				workspace.SetVisible(false);
+				m_bHidWorkspace = true;
+			}
+			return;
+		}
+
+		HideTopLevelWidgets(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ReadHideFilter()
+	{
+		m_aHideOnlyIdx.Clear();
+		string value;
+		if (!System.GetCLIParam("wpCaptureHideIdx", value))
+			return;
+
+		array<string> parts = {};
+		value.Split(",", parts, true);
+		foreach (string part : parts)
+		{
+			m_aHideOnlyIdx.Insert(part.ToInt());
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Hide every visible child of the workspace and remember it. Called again on each frame of the wait, so a widget
 	//! that shows itself mid-grab (a new hint, a name tag layer) is caught too.
-	protected void HideTopLevelWidgets()
+	protected void HideTopLevelWidgets(bool log = false)
 	{
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
 			return;
 
+		int index = 0;
 		Widget child = workspace.GetChildren();
 		while (child)
 		{
-			if (child.IsVisible())
+			bool wanted = m_aHideOnlyIdx.IsEmpty() || m_aHideOnlyIdx.Contains(index);
+			bool hide = wanted && child.IsVisible();
+			if (log)
+			{
+				WP_Log.Debug(string.Format("Capture: top-level #%1 name '%2' type %3 z %4 visible %5 hide %6",
+					index, child.GetName(), child.ClassName(), child.GetZOrder(), child.IsVisible(), hide));
+			}
+
+			if (hide)
 			{
 				child.SetVisible(false);
 				m_aHiddenUi.Insert(child);
 			}
 			child = child.GetSibling();
+			index++;
 		}
 	}
 
@@ -348,6 +391,14 @@ class WP_CaptureService
 		}
 		m_aHiddenUi.Clear();
 
+		if (m_bHidWorkspace)
+		{
+			WorkspaceWidget workspace = GetGame().GetWorkspace();
+			if (workspace)
+				workspace.SetVisible(true);
+		}
+		m_bHidWorkspace = false;
+
 		if (m_HiddenEditorMenu)
 			m_HiddenEditorMenu.SetVisible(true, true);
 		m_HiddenEditorMenu = null;
@@ -375,7 +426,7 @@ class WP_CaptureService
 			bool waited = hideFrames >= m_iHideFramesWanted && m_iHideTicks > m_iHideTicksWanted && hideMs >= m_iHideMsWanted;
 			if (!waited && hideMs < settings.m_iCaptureHideMaxMs)
 			{
-				if (settings.m_bCaptureHideAllUi)
+				if (settings.m_bCaptureHideAllUi && !m_bHidWorkspace)
 					HideTopLevelWidgets();
 
 				SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
