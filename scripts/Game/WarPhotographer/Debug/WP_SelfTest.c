@@ -230,6 +230,10 @@ class WP_SelfTest
 			}
 		}
 
+		// Scoring rules on made-up snapshots (repeat shots, body decay, tag variety, camera shake)
+		if (m_Subject)
+			m_iFailures += WP_ScorerTests.Run(m_Subject);
+
 		Finish();
 	}
 
