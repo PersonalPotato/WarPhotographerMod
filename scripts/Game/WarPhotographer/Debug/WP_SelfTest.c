@@ -31,6 +31,7 @@ class WP_SelfTest
 	protected IEntity m_Photographer;
 	protected IEntity m_Subject;
 	protected int m_iPlayerId;
+	protected float m_fCombatStart;
 
 	//------------------------------------------------------------------------------------------------
 	static void Start()
@@ -230,6 +231,39 @@ class WP_SelfTest
 			}
 		}
 
+		Step5_Combat();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Start a firefight and a blast, then check the event buffer saw shots, hits, deaths and the explosion.
+	protected void Step5_Combat()
+	{
+		m_fCombatStart = GetGame().GetWorld().GetWorldTime();
+		vector p = m_Photographer.GetOrigin();
+		Check(Spawn("{84E5BBAB25EA23E5}Prefabs/Groups/BLUFOR/Group_US_FireTeam.et", Ground(p[0] - 30, p[2] + 60), 90) != null, "spawn US AI fire team");
+		Check(Spawn("{E552DABF3636C2AD}Prefabs/Groups/OPFOR/Group_USSR_RifleSquad.et", Ground(p[0] + 30, p[2] + 60), 270) != null, "spawn USSR AI squad");
+
+		IEntity dummy = Spawn(SUBJECT_PREFAB, Ground(p[0] + 15, p[2] - 15));
+		Check(dummy != null, "spawn blast dummy");
+		if (dummy)
+			Check(Spawn("{2F690C7C59FB4DBF}Prefabs/Weapons/Warheads/Explosions/Explosion_Tnt_Small.et", dummy.GetOrigin() + "1.5 0.3 0") != null, "spawn small TNT explosion");
+
+		GetGame().GetCallqueue().CallLater(Step6_CheckEvents, 40000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step6_CheckEvents()
+	{
+		WP_EventBuffer buffer = WP_EventBuffer.Get();
+		int shots = buffer.CountEvents(WP_EEventType.SHOT, m_fCombatStart);
+		int hits = buffer.CountEvents(WP_EEventType.HIT, m_fCombatStart);
+		int deaths = buffer.CountEvents(WP_EEventType.DEATH, m_fCombatStart);
+		int blasts = buffer.CountEvents(WP_EEventType.EXPLOSION, m_fCombatStart);
+		Print(string.Format("[WarPhotographer] SELFTEST events in 40 s: %1 shots, %2 hits, %3 deaths, %4 explosions", shots, hits, deaths, blasts), LogLevel.NORMAL);
+		Check(shots > 0, "event buffer saw shots");
+		Check(hits > 0, "event buffer saw hits");
+		Check(deaths > 0, "event buffer saw deaths");
+		Check(blasts > 0, "event buffer saw the explosion");
 		Finish();
 	}
 
