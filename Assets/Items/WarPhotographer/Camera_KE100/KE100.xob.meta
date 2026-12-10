@@ -30,7 +30,7 @@ MetaFileClass {
     GeometryParam UCX_KE100_LOD0 {
      LayerPreset "ItemFireView"
      SurfaceProperties {
-      "{536BF67B2052B869}material/metal.gamemat"
+      "{439C1A3B5A3C7EE6}Common/Materials/Physics/metal.physmat"
      }
      Mass 0
      Margin 0
