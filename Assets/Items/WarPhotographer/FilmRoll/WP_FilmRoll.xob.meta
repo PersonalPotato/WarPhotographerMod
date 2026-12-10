@@ -1,0 +1,60 @@
+MetaFileClass {
+ Name "{EDDD2D148187B094}Assets/Items/WarPhotographer/FilmRoll/WP_FilmRoll.xob"
+ Configurations {
+  FBXResourceClass PC {
+   MaterialAssigns {
+    MaterialAssignClass "{6B142EFAB7481906}" {
+     SourceMaterial "WP_FilmRoll_Label"
+     AssignedMaterial "{44709B71DE21A686}Assets/Items/WarPhotographer/FilmRoll/data/WP_FilmRoll_Label.emat"
+    }
+    MaterialAssignClass "{6B142EFAB748190F}" {
+     SourceMaterial "WP_FilmRoll_Metal"
+     AssignedMaterial "{7ADB905CB4794F4D}Assets/Items/WarPhotographer/FilmRoll/data/WP_FilmRoll_Metal.emat"
+    }
+    MaterialAssignClass "{6B142EFAB7481910}" {
+     SourceMaterial "WP_FilmRoll_Film"
+     AssignedMaterial "{9F6F068FB699E280}Assets/Items/WarPhotographer/FilmRoll/data/WP_FilmRoll_Film.emat"
+    }
+   }
+   MeshParams {
+    MeshParam WP_FilmRoll {
+    }
+   }
+   GeometryParams {
+    GeometryParam UBX_roll {
+     LayerPreset "ItemFireView"
+     SurfaceProperties {
+      "{439C1A3B5A3C7EE6}Common/Materials/Physics/metal.physmat"
+     }
+     Mass 0
+     Margin 0
+    }
+   }
+   Common TXOCommonClass "{6B142EEDB1B93C4E}" : "{0877E7C4BB2B2C9A}Configs/System/ResourceTypes/PC/MeshObjectCommon.conf" {
+   }
+   ApplicationVendor "Blender Foundation"
+   ApplicationName "Blender (stable FBX IO)"
+   ApplicationVersion "5.3.1"
+  }
+  FBXResourceClass XBOX_ONE : PC {
+   Common TXOCommonClass "{6B142EEDB1B93EC0}" : "{9D5B6207F7628CE2}Configs/System/ResourceTypes/XBOX_ONE/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass XBOX_SERIES : PC {
+   Common TXOCommonClass "{6B142EEDB1B93E0C}" : "{DD9F02115C764647}Configs/System/ResourceTypes/XBOX_SERIES/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS4 : PC {
+   Common TXOCommonClass "{6B142EEDB1B93E5E}" : "{53EC476BC921D99A}Configs/System/ResourceTypes/PS4/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass PS5 : PC {
+   Common TXOCommonClass "{6B142EEDB1B93F98}" : "{F62AA8E7B8EA9D26}Configs/System/ResourceTypes/PS5/MeshObjectCommon.conf" {
+   }
+  }
+  FBXResourceClass HEADLESS : PC {
+   Common TXOCommonClass "{6B142EEDB1B93FD6}" : "{3A5B3356978039E8}Configs/System/ResourceTypes/HEADLESS/MeshObjectCommon.conf" {
+   }
+  }
+ }
+}

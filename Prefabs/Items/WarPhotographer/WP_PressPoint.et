@@ -1,0 +1,32 @@
+GenericEntity {
+ ID "6DCDE17A5D3B3D7A"
+ components {
+  RplComponent "{F09306F59219F43D}" {
+  }
+  WP_PressPointComponent "{DCD57A91CEF3DA70}" {
+   m_sDisplayName "Press point"
+  }
+  ActionsManagerComponent "{F286F87517910F0B}" {
+   ActionContexts {
+    UserActionContext "{6FCECB237BC0D415}" {
+     ContextName "pressdesk"
+     Position PointInfo "{EDEA2435096F9193}" {
+      Offset 0 1 0
+     }
+     Radius 1.5
+    }
+   }
+   additionalActions {
+    WP_FileFilmAction "{06DA981801AC6556}" {
+     ParentContextList {
+      "pressdesk"
+     }
+     UIInfo UIInfo "{0B10C60AF97930FB}" {
+      Name "File film"
+     }
+     Duration 10
+    }
+   }
+  }
+ }
+}
