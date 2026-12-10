@@ -2,9 +2,23 @@
 // Owned by: Core. This is the seam between modules:
 //   Network -> HandleShutter -> validate -> Snapshot -> Scoring -> Filing store -> reply through Network -> UI.
 // Keep this file thin; real logic belongs in the module that owns it.
+//
+// Trust: the request comes from the client, so the server only takes from it what it cannot know itself, which is
+// where the camera was and where it pointed (checked against the photographer's eyes), the exposure mode and the
+// values the player dialled in (snapped to the camera's real stops), and the camera shake. The frame shape, the
+// lens, the film speed, the focus distance and the automatic exposure values are worked out here on the server.
 
 class WP_PhotoService
 {
+	//! Limits for the numbers in a request. Anything outside is refused as BAD_REQUEST.
+	protected static const float MAX_WORLD_COORD = 100000;
+	protected static const float MAX_ANGLE = 720;
+	protected static const float MIN_FOV = 0.5;
+	protected static const float MAX_FOV = 170;
+	protected static const float MAX_SHAKE = 10000;
+	//! Same reach as the client's autofocus ray.
+	protected static const float FOCUS_RANGE = 1000;
+
 	protected static ref WP_PhotoService s_Instance;
 
 	protected BaseWorld m_World;
@@ -83,6 +97,9 @@ class WP_PhotoService
 		if (m_mLastShutterTime.Find(playerId, last) && now - last < settings.m_fMinShutterInterval * 1000)
 			return WP_EShutterResult.RATE_LIMITED;
 
+		if (!HasSaneNumbers(request))
+			return WP_EShutterResult.BAD_REQUEST;
+
 		RplComponent rpl = RplComponent.Cast(Replication.FindItem(request.m_CameraId));
 		if (!rpl)
 			return WP_EShutterResult.NO_CAMERA;
@@ -104,24 +121,136 @@ class WP_PhotoService
 		if (character)
 			eyes = character.EyePosition();
 
-		if (vector.Distance(eyes, request.m_vPosition) > settings.m_fMaxCameraOffset)
+		if (!InRange(vector.Distance(eyes, request.m_vPosition), 0, settings.m_fMaxCameraOffset))
 			return WP_EShutterResult.TOO_FAR_FROM_CAMERA;
 
 		// The lens lives on the client (swaps are local); the server checks it is one this camera can carry and that
-		// the reported FOV matches it.
+		// the reported FOV is in the same region.
 		if (!camera.CanMountLens(request.m_eLens))
 			return WP_EShutterResult.BAD_FOV;
 
 		float expectedFov = WP_LensData.GetVerticalFov(request.m_eLens);
-		if (request.m_fVerticalFov <= 0 || request.m_fVerticalFov > expectedFov * settings.m_fFovTolerance || request.m_fVerticalFov < expectedFov / settings.m_fFovTolerance)
+		if (!InRange(request.m_fVerticalFov, expectedFov / settings.m_fFovTolerance, expectedFov * settings.m_fFovTolerance))
 			return WP_EShutterResult.BAD_FOV;
 
 		if (camera.GetFramesLeft() <= 0)
 			return WP_EShutterResult.NO_FRAMES_LEFT;
 
-		request.m_fAspect = Math.Clamp(request.m_fAspect, 1, 3);
+		ApplyServerValues(request, photographer, camera);
 		m_mLastShutterTime.Set(playerId, now);
 		return WP_EShutterResult.OK;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True for a number inside [min, max]. False for anything else, including "not a number", which fails every
+	//! comparison. Always test requests in this form: "refuse if value > max" lets "not a number" through.
+	protected static bool InRange(float value, float min, float max)
+	{
+		return value >= min && value <= max;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Are all numbers in the request real numbers of a believable size? Says nothing about whether they are true.
+	protected bool HasSaneNumbers(WP_ShutterRequest request)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			if (!InRange(request.m_vPosition[i], -MAX_WORLD_COORD, MAX_WORLD_COORD))
+				return false;
+
+			if (!InRange(request.m_vAngles[i], -MAX_ANGLE, MAX_ANGLE))
+				return false;
+		}
+
+		if (!InRange(request.m_fVerticalFov, MIN_FOV, MAX_FOV))
+			return false;
+
+		if (!InRange(request.m_fCameraShake, 0, MAX_SHAKE))
+			return false;
+
+		int mode = request.m_eExposureMode;
+		if (mode < WP_EExposureMode.AUTO || mode > WP_EExposureMode.MANUAL)
+			return false;
+
+		// Auto works both values out on the server, so only the modes that use the player's values need them.
+		if (mode != WP_EExposureMode.AUTO && !InRange(request.m_fShutterSpeed, 0.00001, 60))
+			return false;
+
+		if (mode == WP_EExposureMode.MANUAL && !InRange(request.m_fAperture, 0.5, 64))
+			return false;
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replace what the server can work out itself, so Snapshot and Scoring never read a client's claim for it.
+	protected void ApplyServerValues(WP_ShutterRequest request, IEntity photographer, WP_CameraComponent camera)
+	{
+		WP_Settings settings = WP_Settings.Get();
+
+		// Frame shape: always the 36 x 24 film frame the viewfinder masks to.
+		request.m_fAspect = WP_LensData.FRAME_ASPECT;
+
+		// Field of view: never tighter than the longest carried lens.
+		array<WP_ELens> lenses = camera.GetCarriedLenses();
+		float narrowestFov = MAX_FOV;
+		foreach (WP_ELens carried : lenses)
+		{
+			narrowestFov = Math.Min(narrowestFov, WP_LensData.GetVerticalFov(carried));
+		}
+
+		request.m_fVerticalFov = Math.Max(request.m_fVerticalFov, narrowestFov / settings.m_fFovZoomSlack);
+
+		// Lens: the carried lens whose field of view is closest to the frame being scored, so the proximity factor
+		// and depth of field always belong to the picture that was taken, whatever lens the client named.
+		WP_ELens claimedLens = request.m_eLens;
+		float bestDiff = float.MAX;
+		foreach (WP_ELens lens : lenses)
+		{
+			float diff = Math.AbsFloat(Math.Log2(request.m_fVerticalFov / WP_LensData.GetVerticalFov(lens)));
+			if (diff < bestDiff)
+			{
+				bestDiff = diff;
+				request.m_eLens = lens;
+			}
+		}
+
+		if (request.m_eLens != claimedLens)
+			WP_Log.Debug(string.Format("Shutter from player %1: lens taken as %2 from a field of view of %3 degrees (client said %4)", request.m_iPlayerId, WP_LensData.GetName(request.m_eLens), request.m_fVerticalFov, WP_LensData.GetName(claimedLens)));
+
+		// Film speed: the server's own camera knows it.
+		request.m_iIso = camera.GetIso();
+
+		// Exposure: Auto is solved here; the other modes keep the player's values, snapped to the real stops and to
+		// what the lens can do.
+		WP_ExposureState exposure = new WP_ExposureState();
+		exposure.SetFromValues(request.m_eExposureMode, request.m_fAperture, request.m_fShutterSpeed, request.m_iIso);
+		request.m_fShutterSpeed = exposure.GetShutterSpeed(request.m_eLens);
+		request.m_fAperture = exposure.GetAperture(request.m_eLens);
+
+		// Focus: autofocus is "whatever is under the centre of the frame", which the server can measure itself.
+		request.m_fFocusDistance = MeasureFocusDistance(request, photographer, camera.GetOwner());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Same ray as the client's autofocus (WP_CameraComponent.MeasureFocusDistance), from the validated transform.
+	protected float MeasureFocusDistance(WP_ShutterRequest request, IEntity photographer, IEntity cameraEntity)
+	{
+		vector mat[4];
+		request.GetTransform(mat);
+
+		array<IEntity> exclude = {photographer};
+		if (cameraEntity)
+			exclude.Insert(cameraEntity);
+
+		TraceParam trace = new TraceParam();
+		trace.Start = mat[3];
+		trace.End = mat[3] + mat[2] * FOCUS_RANGE;
+		trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
+		trace.LayerMask = EPhysicsLayerPresets.Projectile;
+		trace.ExcludeArray = exclude;
+
+		return GetGame().GetWorld().TraceMove(trace, null) * FOCUS_RANGE;
 	}
 
 	//------------------------------------------------------------------------------------------------
