@@ -523,8 +523,20 @@ class WP_CameraComponent : ScriptComponent
 	{
 		m_bFocusHeld = held;
 		m_fNextFocusTraceMs = 0;
-		if (!held)
-			m_FocusSubject = null;
+		if (held)
+			return;
+
+		// Let go: the lens stays exactly where it is. Nothing moves it until autofocus runs again.
+		m_FocusSubject = null;
+		if (m_fFocusDistance >= 0)
+			m_fFocusTarget = m_fFocusDistance;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Is the focus button held (by the player, or by the self-test)?
+	bool IsFocusButtonHeld()
+	{
+		return m_bFocusHeld;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -938,12 +950,14 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnFocusDown(float value = 0.0, EActionTrigger reason = 0)
 	{
+		WP_Log.Debug(string.Format("Focus button down (input, value %1)", value));
 		SetFocusButton(true);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnFocusUp(float value = 0.0, EActionTrigger reason = 0)
 	{
+		WP_Log.Debug(string.Format("Focus button up (input, value %1)", value));
 		SetFocusButton(false);
 	}
 
