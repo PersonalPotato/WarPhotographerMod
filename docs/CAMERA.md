@@ -24,13 +24,16 @@ Notes:
 
 - V is the vanilla fire-mode key. The camera has one fire mode and one muzzle, so the vanilla action does nothing while
   the camera is in hand.
-- The adjust actions (`WP_CameraAdjustUp/Down`: mouse wheel up/down, d-pad up/down) live in their own context,
-  `WP_CameraRaisedContext` (Priority 40, Flags 10, the same as vanilla `CharacterWeaponMagnificationContext`). The camera
+- The adjust actions (`WP_CameraAdjustUp/Down` on the d-pad, `WP_CameraWheelUp/Down` on the wheel) live in their own context,
+  `WP_CameraRaisedContext` (Priority 40, Flags `0xa 0`, the same as vanilla `CharacterWeaponMagnificationContext`). The camera
   activates it every frame while raised. It sits above `CharacterMovementContext` (Priority 10), where vanilla binds the
   plain wheel to movement speed, so while aiming the wheel changes exposure instead.
 - Vanilla scope zoom is RB + d-pad up/down in the magnification context, which the camera never activates, so the plain
   d-pad here doesn't clash with it.
-- Wheel and d-pad steps repeat at most every 180 ms.
+- The wheel has its own actions, `WP_CameraWheelUp/Down` (`Type AnalogRelative`, same context). The camera polls their
+  values every frame while raised and steps once each time a value rises past 0.5, then waits for it to drop below 0.2
+  before stepping again. (Action listeners didn't work for the wheel: `VALUE` stepped every frame while the value
+  lingered, `DOWN` fired once per raise.) The d-pad keeps a `DOWN` listener: one step per press, no repeat when held.
 
 ## Exposure modes
 

@@ -82,11 +82,17 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "WP_CameraRaisedContext", desc: "Input context the camera activates every frame while raised; holds the adjust actions so the wheel changes exposure instead of movement speed", category: "WarPhotographer Input")]
 	protected string m_sAdjustContext;
 
-	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up (mouse wheel up, gamepad d-pad up)", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustUp", desc: "Input action (raised): selected exposure value up, one step per press (gamepad d-pad up)", category: "WarPhotographer Input")]
 	protected string m_sActionValueUp;
 
-	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down (mouse wheel down, gamepad d-pad down)", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdjustDown", desc: "Input action (raised): selected exposure value down, one step per press (gamepad d-pad down)", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
+
+	[Attribute(defvalue: "WP_CameraWheelUp", desc: "Input action (raised), polled every frame: mouse wheel up, one step per notch", category: "WarPhotographer Input")]
+	protected string m_sActionWheelUp;
+
+	[Attribute(defvalue: "WP_CameraWheelDown", desc: "Input action (raised), polled every frame: mouse wheel down, one step per notch", category: "WarPhotographer Input")]
+	protected string m_sActionWheelDown;
 
 	[Attribute(defvalue: "CharacterFire", desc: "Input action (raised): shutter release", category: "WarPhotographer Input")]
 	protected string m_sActionShutter;
@@ -131,6 +137,12 @@ class WP_CameraComponent : ScriptComponent
 	//! Client: the character or vehicle autofocus locked on to; focus follows it while it stays locked.
 	protected IEntity m_FocusSubject;
 
+	//! Client: mouse wheel edge detection. A direction is armed once its value has dropped back to (near) zero.
+	protected bool m_bWheelUpArmed = true;
+	protected bool m_bWheelDownArmed = true;
+	protected static const float WHEEL_STEP_THRESHOLD = 0.5;
+	protected static const float WHEEL_REARM_THRESHOLD = 0.2;
+
 	//! Client: exposure state (mode, selected value, stops).
 	protected ref WP_ExposureState m_Exposure = new WP_ExposureState();
 
@@ -139,7 +151,6 @@ class WP_CameraComponent : ScriptComponent
 	protected float m_fSuppression;			//!< 0-1
 	protected float m_fLastTickTime = -1;	//!< world time in ms
 	protected vector m_vLastTickPos;
-	protected float m_fLastValueInputTime;	//!< world time in ms, for repeat on held inputs
 	protected bool m_bInputsHooked;
 	protected bool m_bTicking;
 
@@ -147,7 +158,6 @@ class WP_CameraComponent : ScriptComponent
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnShutterFired;
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnCameraStateChanged;
 
-	protected static const float VALUE_REPEAT_MS = 180;
 	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
 	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
 	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
@@ -261,7 +271,15 @@ class WP_CameraComponent : ScriptComponent
 		{
 			InputManager input = GetGame().GetInputManager();
 			if (input)
+			{
 				input.ActivateContext(m_sAdjustContext);
+				PollWheel(input);
+			}
+		}
+		else
+		{
+			m_bWheelUpArmed = true;
+			m_bWheelDownArmed = true;
 		}
 	}
 
@@ -877,8 +895,8 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
-		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		input.AddActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+		input.AddActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
 		input.AddActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 		input.AddActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
@@ -901,8 +919,8 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
-			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
 			input.RemoveActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
@@ -1030,28 +1048,51 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnValueUp(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, 1);
+		HandleValueInput(1);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnValueDown(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, -1);
+		HandleValueInput(-1);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mouse wheel ticks and held gamepad buttons both arrive as values; step at most every VALUE_REPEAT_MS.
-	protected void HandleValueInput(float value, int direction)
+	//! Mouse wheel, every frame while raised: one step each time a direction's value rises past the threshold, and
+	//! not again until it has dropped back near zero. Listeners didn't work for the wheel: VALUE fired every frame
+	//! while the value lingered (one scroll ran to the end of the range), and DOWN fired once per raise.
+	protected void PollWheel(InputManager input)
 	{
-		if (!m_bFocused || Math.AbsFloat(value) < 0.5)
-			return;
+		m_bWheelUpArmed = PollWheelDirection(input, m_sActionWheelUp, m_bWheelUpArmed, 1);
+		m_bWheelDownArmed = PollWheelDirection(input, m_sActionWheelDown, m_bWheelDownArmed, -1);
+	}
 
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now - m_fLastValueInputTime < VALUE_REPEAT_MS)
-			return;
+	//------------------------------------------------------------------------------------------------
+	//! Returns the new armed state for one wheel direction.
+	protected bool PollWheelDirection(InputManager input, string action, bool armed, int direction)
+	{
+		if (action.IsEmpty())
+			return armed;
 
-		m_fLastValueInputTime = now;
-		StepSelectedSetting(direction);
+		float value = Math.AbsFloat(input.GetActionValue(action));
+		if (armed && value >= WHEEL_STEP_THRESHOLD)
+		{
+			HandleValueInput(direction);
+			return false;
+		}
+
+		if (!armed && value <= WHEEL_REARM_THRESHOLD)
+			return true;
+
+		return armed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One step per d-pad press (DOWN edge).
+	protected void HandleValueInput(int direction)
+	{
+		if (m_bFocused)
+			StepSelectedSetting(direction);
 	}
 
 	//------------------------------------------------------------------------------------------------
