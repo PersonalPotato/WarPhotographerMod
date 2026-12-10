@@ -705,12 +705,23 @@ class WP_Viewfinder
 	//------------------------------------------------------------------------------------------------
 	protected void AddLine(array<float> vertices, int color, float width, bool closed)
 	{
+		float outline = WP_Settings.Get().m_fViewfinderOutline * m_fScale;
+		if (outline > 0)
+		{
+			LineDrawCommand under = new LineDrawCommand();
+			under.m_iColor = COLOR_OUTLINE;
+			under.m_Vertices = vertices;
+			under.m_fWidth = width + 2 * outline;
+			under.m_fOutlineWidth = 0;
+			under.m_bShouldEnclose = closed;
+			m_aCommands.Insert(under);
+		}
+
 		LineDrawCommand cmd = new LineDrawCommand();
 		cmd.m_iColor = color;
 		cmd.m_Vertices = vertices;
 		cmd.m_fWidth = width;
-		cmd.m_fOutlineWidth = WP_Settings.Get().m_fViewfinderOutline * m_fScale;
-		cmd.m_iOutlineColor = COLOR_OUTLINE;
+		cmd.m_fOutlineWidth = 0;
 		cmd.m_bShouldEnclose = closed;
 		m_aCommands.Insert(cmd);
 	}
