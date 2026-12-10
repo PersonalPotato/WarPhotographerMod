@@ -67,6 +67,7 @@ class WP_PhotoService
 		record.m_vCameraPosition = request.m_vPosition;
 		record.m_vCameraAngles = request.m_vAngles;
 		record.m_eLens = request.m_eLens;
+		record.m_bPortrait = request.m_bPortrait;
 
 		// Photos already on the roll feed the scorer's tag variety rule
 		WP_FilmRollComponent roll = camera.GetLoadedRoll();
@@ -129,7 +130,8 @@ class WP_PhotoService
 		if (!camera.CanMountLens(request.m_eLens))
 			return WP_EShutterResult.BAD_FOV;
 
-		float expectedFov = WP_LensData.GetVerticalFov(request.m_eLens);
+		// In portrait the frame's long side is vertical, so the rendered view is taller (WP_LensData.GetFrameVerticalFov).
+		float expectedFov = WP_LensData.GetFrameVerticalFov(request.m_eLens, request.m_bPortrait);
 		if (!InRange(request.m_fVerticalFov, expectedFov / settings.m_fFovTolerance, expectedFov * settings.m_fFovTolerance))
 			return WP_EShutterResult.BAD_FOV;
 
@@ -188,15 +190,16 @@ class WP_PhotoService
 	{
 		WP_Settings settings = WP_Settings.Get();
 
-		// Frame shape: always the 36 x 24 film frame the viewfinder masks to.
-		request.m_fAspect = WP_LensData.FRAME_ASPECT;
+		// Frame shape: the 36 x 24 film frame the viewfinder masks to, 3:2 held level or 2:3 in portrait. The client
+		// only chooses the orientation; the aspect follows from it.
+		request.m_fAspect = WP_LensData.GetFrameAspect(request.m_bPortrait);
 
 		// Field of view: never tighter than the longest carried lens.
 		array<WP_ELens> lenses = camera.GetCarriedLenses();
 		float narrowestFov = MAX_FOV;
 		foreach (WP_ELens carried : lenses)
 		{
-			narrowestFov = Math.Min(narrowestFov, WP_LensData.GetVerticalFov(carried));
+			narrowestFov = Math.Min(narrowestFov, WP_LensData.GetFrameVerticalFov(carried, request.m_bPortrait));
 		}
 
 		request.m_fVerticalFov = Math.Max(request.m_fVerticalFov, narrowestFov / settings.m_fFovZoomSlack);
@@ -207,7 +210,7 @@ class WP_PhotoService
 		float bestDiff = float.MAX;
 		foreach (WP_ELens lens : lenses)
 		{
-			float diff = Math.AbsFloat(Math.Log2(request.m_fVerticalFov / WP_LensData.GetVerticalFov(lens)));
+			float diff = Math.AbsFloat(Math.Log2(request.m_fVerticalFov / WP_LensData.GetFrameVerticalFov(lens, request.m_bPortrait)));
 			if (diff < bestDiff)
 			{
 				bestDiff = diff;

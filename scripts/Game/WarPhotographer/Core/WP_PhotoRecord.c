@@ -48,6 +48,9 @@ class WP_PhotoRecord
 	string m_sAutoCaption;			//!< written by WP_CaptionWriter from what was in frame when the shutter fired
 	string m_sCaption;				//!< written by the player on the contact sheet; empty means use m_sAutoCaption
 
+	// Orientation (added by Camera)
+	bool m_bPortrait;				//!< taken with the camera on its side: a 2:3 frame instead of 3:2
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{
