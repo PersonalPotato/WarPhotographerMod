@@ -46,6 +46,26 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: ask the server to put a fresh roll from the inventory into this camera (after the reload delay).
+	void WP_SendLoadRoll(RplId cameraId)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_CameraComponent.ServerHandleLoadRoll(GetPlayerId(), cameraId);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_LoadRoll, cameraId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_LoadRoll(RplId cameraId)
+	{
+		WP_CameraComponent.ServerHandleLoadRoll(GetPlayerId(), cameraId);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: tell the owning client how the shot went.
 	void WP_SendShutterResult(WP_EShutterResult result, int framesLeft, string breakdown)
 	{

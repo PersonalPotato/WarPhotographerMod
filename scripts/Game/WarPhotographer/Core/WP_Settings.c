@@ -44,6 +44,8 @@ class WP_Settings
 	float m_fLensSwapTime = 3.0;
 	//! Hold the advance input this long to start a lens change instead, in seconds.
 	float m_fLensSwapHoldTime = 0.5;
+	//! Seconds to change the film roll (plan: "about 4 seconds and can't be interrupted").
+	float m_fRollChangeTime = 4.0;
 	//! Seconds one stroke of the film advance lever takes.
 	float m_fFilmAdvanceTime = 0.35;
 	//! Breathing sway at the eye, standing still, rested, 50mm, in degrees.

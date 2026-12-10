@@ -10,10 +10,16 @@
 //
 // Controls while the camera is in hand (action names are attributes, so they can be rebound in the prefab):
 //   fire (raised)               shutter
-//   reload, tap                 work the film advance lever (needed after every shot)
-//   reload, hold                change to the next carried lens (about 3 s, can't shoot meanwhile)
-//   fire mode (raised)          pick which exposure value the up/down input changes: mode, shutter, aperture
+//   reload, tap                 work the film advance lever (needed after every shot); on an empty roll, change film
+//   reload, hold                change film early, leaving a part-used roll to file (about 4 s, can't shoot)
+//   fire mode, tap (raised)     pick which exposure value the up/down input changes: mode, shutter, aperture
+//   fire mode, hold             change to the next carried lens (about 3 s, can't shoot meanwhile)
 //   zoom in / zoom out (raised) change that value
+//
+// The film in the camera is a WP_FilmRollComponent item in the photographer's inventory, marked loaded by the Filing
+// module (WP_FilmRollComponent.FindLoadedRoll). The first shot loads a spare on its own (the camera comes loaded);
+// after that, a reload asks the server to load the next fresh roll (WP_PhotoStore.LoadFreshRoll), and the exposed one
+// stays in the inventory to file.
 // All of these are single buttons on a gamepad.
 // Server: owns the frame counter. The loaded roll is a plain counter for now; the Filing module replaces it with a
 // WP_FilmRollComponent item that holds the unfiled records.
@@ -53,10 +59,10 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	[Attribute(defvalue: "50", desc: "Shutter lag in milliseconds", params: "0 500 1", category: "WarPhotographer")]
 	protected int m_iShutterLagMs;
 
-	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever, hold = change lens", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early", category: "WarPhotographer Input")]
 	protected string m_sActionAdvance;
 
-	[Attribute(defvalue: "CharacterFireMode", desc: "Input action (raised): select which exposure value to change", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "CharacterFireMode", desc: "Input action: tap (raised) = select which exposure value to change, hold = change lens", category: "WarPhotographer Input")]
 	protected string m_sActionSelectSetting;
 
 	[Attribute(defvalue: "WeaponOpticsZoomIn", desc: "Input action (raised): exposure value up", category: "WarPhotographer Input")]
@@ -65,8 +71,8 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	[Attribute(defvalue: "WeaponOpticsZoomOut", desc: "Input action (raised): exposure value down", category: "WarPhotographer Input")]
 	protected string m_sActionValueDown;
 
-	//! Frames left on the loaded roll. Authoritative on the server only.
-	protected int m_iFramesLeft = WP_Const.FRAMES_PER_ROLL;
+	//! Client: a film change is in progress.
+	protected bool m_bChangingRoll;
 
 	//! Client: a shutter press is waiting out the shutter lag.
 	protected bool m_bShutterPending;
@@ -79,8 +85,9 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	protected bool m_bSwappingLens;
 	protected WP_ELens m_eNextLens;
 
-	//! Client: the advance input is held down and may turn into a lens change.
+	//! Client: an input is held down and may turn into its hold action.
 	protected bool m_bAdvanceHeld;
+	protected bool m_bSelectHeld;
 
 	//! Client: world time (ms) after which the raised camera can fire (slow-to-raise lenses).
 	protected float m_fReadyTime;
@@ -189,6 +196,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		{
 			UnhookInputs();
 			CancelLensSwap();
+			CancelRollChange();
 			StopTick();
 			StopShake();
 		}
@@ -242,6 +250,12 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			return;
 		}
 
+		if (m_bChangingRoll)
+		{
+			ShowHint("Changing film.", 1.5);
+			return;
+		}
+
 		if (!m_bFilmAdvanced)
 		{
 			// Like a real SLR: the shutter release does nothing until the lever has wound the film on.
@@ -263,7 +277,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	{
 		m_bShutterPending = false;
 
-		if (!m_bFocused || m_bSwappingLens || !m_bFilmAdvanced)
+		if (!m_bFocused || m_bSwappingLens || m_bChangingRoll || !m_bFilmAdvanced)
 			return;
 
 		CameraManager cameraManager = GetGame().GetCameraManager();
@@ -341,7 +355,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	//! Client: one stroke of the advance lever. Winds the film on and cocks the shutter.
 	void WorkAdvanceLever()
 	{
-		if (m_bFilmAdvanced || m_bAdvancing || m_bShutterPending)
+		if (m_bFilmAdvanced || m_bAdvancing || m_bShutterPending || m_bChangingRoll)
 			return;
 
 		m_bAdvancing = true;
@@ -380,7 +394,7 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	//! Client: start changing to the next carried lens.
 	void StartLensSwap()
 	{
-		if (m_bSwappingLens || m_bShutterPending)
+		if (m_bSwappingLens || m_bChangingRoll || m_bShutterPending)
 			return;
 
 		array<WP_ELens> lenses = GetCarriedLenses();
@@ -441,6 +455,129 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Film roll
+	//------------------------------------------------------------------------------------------------
+	//! Whoever carries the camera (null if it's on the ground or in a box).
+	protected IEntity GetCarrier()
+	{
+		IEntity carrier = GetOwner().GetRootParent();
+		if (carrier == GetOwner())
+			return null;
+
+		return carrier;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The roll in the camera, if any. Works on the server and on the carrier's client (Filing replicates it).
+	WP_FilmRollComponent GetLoadedRoll()
+	{
+		IEntity carrier = GetCarrier();
+		if (!carrier)
+			return null;
+
+		return WP_FilmRollComponent.FindLoadedRoll(carrier);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: true when there is no roll in the camera or it has no frames left, so a tap on reload changes film.
+	protected bool IsRollFinished()
+	{
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		return !roll || roll.GetFramesLeft() <= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Frames left on the roll in the camera, or -1 if no roll is loaded yet. Works on the carrier's client.
+	int GetFramesLeftClient()
+	{
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		if (!roll)
+			return -1;
+
+		return roll.GetFramesLeft();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: start changing film. The camera can't shoot until it's done and the lever has been worked.
+	void StartRollChange()
+	{
+		if (m_bChangingRoll || m_bSwappingLens || m_bShutterPending || m_bAdvancing)
+			return;
+
+		if (WP_FilmRollComponent.CountFreshRolls(m_CharacterOwner) <= 0)
+		{
+			ShowHint("No fresh film. Pick some up at a press point.", 3);
+			return;
+		}
+
+		m_bChangingRoll = true;
+		float changeTime = WP_Settings.Get().m_fRollChangeTime;
+		int delayMs = changeTime * 1000;
+		GetGame().GetCallqueue().CallLater(FinishRollChange, delayMs);
+		ShowHint("Changing film...", changeTime);
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishRollChange()
+	{
+		if (!m_bChangingRoll)
+			return;
+
+		m_bChangingRoll = false;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		RplComponent rpl = RplComponent.Cast(GetOwner().FindComponent(RplComponent));
+		if (controller && rpl)
+			controller.WP_SendLoadRoll(Replication.FindItemId(rpl));
+
+		// New film has to be wound on to the first frame.
+		m_bFilmAdvanced = false;
+		ShowHint("Film loaded. Wind on.", 2);
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CancelRollChange()
+	{
+		if (!m_bChangingRoll)
+			return;
+
+		GetGame().GetCallqueue().Remove(FinishRollChange);
+		m_bChangingRoll = false;
+		GetOnCameraStateChanged().Invoke(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: swap the roll in the camera for a fresh spare. The old roll stays in the inventory for filing.
+	bool ServerLoadFreshRoll(int playerId)
+	{
+		IEntity carrier = GetCarrier();
+		if (!carrier || GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(carrier) != playerId)
+			return false;
+
+		WP_FilmRollComponent fresh = WP_PhotoStore.Get().LoadFreshRoll(carrier);
+		if (!fresh)
+			return false;
+
+		WP_Log.Debug(string.Format("Player %1 loaded a fresh roll.", playerId));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: handle a load-roll request from a client (called by the Network module).
+	static void ServerHandleLoadRoll(int playerId, RplId cameraId)
+	{
+		RplComponent rpl = RplComponent.Cast(Replication.FindItem(cameraId));
+		if (!rpl || !rpl.GetEntity())
+			return;
+
+		WP_CameraComponent camera = WP_CameraComponent.Cast(rpl.GetEntity().FindComponent(WP_CameraComponent));
+		if (camera)
+			camera.ServerLoadFreshRoll(playerId);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Exposure
 	//------------------------------------------------------------------------------------------------
 	protected void SelectNextSetting()
@@ -478,7 +615,8 @@ class WP_CameraComponent : SCR_BinocularsComponent
 
 		input.AddActionListener(m_sActionAdvance, EActionTrigger.DOWN, OnAdvanceDown);
 		input.AddActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
-		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectSetting);
+		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
+		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
 		m_bInputsHooked = true;
@@ -495,13 +633,16 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		{
 			input.RemoveActionListener(m_sActionAdvance, EActionTrigger.DOWN, OnAdvanceDown);
 			input.RemoveActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
-			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectSetting);
+			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
+			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
 			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
 		}
 
 		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
 		m_bAdvanceHeld = false;
+		m_bSelectHeld = false;
 		m_bInputsHooked = false;
 	}
 
@@ -520,10 +661,23 @@ class WP_CameraComponent : SCR_BinocularsComponent
 		if (!m_bAdvanceHeld)
 			return;
 
-		// Released before the hold time: a tap, so work the lever.
+		// Released before the hold time: a tap.
 		m_bAdvanceHeld = false;
 		GetGame().GetCallqueue().Remove(OnAdvanceHeld);
-		WorkAdvanceLever();
+
+		if (!m_bFilmAdvanced)
+		{
+			WorkAdvanceLever();
+			return;
+		}
+
+		if (IsRollFinished())
+		{
+			StartRollChange();
+			return;
+		}
+
+		ShowHint("Hold to change a part-used roll.", 2);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -533,14 +687,39 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			return;
 
 		m_bAdvanceHeld = false;
-		StartLensSwap();
+		StartRollChange();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnSelectSetting(float value = 0.0, EActionTrigger reason = 0)
+	protected void OnSelectDown(float value = 0.0, EActionTrigger reason = 0)
 	{
+		m_bSelectHeld = true;
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
+		int holdMs = WP_Settings.Get().m_fLensSwapHoldTime * 1000;
+		GetGame().GetCallqueue().CallLater(OnSelectHeld, holdMs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSelectUp(float value = 0.0, EActionTrigger reason = 0)
+	{
+		if (!m_bSelectHeld)
+			return;
+
+		// Released before the hold time: a tap, so pick the next exposure value.
+		m_bSelectHeld = false;
+		GetGame().GetCallqueue().Remove(OnSelectHeld);
 		if (m_bFocused)
 			SelectNextSetting();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSelectHeld()
+	{
+		if (!m_bSelectHeld)
+			return;
+
+		m_bSelectHeld = false;
+		StartLensSwap();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -729,6 +908,10 @@ class WP_CameraComponent : SCR_BinocularsComponent
 			selected,
 			meter.ToString(-1, 1));
 
+		int framesLeft = GetFramesLeftClient();
+		if (framesLeft >= 0)
+			text += string.Format("\nFrames left: %1", framesLeft);
+
 		if (!m_bFilmAdvanced)
 			text += "\nWind the film on.";
 
@@ -736,21 +919,31 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	// Server-side roll handling (placeholder until the Filing module owns the loaded roll)
+	// Server-side frame count
 	//------------------------------------------------------------------------------------------------
+	//! Server: is there a frame to shoot? The photo itself lands on the loaded roll through WP_PhotoStore.AddUnfiled.
 	bool ConsumeFrame()
 	{
-		if (m_iFramesLeft <= 0)
-			return false;
-
-		m_iFramesLeft--;
-		return true;
+		return GetFramesLeft() > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: frames left on the film in the camera. With no roll loaded yet, the first shot will load a spare (or,
+	//! in the prototype, Filing spawns one), so that counts as a full roll.
 	int GetFramesLeft()
 	{
-		return m_iFramesLeft;
+		IEntity carrier = GetCarrier();
+		WP_FilmRollComponent roll = GetLoadedRoll();
+		if (roll)
+			return roll.GetFramesLeft();
+
+		if (carrier && WP_FilmRollComponent.CountFreshRolls(carrier) > 0)
+			return WP_Const.FRAMES_PER_ROLL;
+
+		if (WP_Settings.Get().m_bSpawnRollWhenOutOfFilm)
+			return WP_Const.FRAMES_PER_ROLL;
+
+		return 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -805,6 +998,12 @@ class WP_CameraComponent : SCR_BinocularsComponent
 	bool IsSwappingLens()
 	{
 		return m_bSwappingLens;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsChangingRoll()
+	{
+		return m_bChangingRoll;
 	}
 
 	//------------------------------------------------------------------------------------------------

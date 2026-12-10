@@ -56,7 +56,7 @@ class WP_PhotoService
 		record.m_eLens = request.m_eLens;
 
 		WP_PhotoScorer.Score(snapshot, record);
-		WP_PhotoStore.Get().AddUnfiled(playerId, record);
+		WP_PhotoStore.Get().AddUnfiled(playerId, record, camera.GetLoadedRoll());
 
 		WP_Log.Info(string.Format("Photo #%1 by %2: %3 | %4", record.m_iPhotoId, record.m_sPhotographerName, record.m_sMainSubject, record.FormatBreakdown()));
 
