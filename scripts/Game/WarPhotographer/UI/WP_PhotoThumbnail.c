@@ -6,6 +6,11 @@
 // pictures: once a capture module has a photo's image on this machine, it calls Register(photoId, path) and every
 // screen that draws that photo through Create() shows the picture instead of the placeholder. Nothing else in the UI
 // needs to change.
+//
+// Until then, the front page can show a live re-shoot of where the lead photo was taken instead (WP_PhotoReshoot).
+
+void WP_PhotoRegistered(int photoId, string path);
+typedef func WP_PhotoRegistered;
 
 class WP_PhotoThumbnail
 {
@@ -16,6 +21,7 @@ class WP_PhotoThumbnail
 	//! Photo id -> image path on this machine. Reset when the world changes (photo ids restart).
 	protected static ref map<int, string> s_mImages;
 	protected static BaseWorld s_World;
+	protected static ref ScriptInvokerBase<WP_PhotoRegistered> s_OnRegistered;
 
 	//------------------------------------------------------------------------------------------------
 	protected static map<int, string> GetImages()
@@ -39,6 +45,18 @@ class WP_PhotoThumbnail
 			return;
 
 		GetImages().Set(photoId, path);
+		GetOnRegistered().Invoke(photoId, path);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Invoked (photoId, path) when a picture arrives, so a screen already showing that photo can swap it in
+	//! (the front page drops its re-shoot for the real image).
+	static ScriptInvokerBase<WP_PhotoRegistered> GetOnRegistered()
+	{
+		if (!s_OnRegistered)
+			s_OnRegistered = new ScriptInvokerBase<WP_PhotoRegistered>();
+
+		return s_OnRegistered;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -57,7 +75,9 @@ class WP_PhotoThumbnail
 	//! Build the picture area for photoId inside parent (a frame) at x, y with size w x h, in reference units.
 	//! Shows the registered image if there is one, otherwise a placeholder frame with placeholderText (usually the
 	//! subject) in the middle. Returns the frame, so callers can lay labels over the picture.
-	static FrameWidget Create(notnull Widget parent, int photoId, string placeholderText, float x, float y, float w, float h, float textSize)
+	//! With no image and a reshoot given (WP_PhotoReshoot.FromEntry), the live re-shoot replaces the placeholder;
+	//! the caller keeps the reshoot and stops it when the screen closes.
+	static FrameWidget Create(notnull Widget parent, int photoId, string placeholderText, float x, float y, float w, float h, float textSize, WP_PhotoReshoot reshoot = null)
 	{
 		FrameWidget photo = WP_UIHelper.CreateFrame(parent);
 		if (!photo)
@@ -65,11 +85,15 @@ class WP_PhotoThumbnail
 
 		WP_UIHelper.Place(photo, x, y, w, h);
 
+		string path;
+		bool hasImage = GetImages().Find(photoId, path);
+		if (!hasImage && reshoot && reshoot.Start(photo))
+			return photo;
+
 		Widget fill = WP_UIHelper.CreateRect(photo, COLOR_PLACEHOLDER);
 		WP_UIHelper.FillParent(fill);
 
-		string path;
-		if (GetImages().Find(photoId, path) && TryShowImage(photo, path))
+		if (hasImage && TryShowImage(photo, path))
 			return photo;
 
 		string text = placeholderText;
