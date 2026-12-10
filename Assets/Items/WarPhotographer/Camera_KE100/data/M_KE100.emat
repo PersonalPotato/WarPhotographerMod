@@ -1,0 +1,4 @@
+MatPBRBasic : "{AD04B939A2C3F083}Assets/_BaseMaterials/Equipment_MatPBRBasic.emat" {
+ BCRMap "Assets/Items/WarPhotographer/Camera_KE100/data/KE100_BCR.edds"
+ NMOMap "Assets/Items/WarPhotographer/Camera_KE100/data/KE100_NMO.edds"
+}
