@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{ABD89D4A45182EA7}Configs/WarPhotographer/WP_PressItems.conf"
+ Configurations {
+  CONFResourceClass PC {
+  }
+ }
+}
