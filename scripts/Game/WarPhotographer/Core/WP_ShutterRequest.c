@@ -15,6 +15,7 @@ class WP_ShutterRequest
 	float m_fAperture;			//!< f-number, e.g. 2.8
 	float m_fShutterSpeed;		//!< seconds, e.g. 1/250 = 0.004
 	int m_iIso;					//!< film speed: 100, 400 or 1600
+	float m_fCameraShake;		//!< how fast the view was wobbling at the shutter (sway + suppression), degrees per second
 
 	//------------------------------------------------------------------------------------------------
 	//! Rebuild the camera transform from position and angles.

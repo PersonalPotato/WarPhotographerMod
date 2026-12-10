@@ -18,7 +18,7 @@ modded class SCR_PlayerController
 		// Packed into vectors to keep the RPC signature short
 		vector fovAspectLens = Vector(request.m_fVerticalFov, request.m_fAspect, request.m_eLens);
 		vector exposure = Vector(request.m_fFocusDistance, request.m_fAperture, request.m_fShutterSpeed);
-		vector modeIso = Vector(request.m_eExposureMode, request.m_iIso, 0);
+		vector modeIso = Vector(request.m_eExposureMode, request.m_iIso, request.m_fCameraShake);
 		Rpc(RpcAsk_WP_Shutter, request.m_CameraId, request.m_vPosition, request.m_vAngles, fovAspectLens, exposure, modeIso);
 	}
 
@@ -40,8 +40,29 @@ modded class SCR_PlayerController
 		int mode = Math.Round(modeIso[0]);
 		request.m_eExposureMode = mode;
 		request.m_iIso = Math.Round(modeIso[1]);
+		request.m_fCameraShake = Math.Max(modeIso[2], 0);
 
 		WP_PhotoService.Get().HandleShutter(GetPlayerId(), request);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: ask the server to put a fresh roll from the inventory into this camera (after the reload delay).
+	void WP_SendLoadRoll(RplId cameraId)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_CameraComponent.ServerHandleLoadRoll(GetPlayerId(), cameraId);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_LoadRoll, cameraId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_LoadRoll(RplId cameraId)
+	{
+		WP_CameraComponent.ServerHandleLoadRoll(GetPlayerId(), cameraId);
 	}
 
 	//------------------------------------------------------------------------------------------------
