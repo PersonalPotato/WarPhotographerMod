@@ -266,7 +266,8 @@ class WP_FrontPageUI
 		for (int i = 1; i < m_aEntries.Count(); i++)
 		{
 			int cell = i - 1;
-			float cx = colX + (cell % 2) * (cellW + gap);
+			int column = cell - (cell / 2) * 2;
+			float cx = colX + column * (cellW + gap);
 			float cy = y + (cell / 2) * rowH;
 			if (cy + cellH + smallCaptionH > y + height)
 				break;
