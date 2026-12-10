@@ -356,6 +356,17 @@ class WP_PhotoLookDriver
 
 	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
 	protected static const float FOCUS_RANGE = 1000;
+	//! Focus area half-height as a fraction of the half frame height (about the size of the split-image circle).
+	protected static const float FOCUS_AREA = 0.06;
+
+	//! Autofocus distance in metres while raised, -1 when not running (self-test reads it).
+	static float GetFocusDistance()
+	{
+		if (!s_Instance || !s_Instance.m_bRunning)
+			return -1;
+
+		return s_Instance.m_fFocusDistance;
+	}
 
 	protected static bool s_bHooked;
 
@@ -513,21 +524,56 @@ class WP_PhotoLookDriver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Distance to whatever sits under the centre of the view, like WP_CameraComponent's autofocus at the shutter.
+	//! Autofocus: nearest thing inside a small focus area in the middle of the view (centre plus four points around
+	//! it), like an SLR's centre focus point. Several rays, so a gap between branches or a thin subject doesn't send
+	//! the focus to the horizon. Same view transform as the shutter (WP_CameraComponent.FireShutter).
 	protected float MeasureFocusDistance()
 	{
-		BaseWorld world = GetGame().GetWorld();
+		CameraManager cameraManager = GetGame().GetCameraManager();
+		CameraBase view;
+		if (cameraManager)
+			view = cameraManager.CurrentCamera();
+
+		if (!view)
+			return Math.Max(m_fFocusTarget, 0.5);
+
 		vector mat[4];
-		world.GetCurrentCamera(mat);
+		view.GetWorldCameraTransform(mat);
 
-		TraceParam trace = new TraceParam();
-		trace.Start = mat[3];
-		trace.End = mat[3] + mat[2] * FOCUS_RANGE;
-		trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
-		trace.LayerMask = EPhysicsLayerPresets.Projectile;
-		trace.Exclude = SCR_PlayerController.GetLocalControlledEntity();
+		array<IEntity> exclude = {};
+		IEntity character = SCR_PlayerController.GetLocalControlledEntity();
+		if (character)
+			exclude.Insert(character);
 
-		float fraction = world.TraceMove(trace, null);
-		return Math.Max(fraction * FOCUS_RANGE, 0.5);
+		if (m_Camera)
+			exclude.Insert(m_Camera.GetOwner());
+
+		// Half-size of the focus area as a direction offset (small-angle), from the vertical field of view
+		float half = Math.Tan(Math.Max(view.GetVerticalFOV(), 1) * Math.DEG2RAD * 0.5) * FOCUS_AREA;
+
+		BaseWorld world = GetGame().GetWorld();
+		float nearest = FOCUS_RANGE;
+		for (int i = 0; i < 5; i++)
+		{
+			vector dir = mat[2];
+			switch (i)
+			{
+				case 1: dir = dir + mat[0] * half; break;
+				case 2: dir = dir - mat[0] * half; break;
+				case 3: dir = dir + mat[1] * half; break;
+				case 4: dir = dir - mat[1] * half; break;
+			}
+
+			TraceParam trace = new TraceParam();
+			trace.Start = mat[3];
+			trace.End = mat[3] + dir.Normalized() * FOCUS_RANGE;
+			trace.Flags = TraceFlags.ENTS | TraceFlags.WORLD;
+			trace.LayerMask = EPhysicsLayerPresets.Projectile;
+			trace.ExcludeArray = exclude;
+
+			nearest = Math.Min(nearest, world.TraceMove(trace, null) * FOCUS_RANGE);
+		}
+
+		return Math.Max(nearest, 0.5);
 	}
 }
