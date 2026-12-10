@@ -106,9 +106,9 @@ On the PC:
    test window and has changed stance and view mid-test, giving false fails.
 5. Combat-event counts are informational: whether the AI squads find each other varies from run to run.
 
-Known flakes, as of 10 Dec 2026: "draw the camera like a pistol" fails some runs, and the game once crashed in the base
-game's Logitech keyboard-lighting code while the camera was drawn. Re-run before blaming your change, and report both
-runs.
+Known flake, as of 10 Dec 2026: "draw the camera like a pistol" fails some runs. Re-run before blaming your change, and
+report both runs. A crash during a run (one showed up in the base game's Logitech keyboard-lighting code) most likely
+means a stale resource index: compile after switching branch, before starting the game.
 
 Self-test and test-only code goes inside `#ifdef ENABLE_DIAG` and behind a `-wpSelfTest...` launch flag, so it never
 ships in a release build.
