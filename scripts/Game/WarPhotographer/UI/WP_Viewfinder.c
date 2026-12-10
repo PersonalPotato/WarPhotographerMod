@@ -3,12 +3,15 @@
 // Owned by: UI. Client only.
 //
 // Replaces the binocular look while the camera is raised: the stock 2D optics HUD (round binocular mask, reticle,
-// blur) is hidden and a 35mm viewfinder is drawn instead on one CanvasWidget:
-//   - a 3:2 film frame at full screen height with black surround (about the 93% coverage of a real SLR finder)
-//   - a split-image focusing circle and microprism ring in the centre, optional thirds grid
-//   - left side: exposure mode, shutter speed, aperture, film speed, lens, frame counter and status lights
-//   - right side: the match-needle light meter (WP_LightMeter)
-//   - a short blackout when the shutter fires (mirror slap) and short refusal messages ("OUT OF FILM")
+// blur) is hidden and a clean, thin-line finder is drawn instead on one CanvasWidget (look agreed with Simon from a
+// reference picture, 10 Dec 2026):
+//   - a 3:2 film frame at full screen height, thin white border, black outside it
+//   - top bar inside the frame: mode (AUTO / A / S / M), shutter, aperture, ISO, and frames left at the right with a
+//     film cassette mark; the value the adjust input changes is underlined, values the camera sets itself are dimmer
+//   - large corner brackets around the middle of the frame and the small autofocus square (green once focus locks);
+//     the square follows the locked subject while you reframe and goes back to the centre when the lock ends
+//   - an exposure scale from -3 to +3 along the bottom with a marker (WP_LightMeter keeps the marker's motion smooth)
+//   - a short blackout when the shutter fires (mirror slap) and short messages ("OUT OF FILM") above the scale
 // Everything is created from script, so there is no .layout file to keep in sync.
 //
 // Driven by the camera component's static invokers (Camera module): focus changed, shutter fired, state changed.
@@ -20,14 +23,11 @@ class WP_Viewfinder
 
 	// Colours (ARGB)
 	protected static const int COLOR_MASK = 0xFF040404;
-	protected static const int COLOR_FRAME_LINE = 0x55FFFFFF;
-	protected static const int COLOR_FOCUS = 0x99FFFFFF;
-	protected static const int COLOR_FOCUS_FAINT = 0x44FFFFFF;
+	protected static const int COLOR_LINE = 0xF2FFFFFF;
+	protected static const int COLOR_TEXT = 0xFFFFFFFF;
+	protected static const int COLOR_TEXT_DIM = 0x8CFFFFFF;
+	protected static const int COLOR_FAINT = 0x59FFFFFF;
 	protected static const int COLOR_GRID = 0x30FFFFFF;
-	protected static const int COLOR_LED = 0xFFFFB13B;
-	protected static const int COLOR_LED_DIM = 0x55FFB13B;
-	protected static const int COLOR_SCALE = 0xFFAAAAAA;
-	protected static const int COLOR_NEEDLE = 0xFFF4F4F4;
 	protected static const int COLOR_GOOD = 0xFF79D279;
 	protected static const int COLOR_WARN = 0xFFFF5A3C;
 
@@ -56,6 +56,10 @@ class WP_Viewfinder
 	protected int m_iMessageUntil;
 
 	protected SCR_InfoDisplay m_OpticsDisplay;
+
+	//! Where the autofocus square is drawn, in canvas pixels; eased towards the tracked subject or the centre.
+	protected float m_fAfX = -1;
+	protected float m_fAfY = -1;
 
 	// Layout in canvas pixels, recomputed when the screen size changes
 	protected float m_fScreenW;
@@ -120,7 +124,7 @@ class WP_Viewfinder
 		if (warning)
 			viewfinder.m_iMessageColor = COLOR_WARN;
 		else
-			viewfinder.m_iMessageColor = COLOR_LED;
+			viewfinder.m_iMessageColor = COLOR_TEXT;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -208,6 +212,8 @@ class WP_Viewfinder
 		GetGame().GetCallqueue().Remove(Tick);
 		m_bShown = false;
 		m_Camera = null;
+		m_fAfX = -1;
+		m_fAfY = -1;
 
 		if (m_wRoot)
 			m_wRoot.SetVisible(false);
@@ -268,7 +274,7 @@ class WP_Viewfinder
 		if (menuOpen)
 			return;
 
-		Draw(now);
+		Draw(now, dt);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -325,13 +331,13 @@ class WP_Viewfinder
 		m_fScreenH = h;
 		m_fScale = h / 1080;
 
-		// Largest 3:2 frame (WP_LensData.FRAME_ASPECT, the aspect the camera reports to the server) at full height, but always leave side bars wide enough for the readouts and the meter.
-		float minBar = 0.11 * h;
+		// Largest 3:2 frame (WP_LensData.FRAME_ASPECT, the aspect the camera reports to the server) that fits: full
+		// height on 16:9 and wider, full width with bars top and bottom on narrower screens.
 		float frameH = h;
 		float frameW = frameH * WP_LensData.FRAME_ASPECT;
-		if (w - frameW < 2 * minBar)
+		if (frameW > w)
 		{
-			frameW = w - 2 * minBar;
+			frameW = w;
 			frameH = frameW / WP_LensData.FRAME_ASPECT;
 		}
 
@@ -339,10 +345,13 @@ class WP_Viewfinder
 		m_fFrameX1 = m_fFrameX0 + frameW;
 		m_fFrameY0 = (h - frameH) * 0.5;
 		m_fFrameY1 = m_fFrameY0 + frameH;
+
+		m_fAfX = -1;
+		m_fAfY = -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Draw(int now)
+	protected void Draw(int now, float dt)
 	{
 		if (!m_wCanvas)
 			return;
@@ -362,98 +371,161 @@ class WP_Viewfinder
 			return;
 		}
 
-		// Surround
-		AddRect(0, 0, m_fFrameX0, h, COLOR_MASK);
-		AddRect(m_fFrameX1, 0, w, h, COLOR_MASK);
+		// Outside the film frame
+		if (m_fFrameX0 > 0)
+		{
+			AddRect(0, 0, m_fFrameX0, h, COLOR_MASK);
+			AddRect(m_fFrameX1, 0, w, h, COLOR_MASK);
+		}
+
 		if (m_fFrameY0 > 0)
 		{
 			AddRect(m_fFrameX0, 0, m_fFrameX1, m_fFrameY0, COLOR_MASK);
 			AddRect(m_fFrameX0, m_fFrameY1, m_fFrameX1, h, COLOR_MASK);
 		}
 
-		AddLine({m_fFrameX0, m_fFrameY0, m_fFrameX1, m_fFrameY0, m_fFrameX1, m_fFrameY1, m_fFrameX0, m_fFrameY1}, COLOR_FRAME_LINE, 1.5 * s, true);
+		// Thin border, inset a little so it is never clipped by the screen edge
+		float inset = 3 * s;
+		AddLine({m_fFrameX0 + inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY1 - inset, m_fFrameX0 + inset, m_fFrameY1 - inset}, COLOR_LINE, 2 * s, true);
 
-		DrawFocusingScreen();
-		DrawReadouts(now);
-		DrawMeter();
+		DrawGrid();
+		DrawBrackets();
+		DrawFocusPoint(dt);
+		DrawTopBar(now);
+		DrawExposureScale(now);
 		DrawMessage(now);
 
 		m_wCanvas.SetDrawCommands(m_aCommands);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Split-image rangefinder spot, microprism collar and the optional thirds grid.
-	protected void DrawFocusingScreen()
+	//! Optional rule-of-thirds grid (WP_Settings.m_bViewfinderGrid).
+	protected void DrawGrid()
 	{
+		if (!WP_Settings.Get().m_bViewfinderGrid)
+			return;
+
 		float s = m_fScale;
-		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
-		float cy = (m_fFrameY0 + m_fFrameY1) * 0.5;
+		float frameW = m_fFrameX1 - m_fFrameX0;
 		float frameH = m_fFrameY1 - m_fFrameY0;
-
-		if (WP_Settings.Get().m_bViewfinderGrid)
+		for (int i = 1; i <= 2; i++)
 		{
-			float frameW = m_fFrameX1 - m_fFrameX0;
-			for (int i = 1; i <= 2; i++)
-			{
-				float gx = m_fFrameX0 + frameW * i / 3;
-				float gy = m_fFrameY0 + frameH * i / 3;
-				AddLine({gx, m_fFrameY0, gx, m_fFrameY1}, COLOR_GRID, 1 * s, false);
-				AddLine({m_fFrameX0, gy, m_fFrameX1, gy}, COLOR_GRID, 1 * s, false);
-			}
+			float gx = m_fFrameX0 + frameW * i / 3;
+			float gy = m_fFrameY0 + frameH * i / 3;
+			AddLine({gx, m_fFrameY0, gx, m_fFrameY1}, COLOR_GRID, 1 * s, false);
+			AddLine({m_fFrameX0, gy, m_fFrameX1, gy}, COLOR_GRID, 1 * s, false);
 		}
-
-		float splitR = frameH * 0.045;
-		float prismR = frameH * 0.085;
-
-		AddCircle(cx, cy, splitR, COLOR_FOCUS, 1.5 * s);
-		AddLine({cx - splitR, cy, cx + splitR, cy}, COLOR_FOCUS, 1 * s, false);
-		AddCircle(cx, cy, prismR, COLOR_FOCUS_FAINT, 1 * s);
-
-		DrawFocusPoint(cx, cy, frameH);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Autofocus point: corner brackets around the area the camera focuses on (Camera module, WP_Autofocus).
+	//! Large corner brackets marking the middle of the frame.
+	protected void DrawBrackets()
+	{
+		float s = m_fScale;
+		float frameW = m_fFrameX1 - m_fFrameX0;
+		float frameH = m_fFrameY1 - m_fFrameY0;
+		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
+		float cy = (m_fFrameY0 + m_fFrameY1) * 0.5;
+
+		WP_Settings settings = WP_Settings.Get();
+		float halfW = frameW * settings.m_fViewfinderBracketWidth * 0.5;
+		float halfH = frameH * settings.m_fViewfinderBracketHeight * 0.5;
+		float arm = Math.Min(halfW, halfH) * 0.25;
+		float width = 2 * s;
+
+		float x0 = cx - halfW;
+		float x1 = cx + halfW;
+		float y0 = cy - halfH;
+		float y1 = cy + halfH;
+		AddLine({x0, y0 + arm, x0, y0, x0 + arm, y0}, COLOR_LINE, width, false);
+		AddLine({x1 - arm, y0, x1, y0, x1, y0 + arm}, COLOR_LINE, width, false);
+		AddLine({x1, y1 - arm, x1, y1, x1 - arm, y1}, COLOR_LINE, width, false);
+		AddLine({x0 + arm, y1, x0, y1, x0, y1 - arm}, COLOR_LINE, width, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Autofocus square, the size of the area the camera focuses on (WP_Autofocus.FOCUS_AREA).
 	//! Faint while the focus is held where it was, white while autofocus hunts, green once it locks.
-	protected void DrawFocusPoint(float cx, float cy, float frameH)
+	//! While the camera holds focus on a subject, the square sits on that subject on screen.
+	protected void DrawFocusPoint(float dt)
 	{
 		if (!m_Camera)
 			return;
 
 		float s = m_fScale;
+		float frameH = m_fFrameY1 - m_fFrameY0;
 		float half = frameH * 0.5 * WP_Autofocus.FOCUS_AREA;
-		float arm = half * 0.4;
-		int color = COLOR_FOCUS_FAINT;
+
+		float targetX = (m_fFrameX0 + m_fFrameX1) * 0.5;
+		float targetY = (m_fFrameY0 + m_fFrameY1) * 0.5;
+		float subjectX, subjectY;
+		if (GetTrackedSubjectOnScreen(half, subjectX, subjectY))
+		{
+			targetX = subjectX;
+			targetY = subjectY;
+		}
+
+		// Ease so projection jitter and the jump back to centre don't look jumpy
+		if (m_fAfX < 0)
+		{
+			m_fAfX = targetX;
+			m_fAfY = targetY;
+		}
+		else
+		{
+			float blend = 1 - Math.Pow(2, -dt * WP_Settings.Get().m_fViewfinderTrackRate);
+			m_fAfX = Math.Lerp(m_fAfX, targetX, blend);
+			m_fAfY = Math.Lerp(m_fAfY, targetY, blend);
+		}
+
+		int color = COLOR_FAINT;
 		float width = 1.5 * s;
 		if (m_Camera.IsFocusLocked())
 		{
 			color = COLOR_GOOD;
-			width = 2 * s;
+			width = 2.5 * s;
 		}
 		else if (m_Camera.IsAutofocusing())
 		{
-			color = COLOR_FOCUS;
+			color = COLOR_LINE;
+			width = 2 * s;
 		}
 
-		float x0 = cx - half;
-		float x1 = cx + half;
-		float y0 = cy - half;
-		float y1 = cy + half;
-		AddLine({x0, y0 + arm, x0, y0, x0 + arm, y0}, color, width, false);
-		AddLine({x1 - arm, y0, x1, y0, x1, y0 + arm}, color, width, false);
-		AddLine({x1, y1 - arm, x1, y1, x1 - arm, y1}, color, width, false);
-		AddLine({x0 + arm, y1, x0, y1, x0, y1 - arm}, color, width, false);
+		AddLine({m_fAfX - half, m_fAfY - half, m_fAfX + half, m_fAfY - half, m_fAfX + half, m_fAfY + half, m_fAfX - half, m_fAfY + half}, color, width, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Left side bar: what the camera is set to.
-	protected void DrawReadouts(int now)
+	//! Screen position of the subject the camera holds focus on, if there is one and it is inside the frame.
+	protected bool GetTrackedSubjectOnScreen(float margin, out float x, out float y)
+	{
+		if (!WP_Settings.Get().m_bViewfinderTrackSubject)
+			return false;
+
+		IEntity subject = m_Camera.GetFocusSubject();
+		if (!subject)
+			return false;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (!workspace)
+			return false;
+
+		vector screen = workspace.ProjWorldToScreenNative(m_Camera.GetFocusSubjectPoint(), GetGame().GetWorld());
+		if (screen[2] <= 0)
+			return false; // behind the camera
+
+		x = screen[0];
+		y = screen[1];
+		return x > m_fFrameX0 + margin && x < m_fFrameX1 - margin && y > m_fFrameY0 + margin && y < m_fFrameY1 - margin;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Top bar inside the frame: mode, shutter, aperture, ISO, and frames left at the right.
+	protected void DrawTopBar(int now)
 	{
 		float s = m_fScale;
-		float barW = m_fFrameX0;
-		float x = barW * 0.22;
-		float y = m_fScreenH * 0.5 - 150 * s;
-
+		float frameW = m_fFrameX1 - m_fFrameX0;
+		float y = m_fFrameY0 + 22 * s;
+		float size = 34 * s;
 		bool blinkOn = (now / 350) % 2 == 0;
 
 		// The value the adjust input (wheel, d-pad up/down) changes gets an underline; values the camera sets itself
@@ -461,44 +533,46 @@ class WP_Viewfinder
 		WP_EExposureSetting selected = m_Camera.GetSelectedSetting();
 		WP_EExposureMode mode = m_Camera.GetExposureMode();
 
-		// Mode
-		AddText(GetModeLabel(mode), x, y, 22 * s, COLOR_LED);
+		// Mode: large, at the left
+		float modeX = m_fFrameX0 + frameW * 0.035;
+		string modeLabel = GetModeLabel(mode);
+		AddText(modeLabel, modeX, y - 6 * s, 46 * s, COLOR_TEXT);
 		if (selected == WP_EExposureSetting.MODE)
-			AddUnderline(x, y + 26 * s, 60 * s);
-		y += 40 * s;
+			AddUnderline(modeX, y + 46 * s, EstimateTextWidth(modeLabel, 46 * s));
 
-		// Shutter speed and aperture, the two numbers that matter
-		int shutterColor = COLOR_LED;
+		// Shutter speed
+		int shutterColor = COLOR_TEXT;
 		if (!WP_Exposure.PlayerSetsShutter(mode))
-			shutterColor = COLOR_LED_DIM;
+			shutterColor = COLOR_TEXT_DIM;
 
-		AddText(FormatShutter(m_Camera.GetShutterSpeed()), x, y, 40 * s, shutterColor);
+		float shutterX = m_fFrameX0 + frameW * 0.24;
+		string shutter = FormatShutter(m_Camera.GetShutterSpeed());
+		AddText(shutter, shutterX, y, size, shutterColor);
 		if (selected == WP_EExposureSetting.SHUTTER)
-			AddUnderline(x, y + 44 * s, 80 * s);
-		y += 52 * s;
+			AddUnderline(shutterX, y + 40 * s, EstimateTextWidth(shutter, size));
 
-		int apertureColor = COLOR_LED;
+		// Aperture
+		int apertureColor = COLOR_TEXT;
 		if (!WP_Exposure.PlayerSetsAperture(mode))
-			apertureColor = COLOR_LED_DIM;
+			apertureColor = COLOR_TEXT_DIM;
 
-		AddText(FormatAperture(m_Camera.GetAperture()), x, y, 40 * s, apertureColor);
+		float apertureX = m_fFrameX0 + frameW * 0.42;
+		string aperture = FormatAperture(m_Camera.GetAperture());
+		AddText(aperture, apertureX, y, size, apertureColor);
 		if (selected == WP_EExposureSetting.APERTURE)
-			AddUnderline(x, y + 44 * s, 80 * s);
-		y += 56 * s;
+			AddUnderline(apertureX, y + 40 * s, EstimateTextWidth(aperture, size));
 
-		AddText(string.Format("ISO %1", m_Camera.GetIso()), x, y, 20 * s, COLOR_LED_DIM);
-		y += 28 * s;
-		AddText(WP_LensData.GetName(m_Camera.GetLens()), x, y, 20 * s, COLOR_LED_DIM);
-		y += 52 * s;
+		// Film speed (fixed per roll)
+		AddText(string.Format("ISO %1", m_Camera.GetIso()), m_fFrameX0 + frameW * 0.59, y, size, COLOR_TEXT);
 
-		// Frame counter: blinks when the roll is nearly out. The loaded roll item is the source of truth; the
-		// count from the last shutter result covers the moment before the roll's replicated count catches up.
+		// Frames left, with a film cassette mark where a digital camera shows its battery. Blinks when nearly out.
+		// The loaded roll is the source of truth; the last shutter result covers the moment before it replicates.
 		int framesLeft = m_Camera.GetFramesLeftClient();
 		if (framesLeft < 0)
 			framesLeft = m_iFramesLeft;
 
 		string frames = "--";
-		int framesColor = COLOR_LED;
+		int framesColor = COLOR_TEXT;
 		if (framesLeft == 0)
 		{
 			frames = "E";
@@ -507,73 +581,91 @@ class WP_Viewfinder
 		else if (framesLeft > 0)
 		{
 			frames = framesLeft.ToString();
-			if (framesLeft <= WP_Settings.Get().m_iViewfinderLowFrames && !blinkOn)
-				framesColor = COLOR_LED_DIM;
+			if (framesLeft <= WP_Settings.Get().m_iViewfinderLowFrames)
+			{
+				framesColor = COLOR_WARN;
+				if (!blinkOn)
+					framesColor = COLOR_TEXT_DIM;
+			}
 		}
 
-		AddText(frames, x, y, 40 * s, framesColor);
-		AddText("FR", x + 64 * s, y + 16 * s, 18 * s, COLOR_LED_DIM);
-		y += 64 * s;
+		float cassetteX = m_fFrameX0 + frameW * 0.80;
+		DrawCassette(cassetteX, y + 6 * s, framesColor);
+		AddText(frames, cassetteX + 62 * s, y, size, framesColor);
 
-		// Status lights
+		// Status under the frame counter: changing film, changing lens, film not wound on
+		string status;
+		int statusColor = COLOR_WARN;
 		if (m_Camera.IsChangingRoll())
-		{
-			if (blinkOn)
-				AddText("FILM", x, y, 22 * s, COLOR_WARN);
-		}
+			status = "FILM";
 		else if (m_Camera.IsSwappingLens())
-		{
-			if (blinkOn)
-				AddText("LENS", x, y, 22 * s, COLOR_WARN);
-		}
+			status = "LENS";
 		else if (!m_Camera.IsFilmAdvanced())
 		{
-			AddText("ADV", x, y, 22 * s, COLOR_LED_DIM);
+			status = "ADV";
+			statusColor = COLOR_TEXT_DIM;
 		}
+
+		if (!status.IsEmpty() && (blinkOn || statusColor == COLOR_TEXT_DIM))
+			AddText(status, cassetteX, y + 48 * s, 22 * s, statusColor);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Right side bar: a swinging match needle between + and -, with a notch for correct exposure.
-	protected void DrawMeter()
+	//! Small outline of a 35mm film cassette: the body and the spool end sticking out on the left.
+	protected void DrawCassette(float x, float y, int color)
 	{
 		float s = m_fScale;
-		float barW = m_fScreenW - m_fFrameX1;
-		float pivotX = m_fScreenW - barW * 0.16;
-		float pivotY = m_fScreenH * 0.5;
-		float length = Math.Min(barW * 0.62, 170 * s);
-		float maxAngle = 30 * Math.DEG2RAD;
+		float width = 2 * s;
+		float bodyX = x + 8 * s;
+		AddLine({bodyX, y, bodyX + 42 * s, y, bodyX + 42 * s, y + 24 * s, bodyX, y + 24 * s}, color, width, true);
+		AddLine({x, y + 6 * s, bodyX, y + 6 * s, bodyX, y + 18 * s, x, y + 18 * s}, color, width, true);
+		// Film leader out of the slot
+		AddRect(bodyX + 30 * s, y + 4 * s, bodyX + 38 * s, y + 20 * s, color);
+	}
 
-		// Scale ticks at -2, -1, 0, +1, +2 stops (or whatever m_fMeterRangeEv says)
-		for (int i = -2; i <= 2; i++)
+	//------------------------------------------------------------------------------------------------
+	//! Exposure scale along the bottom: -3 .. +3 stops with ticks, and a marker under the reading.
+	protected void DrawExposureScale(int now)
+	{
+		float s = m_fScale;
+		float frameW = m_fFrameX1 - m_fFrameX0;
+		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
+		float halfSpan = frameW * 0.29;
+		int stops = Math.Round(WP_Settings.Get().m_fMeterRangeEv);
+		if (stops < 1)
+			stops = 1;
+
+		float labelY = m_fFrameY1 - 112 * s;
+		float tickY0 = m_fFrameY1 - 72 * s;
+		float tickY1 = m_fFrameY1 - 58 * s;
+		float markerY = m_fFrameY1 - 50 * s;
+		float labelSize = 30 * s;
+
+		for (int i = -stops; i <= stops; i++)
 		{
-			float a = maxAngle * i / 2;
-			float inner = length * 0.9;
-			float outer = length * 1.0;
-			if (i == 0)
-				inner = length * 0.84;
+			float tx = cx + halfSpan * i / stops;
+			string label = i.ToString();
+			if (i > 0)
+				label = "+" + label;
 
-			AddLine({pivotX - inner * Math.Cos(a), pivotY - inner * Math.Sin(a), pivotX - outer * Math.Cos(a), pivotY - outer * Math.Sin(a)}, COLOR_SCALE, 2 * s, false);
+			AddText(label, tx - EstimateTextWidth(label, labelSize) * 0.5, labelY, labelSize, COLOR_TEXT);
+			AddLine({tx, tickY0, tx, tickY1}, COLOR_TEXT, 2 * s, false);
 		}
 
-		// Correct-exposure notch around the 0 tick
-		int notchColor = COLOR_SCALE;
+		// Marker: past the end of the scale it sits on the end mark and blinks
+		float deflection = m_Meter.GetDeflection();
+		bool offScale = Math.AbsFloat(deflection) > 1;
+		deflection = Math.Clamp(deflection, -1, 1);
+		if (offScale && (now / 250) % 2 == 1)
+			return;
+
+		float mx = cx + halfSpan * deflection;
+		float half = 5 * s;
+		int markerColor = COLOR_TEXT;
 		if (m_Meter.IsCorrect())
-			notchColor = COLOR_GOOD;
+			markerColor = COLOR_GOOD;
 
-		float band = maxAngle * WP_Settings.Get().m_fMeterCorrectBandEv / WP_Settings.Get().m_fMeterRangeEv;
-		float notchR = length * 1.06;
-		AddLine({pivotX - notchR * Math.Cos(band), pivotY - notchR * Math.Sin(band), pivotX - notchR * Math.Cos(-band), pivotY - notchR * Math.Sin(-band)}, notchColor, 3 * s, false);
-
-		// + over the top, - under the bottom
-		float labelR = length * 1.08;
-		AddText("+", pivotX - labelR * Math.Cos(maxAngle) - 10 * s, pivotY - labelR * Math.Sin(maxAngle) - 34 * s, 28 * s, COLOR_SCALE);
-		AddText("-", pivotX - labelR * Math.Cos(maxAngle) - 7 * s, pivotY + labelR * Math.Sin(maxAngle) + 2 * s, 28 * s, COLOR_SCALE);
-
-		// Needle
-		float needleAngle = maxAngle * m_Meter.GetDeflection();
-		float tip = length * 0.97;
-		AddLine({pivotX, pivotY, pivotX - tip * Math.Cos(needleAngle), pivotY - tip * Math.Sin(needleAngle)}, COLOR_NEEDLE, 2.5 * s, false);
-		AddDisc(pivotX, pivotY, 5 * s, COLOR_NEEDLE);
+		AddRect(mx - half, markerY, mx + half, markerY + 2 * half, markerColor);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -583,11 +675,16 @@ class WP_Viewfinder
 			return;
 
 		float s = m_fScale;
-		float size = 26 * s;
+		float size = 30 * s;
 		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
-		// Rough centring: the system font is close to 0.55 em per character in capitals
-		float textW = m_sMessage.Length() * size * 0.55;
-		AddText(m_sMessage, cx - textW * 0.5, m_fFrameY1 - 70 * s, size, m_iMessageColor);
+		AddText(m_sMessage, cx - EstimateTextWidth(m_sMessage, size) * 0.5, m_fFrameY1 - 175 * s, size, m_iMessageColor);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Rough text width for centring and underlines: the system font is close to 0.55 em per character.
+	protected float EstimateTextWidth(string text, float size)
+	{
+		return text.Length() * size * 0.55;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -613,27 +710,9 @@ class WP_Viewfinder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddCircle(float cx, float cy, float radius, int color, float width)
-	{
-		array<float> vertices = {};
-		m_wCanvas.TessellateCircle(Vector(cx, cy, 0), radius, 48, vertices);
-		AddLine(vertices, color, width, true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void AddDisc(float cx, float cy, float radius, int color)
-	{
-		PolygonDrawCommand cmd = new PolygonDrawCommand();
-		cmd.m_iColor = color;
-		cmd.m_Vertices = {};
-		m_wCanvas.TessellateCircle(Vector(cx, cy, 0), radius, 16, cmd.m_Vertices);
-		m_aCommands.Insert(cmd);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected void AddUnderline(float x, float y, float width)
 	{
-		AddLine({x, y, x + width, y}, COLOR_LED, 2 * m_fScale, false);
+		AddLine({x, y, x + width, y}, COLOR_TEXT, 2 * m_fScale, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -651,7 +730,7 @@ class WP_Viewfinder
 	//------------------------------------------------------------------------------------------------
 	// Formatting
 	//------------------------------------------------------------------------------------------------
-	//! Shutter speed the way a camera shows it: 250 for 1/250 s, 2" for two seconds.
+	//! Shutter speed as a fraction, 1/250, snapped to the nearest marked speed; whole seconds as 2".
 	static string FormatShutter(float seconds)
 	{
 		if (seconds <= 0)
@@ -664,7 +743,7 @@ class WP_Viewfinder
 		}
 
 		// Snap to the nearest marked speed so odd auto values still read like a dial
-		array<int> marked = {2, 4, 8, 15, 30, 60, 125, 250, 500, 1000, 2000};
+		array<int> marked = {2, 4, 8, 15, 30, 60, 125, 250, 500, 1000, 2000, 4000, 8000};
 		float denom = 1 / seconds;
 		int best = marked[0];
 		float bestDiff = float.MAX;
@@ -678,22 +757,23 @@ class WP_Viewfinder
 			}
 		}
 
-		return best.ToString();
+		return "1/" + best.ToString();
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Aperture as F5.6, whole numbers from F10 up (F11, F16).
 	static string FormatAperture(float fNumber)
 	{
 		if (fNumber <= 0)
-			return "f--";
+			return "F--";
 
 		if (fNumber >= 10)
 		{
 			int whole = Math.Round(fNumber);
-			return "f" + whole.ToString();
+			return "F" + whole.ToString();
 		}
 
-		return "f" + fNumber.ToString(-1, 1);
+		return "F" + fNumber.ToString(-1, 1);
 	}
 
 	//------------------------------------------------------------------------------------------------
