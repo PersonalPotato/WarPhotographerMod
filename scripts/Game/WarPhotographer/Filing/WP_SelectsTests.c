@@ -413,13 +413,20 @@ class WP_SelectsTests
 			frame.m_eStoryTag = tags[i % tags.Count()];
 			frame.m_sAutoCaption = captions[i % captions.Count()];
 			frame.m_eLens = WP_ELens.STANDARD_50;
-			frame.m_fTotal = 20 + (i * 37) % 75;
+			// The remainders are worked out as whole numbers first: the compiler refuses % inside a decimal sum
+			int spreadTotal = (i * 37) % 75;
+			frame.m_fTotal = 20 + spreadTotal;
 			frame.m_fBaseTotal = frame.m_fTotal;
-			frame.m_fSubject = 30 + (i * 13) % 70;
-			frame.m_fMoment = 10 + (i * 29) % 90;
-			frame.m_fTechnical = 40 + (i * 7) % 60;
-			frame.m_fComposition = 20 + (i * 17) % 80;
-			frame.m_fProximity = 15 + (i * 23) % 85;
+			int spreadSubject = (i * 13) % 70;
+			frame.m_fSubject = 30 + spreadSubject;
+			int spreadMoment = (i * 29) % 90;
+			frame.m_fMoment = 10 + spreadMoment;
+			int spreadTechnical = (i * 7) % 60;
+			frame.m_fTechnical = 40 + spreadTechnical;
+			int spreadComposition = (i * 17) % 80;
+			frame.m_fComposition = 20 + spreadComposition;
+			int spreadProximity = (i * 23) % 85;
+			frame.m_fProximity = 15 + spreadProximity;
 			frame.m_sGrid = "047 063";
 			frame.m_fTimeOfDay = 9 + i * 0.25;
 			frame.m_bNew = i >= 8;
