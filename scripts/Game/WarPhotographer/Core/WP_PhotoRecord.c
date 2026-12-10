@@ -41,6 +41,9 @@ class WP_PhotoRecord
 	// Front page (added by GameMode)
 	int m_iFrontPageVotes;			//!< players who picked this photo as their favourite on the end-of-round front page
 
+	// Selects (added by Filing: the contact sheet at the press point)
+	int m_iSelectedById;			//!< player who picked this photo as one of their selects for the front page, 0 if nobody
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{

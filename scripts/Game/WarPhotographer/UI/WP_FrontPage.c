@@ -60,7 +60,14 @@ class WP_FrontPageEntry
 	//------------------------------------------------------------------------------------------------
 	string GetTagLabel()
 	{
-		switch (m_eStoryTag)
+		return TagLabel(m_eStoryTag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Label printed on a photo for its story tag (front page and contact sheet).
+	static string TagLabel(WP_EStoryTag tag)
+	{
+		switch (tag)
 		{
 			case WP_EStoryTag.ACTION: return "ACTION";
 			case WP_EStoryTag.AFTERMATH: return "AFTERMATH";

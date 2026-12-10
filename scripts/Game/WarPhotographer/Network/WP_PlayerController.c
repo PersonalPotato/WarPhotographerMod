@@ -126,6 +126,87 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: one part of this player's contact sheet (WP_PictureDesk.SendSheet). The client opens the sheet once
+	//! every part of sheetId is in.
+	void WP_SendContactSheetPart(int sheetId, int part, int partCount, string data)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.ReceivePart(sheetId, part, partCount, data);
+			return;
+		}
+
+		Rpc(RpcDo_WP_ContactSheetPart, sheetId, part, partCount, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_ContactSheetPart(int sheetId, int part, int partCount, string data)
+	{
+		WP_ContactSheetUI.ReceivePart(sheetId, part, partCount, data);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a short message from the picture desk instead of a sheet (e.g. nothing filed yet).
+	void WP_SendContactSheetNotice(string text)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.ShowNotice(text);
+			return;
+		}
+
+		Rpc(RpcDo_WP_ContactSheetNotice, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_ContactSheetNotice(string text)
+	{
+		WP_ContactSheetUI.ShowNotice(text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: pick photoId as a select (pick true) or drop it. The server decides (WP_PictureDesk.HandleSelect).
+	void WP_SendSelect(int photoId, bool pick)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_PictureDesk.Get().HandleSelect(GetPlayerId(), photoId, pick);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_Select, photoId, pick);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_Select(int photoId, bool pick)
+	{
+		WP_PictureDesk.Get().HandleSelect(GetPlayerId(), photoId, pick);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the outcome of a pick or drop. result is a WP_ESelectResult.
+	void WP_SendSelectResult(int photoId, int selectedById, int result, int selectsUsed)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.OnSelectResult(photoId, selectedById, result, selectsUsed);
+			return;
+		}
+
+		Rpc(RpcDo_WP_SelectResult, photoId, selectedById, result, selectsUsed);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_SelectResult(int photoId, int selectedById, int result, int selectsUsed)
+	{
+		WP_ContactSheetUI.OnSelectResult(photoId, selectedById, result, selectsUsed);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool WP_IsAuthority()
 	{
 		return !Replication.IsRunning() || Replication.IsServer();

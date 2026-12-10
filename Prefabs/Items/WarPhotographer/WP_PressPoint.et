@@ -26,6 +26,14 @@ GenericEntity {
      }
      Duration 10
     }
+    WP_ReviewContactSheetAction "{3C8E5A1F7B2D4E96}" {
+     ParentContextList {
+      "pressdesk"
+     }
+     UIInfo UIInfo "{8D41F0B6A2C3E759}" {
+      Name "Review contact sheet"
+     }
+    }
    }
   }
  }

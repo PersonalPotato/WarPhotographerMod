@@ -1,0 +1,334 @@
+// War Photographer: checks for the contact sheet and selects (picture desk rules, the sheet's wire format, front page
+// candidates, the screen opening and closing). Diag builds only; WP_SelfTest runs them right after its filing step.
+// Owned by: Filing.
+//
+// Adds a few made-up records to the gallery for the rule checks and takes them out again at the end, so a playtest
+// that carries on afterwards (-wpSelfTestStay) doesn't see them on the contact sheet or the front page.
+//
+// With -wpSelfTestSheet it also opens a made-up 20-frame sheet for two screenshots
+// ($profile:WarPhotographer/selftest_sheet.bmp and selftest_sheet_focus.bmp), without locking the character.
+
+#ifdef ENABLE_DIAG
+class WP_SelectsTests
+{
+	protected static const int OTHER_PLAYER = 990003;
+	protected static const int FAKE_ID_BASE = 880000;
+
+	protected int m_iFailures;
+	protected ref array<ref WP_PhotoRecord> m_aFakes = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! Run every check for playerId, whose character stands near a press point and has just filed.
+	//! Returns the number of failures.
+	static int Run(int playerId, IEntity character)
+	{
+		WP_SelectsTests tests = new WP_SelectsTests();
+		tests.TestSheetOpenedOnFiling();
+		tests.AddFakes(playerId);
+		tests.TestRules(playerId, character);
+		tests.TestWire(playerId);
+		tests.TestFrontPage(playerId, character);
+		tests.TestScreen(playerId);
+		tests.RemoveFakes();
+
+		if (System.IsCLIParam("wpSelfTestSheet"))
+			GetGame().GetCallqueue().CallLater(ShowDemoSheet, 500);
+
+		return tests.m_iFailures;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Check(bool ok, string what)
+	{
+		if (ok)
+		{
+			Print("[WarPhotographer] SELFTEST PASS selects: " + what, LogLevel.NORMAL);
+		}
+		else
+		{
+			Print("[WarPhotographer] SELFTEST FAIL selects: " + what, LogLevel.ERROR);
+			m_iFailures++;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Filing should have opened the sheet; close it again so the rest of the self-test has its controls back.
+	protected void TestSheetOpenedOnFiling()
+	{
+		if (!WP_Settings.Get().m_bOpenContactSheetOnFiling || System.IsConsoleApp())
+			return;
+
+		Check(WP_ContactSheetUI.IsOpen(), "filing opened the contact sheet");
+		WP_ContactSheet sheet = WP_ContactSheetUI.Get().GetSheet();
+		Check(sheet && sheet.CountNew() > 0, "the frames just filed are marked new");
+		WP_ContactSheetUI.Get().Close(false);
+		Check(!WP_ContactSheetUI.IsOpen(), "contact sheet closes");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected WP_PhotoRecord MakeRecord(int id, int photographerId, float total, WP_EStoryTag tag, string subject)
+	{
+		WP_PhotoRecord record = new WP_PhotoRecord();
+		record.m_iPhotoId = id;
+		record.m_iPhotographerId = photographerId;
+		record.m_sPhotographerName = "Test photographer";
+		record.m_iFiledById = photographerId;
+		record.m_sFiledByName = "Test photographer";
+		record.m_bFiled = true;
+		record.m_fTotal = total;
+		record.m_fBaseTotal = total;
+		record.m_fSubject = total;
+		record.m_fMoment = total * 0.5;
+		record.m_fTechnical = 60;
+		record.m_fComposition = 40;
+		record.m_fProximity = 70;
+		record.m_eStoryTag = tag;
+		record.m_eLens = WP_ELens.STANDARD_50;
+		record.m_sMainSubject = subject;
+		record.m_fTimeOfDay = 14.5;
+		return record;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddFakes(int playerId)
+	{
+		array<ref WP_PhotoRecord> gallery = WP_GalleryManager.Get().GetPhotos();
+
+		m_aFakes.Insert(MakeRecord(FAKE_ID_BASE + 1, playerId, 55, WP_EStoryTag.HUMAN, "Medic|at work"));
+		m_aFakes.Insert(MakeRecord(FAKE_ID_BASE + 2, playerId, 95, WP_EStoryTag.ACTION, "Squad under fire"));
+
+		WP_PhotoRecord repeatRecord = MakeRecord(FAKE_ID_BASE + 3, playerId, 0, WP_EStoryTag.ACTION, "Squad under fire again");
+		repeatRecord.m_bRepeat = true;
+		m_aFakes.Insert(repeatRecord);
+
+		// Shot by our player, carried in by someone else: on both sheets
+		WP_PhotoRecord carried = MakeRecord(FAKE_ID_BASE + 4, playerId, 70, WP_EStoryTag.MACHINE, "BTR at the crossroads");
+		carried.m_iFiledById = OTHER_PLAYER;
+		m_aFakes.Insert(carried);
+
+		// Someone else's photo entirely
+		m_aFakes.Insert(MakeRecord(FAKE_ID_BASE + 5, OTHER_PLAYER, 80, WP_EStoryTag.AFTERMATH, "Burnt-out truck"));
+
+		foreach (WP_PhotoRecord fake : m_aFakes)
+		{
+			gallery.Insert(fake);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RemoveFakes()
+	{
+		array<ref WP_PhotoRecord> gallery = WP_GalleryManager.Get().GetPhotos();
+		foreach (WP_PhotoRecord fake : m_aFakes)
+		{
+			gallery.RemoveItemOrdered(fake);
+		}
+
+		m_aFakes.Clear();
+		WP_GalleryManager.Get().Save();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TestRules(int playerId, IEntity character)
+	{
+		WP_PictureDesk desk = WP_PictureDesk.Get();
+		WP_Settings settings = WP_Settings.Get();
+
+		array<WP_PhotoRecord> sheet = {};
+		desk.GetSheetRecords(playerId, sheet);
+		Check(sheet.Count() >= 4, string.Format("sheet holds the player's filed photos (%1)", sheet.Count()));
+		Check(!sheet.Contains(m_aFakes[4]), "sheet leaves out other photographers' photos");
+		bool ordered = true;
+		for (int i = 1; i < sheet.Count(); i++)
+		{
+			if (sheet[i - 1].m_iPhotoId > sheet[i].m_iPhotoId)
+				ordered = false;
+		}
+
+		Check(ordered, "sheet is in shot order");
+
+		Check(character && WP_PressPointComponent.FindNear(character.GetOrigin(), settings.m_fContactSheetRange) != null, "the photographer counts as near the press point");
+		Check(WP_PressPointComponent.FindNear(character.GetOrigin() + "2000 0 2000", settings.m_fContactSheetRange) == null, "2 km away is not near a press point");
+
+		int before = desk.CountSelects(playerId);
+		Check(desk.ApplySelect(playerId, m_aFakes[0].m_iPhotoId, true, character) == WP_ESelectResult.OK, "pick a frame");
+		Check(desk.CountSelects(playerId) == before + 1 && m_aFakes[0].m_iSelectedById == playerId, "the pick is stored on the record");
+		Check(desk.ApplySelect(playerId, m_aFakes[0].m_iPhotoId, true, character) == WP_ESelectResult.OK && desk.CountSelects(playerId) == before + 1, "picking the same frame twice counts once");
+
+		Check(desk.ApplySelect(playerId, m_aFakes[0].m_iPhotoId, true, null) == WP_ESelectResult.NOT_AT_PRESS_POINT || settings.m_fContactSheetRange <= 0, "no picks without being at a press point");
+		Check(desk.ApplySelect(playerId, FAKE_ID_BASE + 99, true, character) == WP_ESelectResult.NOT_FOUND, "unknown photo id is refused");
+		Check(desk.ApplySelect(playerId, m_aFakes[4].m_iPhotoId, true, character) == WP_ESelectResult.NOT_YOURS, "can't pick another photographer's photo");
+		Check(desk.ApplySelect(OTHER_PLAYER, m_aFakes[0].m_iPhotoId, false, character) == WP_ESelectResult.NOT_YOURS, "can't drop someone else's pick");
+		Check(m_aFakes[0].m_iSelectedById == playerId, "someone else's drop left the pick alone");
+
+		if (!settings.m_bAllowRepeatSelects)
+			Check(desk.ApplySelect(playerId, m_aFakes[2].m_iPhotoId, true, character) == WP_ESelectResult.REPEAT, "repeat frames can't be picked");
+
+		// A roll carried in by a teammate: whoever picks first holds it
+		Check(desk.ApplySelect(OTHER_PLAYER, m_aFakes[3].m_iPhotoId, true, character) == WP_ESelectResult.OK, "the carrier can pick a photo they carried in");
+		Check(desk.ApplySelect(playerId, m_aFakes[3].m_iPhotoId, true, character) == WP_ESelectResult.TAKEN, "a frame someone else picked is taken");
+		Check(desk.ApplySelect(OTHER_PLAYER, m_aFakes[3].m_iPhotoId, false, character) == WP_ESelectResult.OK && m_aFakes[3].m_iSelectedById == 0, "the carrier can drop it again");
+
+		// The limit
+		int savedMax = settings.m_iMaxSelects;
+		settings.m_iMaxSelects = desk.CountSelects(playerId);
+		Check(desk.ApplySelect(playerId, m_aFakes[1].m_iPhotoId, true, character) == WP_ESelectResult.LIMIT_REACHED, "no more picks than the limit");
+		settings.m_iMaxSelects = savedMax;
+
+		Check(desk.ApplySelect(playerId, m_aFakes[0].m_iPhotoId, false, character) == WP_ESelectResult.OK && m_aFakes[0].m_iSelectedById == 0, "drop a pick");
+		Check(desk.CountSelects(playerId) == before, "dropping gives the pick back");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TestWire(int playerId)
+	{
+		WP_PictureDesk desk = WP_PictureDesk.Get();
+		m_aFakes[1].m_iSelectedById = playerId;
+
+		array<int> newIds = {m_aFakes[0].m_iPhotoId};
+		WP_ContactSheet sheet = desk.BuildSheet(playerId, newIds);
+
+		array<string> parts = {};
+		sheet.ToWireParts(2, parts);
+		int expectedParts = Math.Max((sheet.m_aFrames.Count() + 1) / 2, 1);
+		Check(parts.Count() == expectedParts, string.Format("sheet splits into parts of 2 frames (%1 frames, %2 parts)", sheet.m_aFrames.Count(), parts.Count()));
+
+		WP_ContactSheet back = WP_ContactSheet.FromWireParts(parts);
+		Check(back != null && back.m_aFrames.Count() == sheet.m_aFrames.Count(), "sheet survives the wire");
+		if (!back)
+			return;
+
+		Check(back.m_iMaxSelects == sheet.m_iMaxSelects && back.m_iSelectsUsed == sheet.m_iSelectsUsed, "header survives the wire");
+
+		int medic = back.FindFrame(m_aFakes[0].m_iPhotoId);
+		Check(medic >= 0 && back.m_aFrames[medic].m_bNew, "the new frame is marked new");
+		Check(medic >= 0 && back.m_aFrames[medic].m_sSubject == "Medic/at work", "separators in text are cleaned");
+
+		int squad = back.FindFrame(m_aFakes[1].m_iPhotoId);
+		Check(squad >= 0 && back.m_aFrames[squad].m_iSelectedById == playerId && Math.Round(back.m_aFrames[squad].m_fTotal) == 95, "score and pick survive the wire");
+		Check(squad >= 0 && !back.m_aFrames[squad].m_bNew, "older frames are not marked new");
+
+		int repeatIndex = back.FindFrame(m_aFakes[2].m_iPhotoId);
+		Check(repeatIndex >= 0 && back.m_aFrames[repeatIndex].m_bRepeat, "repeat flag survives the wire");
+
+		array<string> badParts = {"garbage"};
+		Check(WP_ContactSheet.FromWireParts(badParts) == null, "a bad header is refused");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TestFrontPage(int playerId, IEntity character)
+	{
+		array<ref WP_PhotoRecord> filed = WP_PhotoStore.Get().GetFiled();
+		array<ref WP_PhotoRecord> candidates = {};
+
+		// m_aFakes[1] is picked (TestWire)
+		WP_PictureDesk.GetFrontPageCandidates(filed, candidates);
+		bool onlySelects = !candidates.IsEmpty();
+		foreach (WP_PhotoRecord candidate : candidates)
+		{
+			if (candidate.m_iSelectedById == 0)
+				onlySelects = false;
+		}
+
+		if (WP_Settings.Get().m_bFrontPageSelectsOnly)
+			Check(onlySelects, string.Format("front page runs only selects (%1 candidates)", candidates.Count()));
+
+		WP_FrontPage page = WP_FrontPage.Compose(candidates, WP_Settings.Get().m_iFrontPageSupporting);
+		Check(page.m_Lead && page.m_Lead.m_iPhotoId == m_aFakes[1].m_iPhotoId, "the best select leads the page");
+
+		m_aFakes[1].m_iSelectedById = 0;
+		WP_PictureDesk.GetFrontPageCandidates(filed, candidates);
+		Check(candidates.Count() == filed.Count(), "with no selects at all, every filed photo can run");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TestScreen(int playerId)
+	{
+		if (System.IsConsoleApp())
+			return;
+
+		WP_ContactSheet sheet = WP_PictureDesk.Get().BuildSheet(playerId);
+		WP_ContactSheetUI ui = WP_ContactSheetUI.Get();
+		ui.Show(sheet, false);
+		Check(WP_ContactSheetUI.IsOpen(), "contact sheet screen opens");
+		if (sheet.m_aFrames.Count() > 1)
+		{
+			ui.MoveFocus(1);
+			Check(ui.GetFocused() == 1, "focus moves to the next frame");
+			ui.MoveFocus(-100);
+			Check(ui.GetFocused() == 0, "focus stops at the first frame");
+		}
+
+		ui.Close(false);
+		Check(!WP_ContactSheetUI.IsOpen(), "contact sheet screen closes");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A made-up 20-frame sheet with a spread of tags and scores, two selects, one repeat and one picked by a
+	//! teammate, for screenshots of the layout. Nothing here touches the gallery.
+	protected static void ShowDemoSheet()
+	{
+		PlayerController local = GetGame().GetPlayerController();
+		int me;
+		if (local)
+			me = local.GetPlayerId();
+
+		WP_ContactSheet sheet = new WP_ContactSheet();
+		sheet.m_sOwnerName = "Self-test photographer";
+		sheet.m_iMaxSelects = WP_Settings.Get().m_iMaxSelects;
+		sheet.m_bShowScores = true;
+
+		array<string> subjects = {"US rifleman, 42 m", "Medic treating a wounded man", "BTR-70 at the crossroads", "Burnt-out Ural", "Squad crossing the road", "Soldiers resting by a wall"};
+		array<WP_EStoryTag> tags = {WP_EStoryTag.ACTION, WP_EStoryTag.HUMAN, WP_EStoryTag.MACHINE, WP_EStoryTag.AFTERMATH, WP_EStoryTag.ACTION, WP_EStoryTag.HUMAN};
+		for (int i = 0; i < 20; i++)
+		{
+			WP_ContactFrame frame = new WP_ContactFrame();
+			frame.m_iPhotoId = FAKE_ID_BASE + 100 + i;
+			frame.m_sPhotographerName = "Self-test photographer";
+			frame.m_sSubject = subjects[i % subjects.Count()];
+			frame.m_eStoryTag = tags[i % tags.Count()];
+			frame.m_eLens = WP_ELens.STANDARD_50;
+			frame.m_fTotal = 20 + (i * 37) % 75;
+			frame.m_fBaseTotal = frame.m_fTotal;
+			frame.m_fSubject = 30 + (i * 13) % 70;
+			frame.m_fMoment = 10 + (i * 29) % 90;
+			frame.m_fTechnical = 40 + (i * 7) % 60;
+			frame.m_fComposition = 20 + (i * 17) % 80;
+			frame.m_fProximity = 15 + (i * 23) % 85;
+			frame.m_sGrid = "047 063";
+			frame.m_fTimeOfDay = 9 + i * 0.25;
+			frame.m_bNew = i >= 8;
+			frame.m_bRepeat = i == 5;
+			if (i == 5)
+				frame.m_sNotes = "repeat of the frame before (same subject within 5 s)";
+
+			sheet.m_aFrames.Insert(frame);
+		}
+
+		sheet.m_aFrames[3].m_iSelectedById = me;
+		sheet.m_aFrames[11].m_iSelectedById = me;
+		sheet.m_aFrames[9].m_iSelectedById = OTHER_PLAYER;
+		sheet.m_iSelectsUsed = 2;
+
+		WP_ContactSheetUI.Get().Show(sheet, false);
+		WP_ContactSheetUI.Get().MoveFocus(3);
+		GetGame().GetCallqueue().CallLater(DemoScreenshot, 1500, false, "selftest_sheet");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void DemoScreenshot(string name)
+	{
+		Print("[WarPhotographer] SELFTEST screenshot " + name + " " + System.MakeScreenshot("$profile:WarPhotographer/" + name + ".bmp"), LogLevel.NORMAL);
+
+		if (name == "selftest_sheet")
+		{
+			// Second shot: focus on the frame a teammate picked
+			WP_ContactSheetUI.Get().MoveFocus(6);
+			GetGame().GetCallqueue().CallLater(DemoScreenshot, 1000, false, "selftest_sheet_focus");
+			return;
+		}
+
+		WP_ContactSheetUI.Get().Close(false);
+	}
+}
+#endif

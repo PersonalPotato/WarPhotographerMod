@@ -239,6 +239,9 @@ class WP_SelfTest
 				int after = WP_GalleryManager.Get().GetPhotos().Count();
 				Check(after > before, string.Format("filing moved photos to the gallery (%1 -> %2)", before, after));
 				Print("[WarPhotographer] SELFTEST gallery file: " + WP_GalleryManager.Get().GetFilePath(), LogLevel.NORMAL);
+
+				// Contact sheet and selects (picture desk rules, wire format, front page candidates, the screen)
+				m_iFailures += WP_SelectsTests.Run(m_iPlayerId, m_Photographer);
 			}
 		}
 
