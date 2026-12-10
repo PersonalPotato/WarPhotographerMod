@@ -1,14 +1,23 @@
 // War Photographer: turns a WP_Snapshot into scores and a story tag (plan: "Score categories", "Story tags").
-// Owned by: Scoring. Every formula here is a first guess for the phase 1 playtest; tune freely.
-// Not yet implemented (Scoring thread): repeat-shot rule, body decay, tag variety on a card, safe-zone source.
+// Owned by: Scoring. Formulas and defaults are tuned against the design pillars, still to be checked in a playtest.
+//
+// Order of work for one photo:
+//   1. Five category scores, combined with the weights from WP_Settings into the base total.
+//   2. Anti-exploit and variety rules (plan: "Anti-exploit rules", "Story tags and variety"), each a multiplier:
+//      - body decay: each new series of shots of the same body or wreck by the same photographer is worth less;
+//      - tag variety: each earlier photo on the same roll with the same story tag makes this one worth a little less;
+//      - repeat shots: shots of the same subject a few seconds apart form a series and only the best one keeps its
+//        score; the others are cut to m_fRepeatScoreFactor (an earlier best is cut when a later shot beats it).
+//   The reason for every cut goes into WP_PhotoRecord.m_sScoreNotes so the breakdown explains the number.
+// Not done here: safe zones (WP_Snapshot.m_bInSafeZone is set by Filing / the game mode once they exist).
 
 class WP_PhotoScorer
 {
 	//------------------------------------------------------------------------------------------------
 	//! Fill the score fields, story tag and main subject of record from snapshot.
-	static void Score(notnull WP_Snapshot snapshot, notnull WP_PhotoRecord record)
+	//! \param card Photos already on the same roll (not including record), for the tag variety rule. May be null.
+	static void Score(notnull WP_Snapshot snapshot, notnull WP_PhotoRecord record, array<ref WP_PhotoRecord> card = null)
 	{
-		WP_Settings settings = WP_Settings.Get();
 		WP_SnapshotSubject main = snapshot.GetMainSubject();
 
 		record.m_fSubject = ScoreSubject(main);
@@ -18,28 +27,167 @@ class WP_PhotoScorer
 		record.m_fProximity = ScoreProximity(snapshot, main);
 		record.m_eStoryTag = PickStoryTag(snapshot, main);
 
-		float total = record.m_fSubject * settings.m_fWeightSubject
-			+ record.m_fMoment * settings.m_fWeightMoment
-			+ record.m_fTechnical * settings.m_fWeightTechnical
-			+ record.m_fComposition * settings.m_fWeightComposition
-			+ record.m_fProximity * settings.m_fWeightProximity;
+		float total = WeightedTotal(record);
 
 		// A photo of nothing is not a photo
 		if (!main)
 			total *= 0.2;
 
-		record.m_fTotal = Math.Clamp(total, 0, 100);
+		record.m_fBaseTotal = Math.Clamp(total, 0, 100);
+		record.m_fTotal = record.m_fBaseTotal;
+		record.m_bRepeat = false;
+		record.m_sScoreNotes = string.Empty;
 
 		if (main)
 		{
 			record.m_sMainSubject = DescribeSubject(main);
 			record.m_iMainSubjectPlayerId = main.m_iPlayerId;
 			record.m_vMainSubjectPosition = main.m_Entity.GetOrigin();
+			ApplyRules(snapshot, main, record, card);
 		}
 		else
 		{
 			record.m_sMainSubject = "nothing in particular";
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Weighted mean of the five categories. Weights are normalised, so admin overrides need not add up to 1.
+	static float WeightedTotal(notnull WP_PhotoRecord record)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		float weightSum = settings.m_fWeightSubject + settings.m_fWeightMoment + settings.m_fWeightTechnical
+			+ settings.m_fWeightComposition + settings.m_fWeightProximity;
+		if (weightSum <= 0)
+			return 0;
+
+		float total = record.m_fSubject * settings.m_fWeightSubject
+			+ record.m_fMoment * settings.m_fWeightMoment
+			+ record.m_fTechnical * settings.m_fWeightTechnical
+			+ record.m_fComposition * settings.m_fWeightComposition
+			+ record.m_fProximity * settings.m_fWeightProximity;
+
+		return total / weightSum;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Body decay, tag variety and the repeat-shot rule. record.m_fBaseTotal must be set.
+	protected static void ApplyRules(WP_Snapshot snapshot, WP_SnapshotSubject main, WP_PhotoRecord record, array<ref WP_PhotoRecord> card)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		WP_ScoringMemory memory = WP_ScoringMemory.Get();
+		int photographerId = record.m_iPhotographerId;
+		float now = snapshot.m_fWorldTime;
+
+		WP_ShotSeries series = memory.FindSeries(photographerId, main.m_Entity, main.m_bDead, now);
+
+		// Body decay. Fixed per series, so every frame of one burst at a body gets the same factor and the repeat
+		// rule below compares like with like.
+		float bodyFactor = 1;
+		if (series)
+		{
+			bodyFactor = series.m_fBodyFactor;
+		}
+		else if (main.m_bDead)
+		{
+			int earlier = memory.GetBodySeriesCount(photographerId, main.m_Entity);
+			bodyFactor = PowInt(settings.m_fBodyRepeatFactor, earlier);
+			memory.AddBodySeries(photographerId, main.m_Entity);
+		}
+
+		if (bodyFactor < 1)
+			AddNote(record, string.Format("body already photographed (x%1)", FormatFactor(bodyFactor)));
+
+		// Tag variety on the roll. The current best of this series does not count against its own retakes.
+		WP_PhotoRecord seriesBest;
+		if (series)
+			seriesBest = series.m_Best;
+
+		int sameTag = CountSameTag(card, record.m_eStoryTag, seriesBest);
+		float varietyFactor = Math.Max(PowInt(settings.m_fTagRepeatFactor, sameTag), settings.m_fTagRepeatFloor);
+		if (varietyFactor < 1)
+			AddNote(record, string.Format("%1 earlier %2 on this roll (x%3)", sameTag, record.GetStoryTagName(), FormatFactor(varietyFactor)));
+
+		record.m_fTotal = Math.Clamp(record.m_fBaseTotal * bodyFactor * varietyFactor, 0, 100);
+
+		// Repeat shots: only the best of a series keeps its score.
+		if (!series)
+		{
+			memory.StartSeries(photographerId, main.m_Entity, main.m_bDead, now, bodyFactor, record);
+			return;
+		}
+
+		series.m_fLastTime = now;
+		WP_PhotoRecord best = series.m_Best;
+		if (!best || best.m_bFiled || record.m_fTotal > best.m_fTotal)
+		{
+			if (best && !best.m_bFiled)
+				MarkRepeat(best, string.Format("beaten by #%1 of the same subject", record.m_iPhotoId));
+
+			series.m_Best = record;
+			return;
+		}
+
+		MarkRepeat(record, string.Format("repeat of #%1, only the best shot of a burst counts", best.m_iPhotoId));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void MarkRepeat(WP_PhotoRecord record, string why)
+	{
+		record.m_bRepeat = true;
+		record.m_fTotal = record.m_fTotal * WP_Settings.Get().m_fRepeatScoreFactor;
+		AddNote(record, why);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Photos on the card with this tag that count for variety: not repeats, and good enough to matter.
+	protected static int CountSameTag(array<ref WP_PhotoRecord> card, WP_EStoryTag tag, WP_PhotoRecord ignore)
+	{
+		if (!card || tag == WP_EStoryTag.NONE)
+			return 0;
+
+		float minScore = WP_Settings.Get().m_fTagCountMinScore;
+		int count;
+		foreach (WP_PhotoRecord other : card)
+		{
+			if (!other || other == ignore || other.m_bRepeat)
+				continue;
+
+			if (other.m_eStoryTag == tag && other.m_fBaseTotal >= minScore)
+				count++;
+		}
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddNote(WP_PhotoRecord record, string note)
+	{
+		if (record.m_sScoreNotes.IsEmpty())
+			record.m_sScoreNotes = note;
+		else
+			record.m_sScoreNotes = record.m_sScoreNotes + "; " + note;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! value to the power n, for small whole n (no reliance on Math.Pow).
+	static float PowInt(float value, int n)
+	{
+		float result = 1;
+		for (int i = 0; i < n; i++)
+		{
+			result *= value;
+		}
+
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! 0.343 -> "0.34"
+	protected static string FormatFactor(float factor)
+	{
+		float rounded = Math.Round(factor * 100) / 100;
+		return rounded.ToString();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -75,28 +223,35 @@ class WP_PhotoScorer
 		if (best > 0)
 			return best;
 
-		// No event: a little for a living subject, nothing for a posed friendly
-		if (main && IsPosed(snapshot, main))
+		// No event in frame
+		if (!main || IsPosed(snapshot, main))
 			return 0;
 
-		if (main)
-			return 15;
+		WP_Settings settings = WP_Settings.Get();
 
-		return 0;
+		// A body or wreck after the fact: the subject carries the photo, not the moment
+		if (main.m_bDead)
+			return settings.m_fMomentQuietAftermath;
+
+		// Life going on: more for movement (a soldier running, a vehicle on the move) than for standing about
+		float movement = Math.Clamp(main.m_fSpeed / 4, 0, 1);
+		return settings.m_fMomentQuietMin + (settings.m_fMomentQuietMax - settings.m_fMomentQuietMin) * movement;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static float GetEventWeight(WP_EEventType type)
 	{
+		// Story over gore (pillar 4): a medic at work or a flag going up is worth as much as a kill, and the instant of a
+		// death is worth less than an explosion, so death-farming is never the best plan.
 		switch (type)
 		{
-			case WP_EEventType.DEATH: return 1.0;
 			case WP_EEventType.EXPLOSION: return 1.0;
 			case WP_EEventType.VEHICLE_DESTROYED: return 1.0;
-			case WP_EEventType.HIT: return 0.8;
-			case WP_EEventType.CAPTURE: return 0.8;
-			case WP_EEventType.MEDICAL: return 0.7;
-			case WP_EEventType.SHOT: return 0.6;
+			case WP_EEventType.MEDICAL: return 0.95;
+			case WP_EEventType.CAPTURE: return 0.95;
+			case WP_EEventType.DEATH: return 0.8;
+			case WP_EEventType.SHOT: return 0.75;
+			case WP_EEventType.HIT: return 0.7;
 		}
 
 		return 0.5;
@@ -142,10 +297,19 @@ class WP_PhotoScorer
 		else if (subjectMm > farLimit)
 			focus = Math.Clamp(farLimit / subjectMm, 0, 1);
 
-		// Motion blur: how far the subject moves across the frame while the shutter is open
+		// Motion blur, as a fraction of the frame height smeared while the shutter is open.
+		float vfovRad = Math.Max(req.m_fVerticalFov, 1) * Math.DEG2RAD;
+
+		// Subject blur: the subject crossing the frame
 		float moveAngle = main.m_fSpeed * req.m_fShutterSpeed / Math.Max(main.m_fDistance, 0.5);
-		float blurFraction = moveAngle / (req.m_fVerticalFov * Math.DEG2RAD);
-		float sharpness = Math.Clamp(1 - blurFraction / 0.01, 0, 1);
+		float subjectBlur = moveAngle / vfovRad;
+
+		// Camera blur: the photographer's hands (sway, suppression). m_fCameraShake is in degrees per second.
+		float cameraBlur = Math.Max(req.m_fCameraShake, 0) * Math.DEG2RAD * req.m_fShutterSpeed / vfovRad;
+
+		// Two independent smears add roughly in quadrature
+		float blurFraction = Math.Sqrt(subjectBlur * subjectBlur + cameraBlur * cameraBlur);
+		float sharpness = Math.Clamp(1 - blurFraction / Math.Max(WP_Settings.Get().m_fBlurLimit, 0.0001), 0, 1);
 
 		// Exposure: auto is always right; otherwise compare camera EV to scene EV
 		float exposure = 1;

@@ -248,7 +248,7 @@ class WP_Viewfinder
 	//! Every frame while the camera is raised.
 	protected void Tick()
 	{
-		if (!m_Camera || !m_Camera.m_bFocused || m_Camera.GetMode() != EGadgetMode.IN_HAND)
+		if (!m_Camera || !m_Camera.m_bFocused || !m_Camera.IsHeld())
 		{
 			Hide();
 			return;

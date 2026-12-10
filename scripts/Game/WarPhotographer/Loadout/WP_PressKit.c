@@ -131,9 +131,13 @@ class WP_PressKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Guns, launchers, grenades and magazines. The camera is a gadget, not a weapon, so it is kept.
+	//! Guns, launchers, grenades and magazines. The camera (a sidearm) is kept.
 	static bool IsWeaponItem(notnull IEntity item)
 	{
+		// The camera is built on a pistol, so it has a weapon component; it is not a weapon.
+		if (item.FindComponent(WP_CameraComponent))
+			return false;
+
 		return item.FindComponent(BaseWeaponComponent) != null || item.FindComponent(BaseMagazineComponent) != null;
 	}
 

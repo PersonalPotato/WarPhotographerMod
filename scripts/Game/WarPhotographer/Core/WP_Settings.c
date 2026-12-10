@@ -19,6 +19,9 @@ class WP_Settings
 	float m_fMinShutterInterval = 0.25;
 	//! Reported FOV may differ from the lens FOV by this factor either way before it is rejected.
 	float m_fFovTolerance = 3.0;
+	//! The server never scores a frame tighter than the longest carried lens gives, times this allowance for
+	//! rounding. A narrower reported FOV is widened to that limit.
+	float m_fFovZoomSlack = 1.05;
 
 	// --- Snapshot ---
 	//! Max distance at which subjects are considered, in metres.
@@ -35,12 +38,35 @@ class WP_Settings
 	//! Radius around the photographer that counts as "incoming fire nearby", in metres.
 	float m_fIncomingFireRadius = 15;
 
-	// --- Scoring weights (plan: "Score categories"). Must add up to 1. ---
-	float m_fWeightSubject = 0.25;
+	// --- Scoring weights (plan: "Score categories"), owned by Scoring. Normalised by the scorer, so they need not
+	// add up to 1. Proximity is up from the plan's 15% because it is pillar 1; Subject gives way, since a big clear
+	// subject is the easy part. ---
+	float m_fWeightSubject = 0.20;
 	float m_fWeightMoment = 0.25;
 	float m_fWeightTechnical = 0.20;
 	float m_fWeightComposition = 0.15;
-	float m_fWeightProximity = 0.15;
+	float m_fWeightProximity = 0.20;
+
+	// --- Scoring rules (owned by Scoring) ---
+	//! Motion blur, as a fraction of the frame height, at which Technical sharpness reaches 0.
+	float m_fBlurLimit = 0.01;
+	//! Moment with no event in frame: a living subject standing about, and one moving at 4 m/s or more.
+	float m_fMomentQuietMin = 15;
+	float m_fMomentQuietMax = 35;
+	//! Moment with no event in frame for a body or wreck.
+	float m_fMomentQuietAftermath = 10;
+	//! Shots of the same subject less than this many seconds apart are one burst; only the best one scores.
+	float m_fRepeatWindow = 5.0;
+	//! Score multiplier for the shots of a burst that are not the best.
+	float m_fRepeatScoreFactor = 0.0;
+	//! Each earlier burst of the same body or wreck by the same photographer multiplies the score by this.
+	float m_fBodyRepeatFactor = 0.3;
+	//! Each earlier photo with the same story tag on the same roll multiplies the score by this ...
+	float m_fTagRepeatFactor = 0.9;
+	//! ... down to this floor.
+	float m_fTagRepeatFloor = 0.5;
+	//! Only photos with a base score at least this high count as earlier photos for tag variety.
+	float m_fTagCountMinScore = 30;
 
 	// --- Camera handling (owned by Camera) ---
 	//! Seconds to change lens (plan: "Swapping takes about 3 seconds").
@@ -87,6 +113,11 @@ class WP_Settings
 	int m_iFrontPageSupporting = 4;
 	//! Newspaper name on the front page.
 	string m_sFrontPageMasthead = "THE FRONT LINE DISPATCH";
+	//! Show the front page at round end even when nothing was filed (it then says so).
+	bool m_bFrontPageShowEmpty = true;
+	//! How long a client waits before showing the page it was sent, so it lands on top of the stock end screen,
+	//! in milliseconds.
+	int m_iFrontPageDelayMs = 1500;
 
 	// --- Filing (added by Filing) ---
 	//! Drop rolls with photos on them as pickups when the carrier dies.

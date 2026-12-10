@@ -1,9 +1,11 @@
 // War Photographer: rolling server-side buffer of recent combat events (plan: WP_EventBuffer).
 // Owned by: Snapshot.
 //
-// Hooked so far: deaths (SCR_BaseGameMode.GetOnControllableDestroyed).
-// Still to hook: shots, hits, explosions, vehicle kills, captures, medical actions. Other modules can also push
-// events directly with WP_EventBuffer.Get().Add(...).
+// Hooked: deaths (SCR_BaseGameMode.GetOnControllableDestroyed), shots (the "OnProjectileShot" handler of every
+// controllable spawned after the game starts), hits and explosions (WP_EventHooks.c: character and vehicle damage
+// managers). An explosion is only seen when it damages a character or vehicle, and its position is where it hit.
+// Still to hook: vehicle kills, captures, medical actions. Other modules can also push events directly with
+// WP_EventBuffer.Get().Add(...).
 
 class WP_Event
 {
@@ -46,8 +48,115 @@ class WP_EventBuffer
 			return;
 
 		gameMode.GetOnControllableDestroyed().Insert(buffer.OnControllableDestroyed);
+
 		buffer.m_HookedGameMode = gameMode;
 		WP_Log.Debug("Event buffer hooked to game mode.");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsAuthority()
+	{
+		return !Replication.IsRunning() || Replication.IsServer();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Listen for shots from this character (or vehicle). Called for every controllable the game spawns.
+	void WatchShots(IEntity entity)
+	{
+		if (!entity || !IsAuthority())
+			return;
+
+		EventHandlerManagerComponent handlers = EventHandlerManagerComponent.Cast(entity.FindComponent(EventHandlerManagerComponent));
+		if (handlers)
+			handlers.RegisterScriptHandler("OnProjectileShot", this, OnProjectileShot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnProjectileShot(int playerID, BaseWeaponComponent weapon, IEntity entity)
+	{
+		IEntity shooter;
+		if (weapon && weapon.GetOwner())
+			shooter = weapon.GetOwner().GetRootParent();
+		else if (entity)
+			shooter = entity.GetRootParent();
+
+		if (!shooter)
+			return;
+
+		Add(WP_EEventType.SHOT, shooter.GetOrigin(), shooter, playerID);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a character or vehicle took damage. Bullets and fragments are hits; blast damage is an explosion.
+	//! One impact can damage several hit zones, so repeats close in time and place are merged.
+	void OnDamageTaken(IEntity victim, notnull BaseDamageContext context)
+	{
+		if (!victim || context.damageValue <= 0 || !IsAuthority())
+			return;
+
+		WP_EEventType type;
+		switch (context.damageType)
+		{
+			case EDamageType.EXPLOSIVE:
+			case EDamageType.INCENDIARY:
+				type = WP_EEventType.EXPLOSION;
+				break;
+			case EDamageType.KINETIC:
+			case EDamageType.FRAGMENTATION:
+			case EDamageType.PROCESSED_FRAGMENTATION:
+			case EDamageType.MELEE:
+				type = WP_EEventType.HIT;
+				break;
+			default:
+				return;
+		}
+
+		vector position = context.hitPosition;
+		if (position == vector.Zero)
+			position = victim.GetOrigin();
+
+		if (IsRepeat(type, position, victim))
+			return;
+
+		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(victim);
+		Add(type, position, victim, playerId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsRepeat(WP_EEventType type, vector position, IEntity subject)
+	{
+		float now = GetGame().GetWorld().GetWorldTime();
+		for (int i = m_aEvents.Count() - 1; i >= 0; i--)
+		{
+			WP_Event evt = m_aEvents[i];
+			if (now - evt.m_fTime > 150)
+				return false;
+
+			if (evt.m_eType != type)
+				continue;
+
+			if (type == WP_EEventType.HIT && evt.m_SubjectId == subject.GetID())
+				return true;
+
+			if (type == WP_EEventType.EXPLOSION && vector.DistanceSq(evt.m_vPosition, position) < 25)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Events of one type since sinceTime (world time, ms). For tests and debugging.
+	int CountEvents(WP_EEventType type, float sinceTime)
+	{
+		int count;
+		foreach (WP_Event evt : m_aEvents)
+		{
+			if (evt.m_eType == type && evt.m_fTime >= sinceTime)
+				count++;
+		}
+
+		return count;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -74,7 +183,8 @@ class WP_EventBuffer
 		evt.m_iSubjectPlayerId = subjectPlayerId;
 		m_aEvents.Insert(evt);
 
-		WP_Log.Debug(string.Format("Event %1 at %2", typename.EnumToString(WP_EEventType, type), position));
+		if (type != WP_EEventType.SHOT)
+			WP_Log.Debug(string.Format("Event %1 at %2", typename.EnumToString(WP_EEventType, type), position));
 	}
 
 	//------------------------------------------------------------------------------------------------

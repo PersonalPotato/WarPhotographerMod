@@ -40,6 +40,9 @@ class WP_PhotoStore
 	//! Server: listen for deaths so photographers drop their exposed rolls. Safe to call repeatedly.
 	void EnsureHooked()
 	{
+		// The front page goes out from the server at round end; make sure it is listening wherever film exists.
+		WP_FrontPageDesk.EnsureHooked();
+
 		SCR_BaseGameMode gameMode = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
 		if (!gameMode || gameMode == m_HookedGameMode)
 			return;
