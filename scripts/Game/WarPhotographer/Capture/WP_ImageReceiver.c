@@ -57,7 +57,7 @@ class WP_ImageReceiver
 	void HandlePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
 	{
 		WP_Settings settings = WP_Settings.Get();
-		if (WP_PhotoThumbnail.HasImage(photoId))
+		if (WP_PhotoThumbnail.HasImage(photoId) && !WP_ImagePusher.PushToSelf())
 			return; // this machine shows it already (its own shot, or a resend)
 
 		if (partCount <= 0 || totalInts <= 0 || totalInts * 4 > settings.m_iMaxImageBytes)

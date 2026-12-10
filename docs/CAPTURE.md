@@ -100,6 +100,11 @@ ids in page order.
 4. A player who connects while the page is up gets the page (`WP_FrontPageDesk.SendPageTo`) on the next tick and then
    the images.
 
+Testing on one machine (diag builds): `-wpPushToSelf` pushes every photo to its own photographer too, and the
+receiver replaces the local image with the pushed copy (log: `Image push: photo #N to player M done`, then
+`Image receiver: photo #N in`). On a listen host the part goes to the receiver by a direct call, not an RPC, so this
+checks the pusher, budget and receiver but not the network.
+
 Not covered yet: a player who leaves and rejoins during the page doesn't get the images again; a supporting-photo
 size smaller than the upload (`m_iWireSupportingWidth` in the plan) would need the server to re-encode, so every page
 photo goes at the uploaded 720x480.

@@ -144,8 +144,8 @@ class WP_ImagePusher
 
 				m_sQueued.Insert(key);
 
-				// The photographer's own machine has it already
-				if (store.GetUploaderId(photoId) == playerId)
+				// The photographer's own machine has it already (unless testing the push on one machine)
+				if (store.GetUploaderId(photoId) == playerId && !PushToSelf())
 					continue;
 
 				WP_PushTransfer transfer = new WP_PushTransfer();
@@ -239,6 +239,18 @@ class WP_ImagePusher
 				}
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Diag builds, -wpPushToSelf: push every photo to its own photographer too, and have the receiver replace the
+	//! local image with the pushed copy, so the push and receive path can be tested on a single machine.
+	static bool PushToSelf()
+	{
+	#ifdef ENABLE_DIAG
+		return System.IsCLIParam("wpPushToSelf");
+	#else
+		return false;
+	#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
