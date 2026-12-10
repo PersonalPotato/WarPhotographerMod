@@ -502,7 +502,8 @@ class WP_SelfTest
 	protected float m_fLookDofScale;
 	protected int m_iLookPriorityDof;
 	protected IEntity m_NearSubject;
-	protected float m_fNearSubjectDistance;
+	protected static const float NEAR_SUBJECT_DISTANCE = 3;
+	protected static const float NEAR_SUBJECT_CHEST = 1.3;
 
 	//------------------------------------------------------------------------------------------------
 	//! Put the look tunables back as they were before the look shots, and re-attach the passes if a slot moved.
@@ -534,8 +535,8 @@ class WP_SelfTest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Stand a soldier about 3 m in front of the view, facing it, where the centre of the frame crosses his body
-	//! (the test can't turn the photographer's head, so the soldier goes where the view already points).
+	//! Stand a soldier 3 m in front of the photographer, facing him, and keep the photographer's aim on the
+	//! soldier's chest for the aperture shots (the start view pitches up, which put the soldier below the frame).
 	protected void SpawnNearSubject()
 	{
 		if (m_NearSubject)
@@ -547,27 +548,57 @@ class WP_SelfTest
 
 		vector mat[4];
 		view.GetWorldCameraTransform(mat);
-		vector forward = mat[2];
-		float flatLength = Math.Max(Vector(forward[0], 0, forward[2]).Length(), 0.01);
+		vector flat = Vector(mat[2][0], 0, mat[2][2]).Normalized();
+		vector spot = mat[3] + flat * NEAR_SUBJECT_DISTANCE;
+		m_NearSubject = Spawn(NEAR_SUBJECT_PREFAB, Ground(spot[0], spot[2]), flat.ToYaw() + 180);
+		Check(m_NearSubject != null, string.Format("photo look: spawn a soldier %1 m ahead for the depth-of-field shots", NEAR_SUBJECT_DISTANCE));
+		if (!m_NearSubject)
+			return;
 
-		// Nearest distance from 3 m out (up to 8 m) where the view's centre line is at body height (0.6-1.7 m above ground)
-		m_fNearSubjectDistance = 3;
-		vector spot = mat[3] + forward * (3 / flatLength);
-		for (float d = 3; d <= 8; d += 0.5)
+		GetGame().GetCallqueue().CallLater(AimAtNearSubject, 0, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every frame while the near subject stands: point the photographer's aim at its chest (like
+	//! CharacterCinematicTrack does), since player input would otherwise keep the start pitch.
+	protected void AimAtNearSubject()
+	{
+		CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+		CharacterControllerComponent controller = GetController();
+		if (!m_NearSubject || !view || !controller)
 		{
-			vector p = mat[3] + forward * (d / flatLength);
-			float height = p[1] - GetGame().GetWorld().GetSurfaceY(p[0], p[2]);
-			if (height >= 0.6 && height <= 1.7)
-			{
-				m_fNearSubjectDistance = d;
-				spot = p;
-				break;
-			}
+			GetGame().GetCallqueue().Remove(AimAtNearSubject);
+			return;
 		}
 
-		float yaw = Vector(forward[0], 0, forward[2]).ToYaw() + 180;
-		m_NearSubject = Spawn(NEAR_SUBJECT_PREFAB, Ground(spot[0], spot[2]), yaw);
-		Check(m_NearSubject != null, string.Format("photo look: spawn a soldier %1 m ahead for the depth-of-field shots", m_fNearSubjectDistance));
+		vector mat[4];
+		view.GetWorldCameraTransform(mat);
+		vector chest = m_NearSubject.GetOrigin() + Vector(0, NEAR_SUBJECT_CHEST, 0);
+		vector aim[4];
+		Math3D.DirectionAndUpMatrix(vector.Direction(mat[3], chest).Normalized(), "0 1 0", aim);
+		vector rot[3];
+		rot[0] = aim[0];
+		rot[1] = aim[1];
+		rot[2] = aim[2];
+		vector angles = Math3D.MatrixToAngles(rot);
+		controller.GetInputContext().SetAimingAngles(Vector(angles[0] * Math.DEG2RAD, angles[1] * Math.DEG2RAD, 0));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! View pitch in degrees (+ = up), for the log.
+	protected float GetViewPitch()
+	{
+		CameraBase view = GetGame().GetCameraManager().CurrentCamera();
+		if (!view)
+			return 0;
+
+		vector mat[4];
+		view.GetWorldCameraTransform(mat);
+		vector rot[3];
+		rot[0] = mat[0];
+		rot[1] = mat[1];
+		rot[2] = mat[2];
+		return Math3D.MatrixToAngles(rot)[1];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -582,6 +613,7 @@ class WP_SelfTest
 			if (camera)
 				camera.GetExposureState().SetFromValues(WP_EExposureMode.AUTO, 5.6, 0.004, 400);
 
+			GetGame().GetCallqueue().Remove(AimAtNearSubject);
 			if (m_NearSubject)
 				SCR_EntityHelper.DeleteEntityAndChildren(m_NearSubject);
 
@@ -655,7 +687,11 @@ class WP_SelfTest
 		if (index == 3 && m_NearSubject)
 		{
 			float focus = WP_PhotoLookDriver.GetFocusDistance();
-			Check(focus > 0 && focus < m_fNearSubjectDistance + 2, string.Format("photo look: autofocus locks on the soldier at %1 m (focus %2 m)", m_fNearSubjectDistance, focus));
+			vector viewMat[4];
+			GetGame().GetWorld().GetCurrentCamera(viewMat);
+			float toSubject = vector.Distance(viewMat[3], m_NearSubject.GetOrigin() + Vector(0, NEAR_SUBJECT_CHEST, 0));
+			Print(string.Format("[WarPhotographer] SELFTEST photo look: view pitch %1 deg, soldier %2 m away, focus %3 m", GetViewPitch().ToString(-1, 1), toSubject.ToString(-1, 1), focus.ToString(-1, 1)), LogLevel.NORMAL);
+			Check(focus > 0 && focus < toSubject + 1.5 && WP_PhotoLookDriver.IsFocusLocked(), string.Format("photo look: autofocus locks on the soldier %1 m away (focus %2 m)", toSubject.ToString(-1, 1), focus.ToString(-1, 1)));
 		}
 		Step4c2b_LookShot(index + 1);
 	}
