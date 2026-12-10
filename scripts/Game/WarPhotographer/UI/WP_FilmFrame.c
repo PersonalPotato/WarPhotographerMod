@@ -45,12 +45,10 @@ class WP_FilmFrame
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Width / height of the frame: 1.5 landscape (36 x 24 mm film), 2/3 portrait.
+	//! Width / height of the frame: 1.5 landscape (36 x 24 mm film), 2/3 portrait. Camera owns the number
+	//! (WP_LensData.GetFrameAspect, PR 29); this only forwards it so UI and Capture have one place to ask.
 	static float GetAspect(bool portrait)
 	{
-		if (portrait)
-			return 1 / WP_LensData.FRAME_ASPECT;
-
-		return WP_LensData.FRAME_ASPECT;
+		return WP_LensData.GetFrameAspect(portrait);
 	}
 }
