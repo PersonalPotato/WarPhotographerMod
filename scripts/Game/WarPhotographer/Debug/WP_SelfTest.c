@@ -260,6 +260,7 @@ class WP_SelfTest
 	//! the camera, so screenshots show the hold from outside. Only with -wpSelfTestPose.
 	protected ref array<IEntity> m_aPoseModels = {};
 	protected IEntity m_BinocModel;
+	protected ref array<IEntity> m_aVestModels = {};
 	protected IEntity m_Binoculars;
 
 	protected void Step4a_PoseModels()
@@ -273,9 +274,28 @@ class WP_SelfTest
 		vector pos = m_Photographer.GetOrigin();
 		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.8, pos[2] + 2.6), 180));
 		m_aPoseModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.9, pos[2] + 2.6), 90));
+		// Vest models: one facing the photographer, one facing away, close up, to check the press vest front and back
+		m_aVestModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] - 0.45, pos[2] + 1.6), 180));
+		m_aVestModels.Insert(Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 0.45, pos[2] + 1.6), 0));
+		m_aVestModels.Insert(Spawn(WP_PressKit.VEST_PREFAB, Ground(pos[0], pos[2] + 1.0), 0));
+
 		// Third model: vanilla binoculars, to compare the binocular raise with the sidearm hold
 		m_BinocModel = Spawn("{433317C095054D6A}Prefabs/Characters/WarPhotographer/WP_Character_Press_US.et", Ground(pos[0] + 2.4, pos[2] + 3.2), 90);
-		GetGame().GetCallqueue().CallLater(Step4a1_PoseDraw, 3000);
+		GetGame().GetCallqueue().CallLater(Step4a0_VestShot, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Step4a0_VestShot()
+	{
+		Print("[WarPhotographer] SELFTEST screenshot vest " + System.MakeScreenshot("$profile:WarPhotographer/pose_vest.bmp"), LogLevel.NORMAL);
+		foreach (IEntity vestModel : m_aVestModels)
+		{
+			if (vestModel)
+				SCR_EntityHelper.DeleteEntityAndChildren(vestModel);
+		}
+
+		m_aVestModels.Clear();
+		Step4a1_PoseDraw();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -329,6 +349,12 @@ class WP_SelfTest
 
 			if (m_BinocModel)
 				SCR_EntityHelper.DeleteEntityAndChildren(m_BinocModel);
+
+			foreach (IEntity vestModel : m_aVestModels)
+			{
+				if (vestModel)
+					SCR_EntityHelper.DeleteEntityAndChildren(vestModel);
+			}
 
 			Step4b_RaiseCamera();
 			return;
