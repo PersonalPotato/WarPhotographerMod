@@ -17,6 +17,7 @@ class WP_FrontPageEntry
 	float m_fTotal;
 	string m_sGrid;			//!< six-figure grid reference, e.g. "047 063"
 	float m_fTimeOfDay;		//!< 0-24, or -1 if unknown
+	string m_sCaption;		//!< the player's caption, or the automatic one (WP_PhotoRecord.GetCaptionText)
 
 	//------------------------------------------------------------------------------------------------
 	static WP_FrontPageEntry FromRecord(notnull WP_PhotoRecord record)
@@ -28,6 +29,7 @@ class WP_FrontPageEntry
 		entry.m_eStoryTag = record.m_eStoryTag;
 		entry.m_fTotal = record.m_fTotal;
 		entry.m_fTimeOfDay = record.m_fTimeOfDay;
+		entry.m_sCaption = record.GetCaptionText();
 
 		// Locate the story where the subject was; fall back to where the photographer stood.
 		vector where = record.m_vMainSubjectPosition;
@@ -42,11 +44,13 @@ class WP_FrontPageEntry
 	//! Caption line under a photo: what, where, when, who.
 	string GetCaption()
 	{
-		string subject = m_sSubject;
-		if (subject.IsEmpty())
-			subject = "Untitled";
+		string caption = m_sCaption;
+		if (caption.IsEmpty())
+			caption = m_sSubject;
 
-		string caption = subject;
+		if (caption.IsEmpty())
+			caption = "Untitled";
+
 		if (!m_sGrid.IsEmpty())
 			caption += string.Format(", grid %1", m_sGrid);
 
@@ -101,7 +105,7 @@ class WP_FrontPageEntry
 
 class WP_FrontPage
 {
-	protected static const string WIRE_VERSION = "WPFP1";
+	protected static const string WIRE_VERSION = "WPFP2";	//!< WPFP2 added the caption; WPFP1 is still read
 	protected static const string FIELD_SEP = "|";
 	protected static const string ENTRY_SEP = "\n";
 
@@ -229,6 +233,7 @@ class WP_FrontPage
 			fields.Insert(entry.m_fTotal.ToString());
 			fields.Insert(Clean(entry.m_sGrid));
 			fields.Insert(entry.m_fTimeOfDay.ToString());
+			fields.Insert(Clean(entry.m_sCaption));
 
 			wire += ENTRY_SEP;
 			wire += string.Join(FIELD_SEP, fields, false);
@@ -249,7 +254,7 @@ class WP_FrontPage
 
 		array<string> header = {};
 		lines[0].Split(FIELD_SEP, header, false);
-		if (header.Count() < 2 || header[0] != WIRE_VERSION)
+		if (header.Count() < 2 || (header[0] != WIRE_VERSION && header[0] != "WPFP1"))
 		{
 			WP_Log.Warning("Front page: unknown wire format, ignoring.");
 			return page;
@@ -273,6 +278,8 @@ class WP_FrontPage
 			entry.m_fTotal = fields[4].ToFloat();
 			entry.m_sGrid = fields[5];
 			entry.m_fTimeOfDay = fields[6].ToFloat(-1);
+			if (fields.Count() >= 8)
+				entry.m_sCaption = fields[7];
 
 			if (!page.m_Lead)
 				page.m_Lead = entry;

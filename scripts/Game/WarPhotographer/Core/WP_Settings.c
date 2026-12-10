@@ -196,6 +196,11 @@ class WP_Settings
 	bool m_bAllowRepeatSelects = false;
 	//! Frames per RPC when the server sends a contact sheet, to keep each message small.
 	int m_iContactSheetFramesPerPart = 8;
+	//! Players may write their own captions on the contact sheet. They show on everyone's front page, so a server
+	//! that doesn't want free text can turn this off; photos then use the automatic caption.
+	bool m_bPlayerCaptions = true;
+	//! Longest caption a player may write, in characters.
+	int m_iMaxCaptionLength = 100;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

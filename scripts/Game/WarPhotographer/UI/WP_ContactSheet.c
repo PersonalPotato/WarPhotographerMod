@@ -7,7 +7,7 @@
 // message. The client puts the parts back together and opens WP_ContactSheetUI.
 //
 // Wire format, version WPCS1. Fields are separated by "|", lines by "\n".
-//   header line: WPCS1|maxSelects|selectsUsed|showScores|frameCount|ownerName
+//   header line: WPCS1|maxSelects|selectsUsed|showScores|frameCount|ownerName|playerCaptions|maxCaptionLength
 //   frame line:  see WP_ContactFrame.ToWire
 // Part 0 starts with the header line; every part carries whole frame lines.
 
@@ -39,7 +39,12 @@ class WP_ContactFrame
 	//! Filed in the filing that opened this sheet.
 	bool m_bNew;
 
-	protected static const int FIELD_COUNT = 19;
+	//! The player's own caption, empty if they haven't written one.
+	string m_sCaption;
+	//! Written from what was in frame (WP_CaptionWriter); used when m_sCaption is empty.
+	string m_sAutoCaption;
+
+	protected static const int FIELD_COUNT = 21;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_ContactFrame FromRecord(notnull WP_PhotoRecord record, bool isNew, bool withScores)
@@ -73,18 +78,32 @@ class WP_ContactFrame
 		frame.m_fTimeOfDay = record.m_fTimeOfDay;
 		frame.m_iSelectedById = record.m_iSelectedById;
 		frame.m_bNew = isNew;
+		frame.m_sCaption = record.m_sCaption;
+		frame.m_sAutoCaption = record.m_sAutoCaption;
 		return frame;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The caption the front page would print under this photo.
+	//! The player's caption if they wrote one, otherwise the automatic one (or the bare subject for old records).
+	string GetCaptionText()
+	{
+		if (!m_sCaption.IsEmpty())
+			return m_sCaption;
+
+		if (!m_sAutoCaption.IsEmpty())
+			return m_sAutoCaption;
+
+		if (!m_sSubject.IsEmpty())
+			return m_sSubject;
+
+		return "Untitled";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The full line the front page would print under this photo: caption, place, time, photographer.
 	string GetCaption()
 	{
-		string subject = m_sSubject;
-		if (subject.IsEmpty())
-			subject = "Untitled";
-
-		string caption = subject;
+		string caption = GetCaptionText();
 		if (!m_sGrid.IsEmpty())
 			caption += string.Format(", grid %1", m_sGrid);
 
@@ -127,6 +146,8 @@ class WP_ContactFrame
 		fields.Insert(m_fTimeOfDay.ToString());
 		fields.Insert(m_iSelectedById.ToString());
 		fields.Insert(WP_ContactSheet.BoolToWire(m_bNew));
+		fields.Insert(WP_ContactSheet.Clean(m_sCaption));
+		fields.Insert(WP_ContactSheet.Clean(m_sAutoCaption));
 		return string.Join(WP_ContactSheet.FIELD_SEP, fields, false);
 	}
 
@@ -161,6 +182,8 @@ class WP_ContactFrame
 		frame.m_fTimeOfDay = fields[16].ToFloat(-1);
 		frame.m_iSelectedById = fields[17].ToInt();
 		frame.m_bNew = fields[18] == "1";
+		frame.m_sCaption = fields[19];
+		frame.m_sAutoCaption = fields[20];
 		return frame;
 	}
 }
@@ -175,6 +198,8 @@ class WP_ContactSheet
 	int m_iMaxSelects;
 	int m_iSelectsUsed;				//!< selects the owner has made this round (all of them are on this sheet)
 	bool m_bShowScores = true;
+	bool m_bPlayerCaptions = true;	//!< the server lets players write their own captions
+	int m_iMaxCaptionLength = 100;
 	ref array<ref WP_ContactFrame> m_aFrames = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -212,7 +237,7 @@ class WP_ContactSheet
 
 		int frameCount = m_aFrames.Count();
 		array<string> header = {WIRE_VERSION, m_iMaxSelects.ToString(), m_iSelectsUsed.ToString(), BoolToWire(m_bShowScores),
-			frameCount.ToString(), Clean(m_sOwnerName)};
+			frameCount.ToString(), Clean(m_sOwnerName), BoolToWire(m_bPlayerCaptions), m_iMaxCaptionLength.ToString()};
 		string part = string.Join(FIELD_SEP, header, false);
 		int inPart;
 
@@ -284,6 +309,12 @@ class WP_ContactSheet
 		sheet.m_iSelectsUsed = header[2].ToInt();
 		sheet.m_bShowScores = header[3] == "1";
 		sheet.m_sOwnerName = header[5];
+		if (header.Count() >= 8)
+		{
+			sheet.m_bPlayerCaptions = header[6] == "1";
+			sheet.m_iMaxCaptionLength = header[7].ToInt();
+		}
+
 		return sheet;
 	}
 

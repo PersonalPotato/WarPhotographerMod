@@ -207,6 +207,47 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: write a caption for photoId (empty goes back to the automatic one). The server decides
+	//! (WP_PictureDesk.HandleCaption).
+	void WP_SendCaption(int photoId, string text)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_PictureDesk.Get().HandleCaption(GetPlayerId(), photoId, text);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_Caption, photoId, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_Caption(int photoId, string text)
+	{
+		WP_PictureDesk.Get().HandleCaption(GetPlayerId(), photoId, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the outcome of a caption. caption is the player's caption now stored (empty = automatic).
+	void WP_SendCaptionResult(int photoId, string caption, int result)
+	{
+		if (this == GetGame().GetPlayerController())
+		{
+			WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+			return;
+		}
+
+		Rpc(RpcDo_WP_CaptionResult, photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_WP_CaptionResult(int photoId, string caption, int result)
+	{
+		WP_ContactSheetUI.OnCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool WP_IsAuthority()
 	{
 		return !Replication.IsRunning() || Replication.IsServer();

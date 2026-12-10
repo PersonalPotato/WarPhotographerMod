@@ -12,6 +12,10 @@
 //   - repeat frames (the spare shots of a burst) can't be picked unless m_bAllowRepeatSelects is on
 //   - no more than m_iMaxSelects selects per player
 // The select is stored on the gallery record (WP_PhotoRecord.m_iSelectedById), so it is in the gallery JSON too.
+//
+// Captions: every photo gets an automatic caption at the shutter (Scoring's WP_CaptionWriter). On the contact sheet a
+// player may write their own instead (same sheet and press point rules, m_bPlayerCaptions, at most
+// m_iMaxCaptionLength characters). An empty caption goes back to the automatic one.
 
 enum WP_ESelectResult
 {
@@ -21,7 +25,8 @@ enum WP_ESelectResult
 	NOT_AT_PRESS_POINT,
 	LIMIT_REACHED,
 	TAKEN,				//!< already picked by someone else
-	REPEAT				//!< a spare frame of a burst
+	REPEAT,				//!< a spare frame of a burst
+	CAPTIONS_OFF		//!< this server doesn't take player captions
 }
 
 class WP_PictureDesk
@@ -129,6 +134,8 @@ class WP_PictureDesk
 		sheet.m_iMaxSelects = settings.m_iMaxSelects;
 		sheet.m_iSelectsUsed = CountSelects(playerId);
 		sheet.m_bShowScores = settings.m_bContactSheetShowScores;
+		sheet.m_bPlayerCaptions = settings.m_bPlayerCaptions;
+		sheet.m_iMaxCaptionLength = settings.m_iMaxCaptionLength;
 
 		array<WP_PhotoRecord> records = {};
 		GetSheetRecords(playerId, records);
@@ -245,6 +252,85 @@ class WP_PictureDesk
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server: playerId writes a caption for photoId (empty text goes back to the automatic caption). playerId comes
+	//! from the RPC sender. Answers the player with the caption the photo now prints.
+	void HandleCaption(int playerId, int photoId, string text)
+	{
+		if (!IsAuthority())
+			return;
+
+		IEntity character = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+		WP_ESelectResult result = ApplyCaption(playerId, photoId, text, character);
+
+		string caption;
+		WP_PhotoRecord record = FindFiled(photoId);
+		if (record)
+			caption = record.m_sCaption;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (controller)
+			controller.WP_SendCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The caption rules, without any messaging.
+	WP_ESelectResult ApplyCaption(int playerId, int photoId, string text, IEntity character)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (!settings.m_bPlayerCaptions)
+			return WP_ESelectResult.CAPTIONS_OFF;
+
+		WP_PhotoRecord record = FindFiled(photoId);
+		if (!record)
+			return WP_ESelectResult.NOT_FOUND;
+
+		if (!IsOnSheet(record, playerId))
+			return WP_ESelectResult.NOT_YOURS;
+
+		if (settings.m_fContactSheetRange > 0)
+		{
+			if (!character || !WP_PressPointComponent.FindNear(character.GetOrigin(), settings.m_fContactSheetRange))
+				return WP_ESelectResult.NOT_AT_PRESS_POINT;
+		}
+
+		string caption = CleanCaption(text, settings.m_iMaxCaptionLength);
+		if (caption == record.m_sCaption)
+			return WP_ESelectResult.OK;
+
+		record.m_sCaption = caption;
+		WP_Log.Info(string.Format("Picture desk: %1 captioned photo #%2: \"%3\"", GetGame().GetPlayerManager().GetPlayerName(playerId), photoId, record.GetCaptionText()));
+		QueueSave();
+		return WP_ESelectResult.OK;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One line of plain text: no line breaks or wire separators, no trailing full stop (the caption line adds
+	//! its own), at most maxLength characters.
+	static string CleanCaption(string text, int maxLength)
+	{
+		string cleaned = text;
+		cleaned.Replace("\r", " ");
+		cleaned.Replace("\n", " ");
+		cleaned.Replace("\t", " ");
+		cleaned.Replace("|", "/");
+		cleaned = cleaned.Trim();
+
+		while (cleaned.EndsWith("."))
+		{
+			cleaned = cleaned.Substring(0, cleaned.Length() - 1);
+			cleaned = cleaned.Trim();
+		}
+
+		if (maxLength > 0 && cleaned.Length() > maxLength)
+		{
+			cleaned = cleaned.Substring(0, maxLength);
+			cleaned = cleaned.Trim();
+		}
+
+		return cleaned;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Changed(WP_PhotoRecord record, int playerId, bool selected)
 	{
 		string verb = "dropped";
@@ -253,7 +339,13 @@ class WP_PictureDesk
 
 		WP_Log.Info(string.Format("Picture desk: %1 %2 photo #%3 (%4 selects now)", GetGame().GetPlayerManager().GetPlayerName(playerId), verb, record.m_iPhotoId, CountSelects(playerId)));
 
-		// Players flick through picks; write the gallery once things settle.
+		QueueSave();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Players flick through picks; write the gallery once things settle.
+	protected void QueueSave()
+	{
 		ScriptCallQueue queue = GetGame().GetCallqueue();
 		queue.Remove(SaveGallery);
 		queue.CallLater(SaveGallery, SAVE_DELAY_MS);
@@ -304,6 +396,7 @@ class WP_PictureDesk
 			case WP_ESelectResult.LIMIT_REACHED: return string.Format("The desk takes %1 selects. Drop one first.", maxSelects);
 			case WP_ESelectResult.TAKEN: return "Someone else already picked that frame.";
 			case WP_ESelectResult.REPEAT: return "That's a repeat frame of a burst. Pick the best frame of it instead.";
+			case WP_ESelectResult.CAPTIONS_OFF: return "This server uses the automatic captions only.";
 		}
 
 		return "The desk refused that.";

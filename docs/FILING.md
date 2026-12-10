@@ -42,6 +42,13 @@ point reopens it to look again or swap picks, until the round ends.
   is open; it closes on death and when the front page appears.
 - Front page: `WP_FrontPageDesk` composes from `WP_PictureDesk.GetFrontPageCandidates`: the selects, or every filed
   photo if nobody picked anything all round (so a round is never blank).
+- Captions: every photo gets an automatic caption at the shutter (`WP_CaptionWriter`, Scoring), built from what was in
+  frame: side, role or vehicle type, how many, what was happening (firing, under fire, a blast, medics at work, a
+  comrade falling, a wreck, a look into the lens) and the light (dawn, dusk, night). On the contact sheet the player
+  can write their own (MenuRefresh, then type; leaving write mode keeps it). The server checks it like a pick, makes
+  it one line of at most `m_iMaxCaptionLength` (100) characters, and stores it in `m_sCaption`. An empty caption goes
+  back to the automatic one. The front page prints `WP_PhotoRecord.GetCaptionText()` plus grid, time and
+  photographer. `m_bPlayerCaptions` turns player captions off for servers that don't want free text on the page.
 - Thumbnails: every picture is drawn by `WP_PhotoThumbnail.Create`. Until capture exists it is a placeholder with the
   subject written in it; a capture module only has to call `WP_PhotoThumbnail.Register(photoId, path)` and both the
   contact sheet and the front page show the image.
@@ -66,7 +73,8 @@ point reopens it to look again or swap picks, until the round ends.
 - `m_sGalleryFolder` (default `$profile:WarPhotographer`)
 - `m_iMaxSelects` (5), `m_bFrontPageSelectsOnly` (true), `m_bOpenContactSheetOnFiling` (true),
   `m_bContactSheetShowScores` (true; off makes picking a judgement call), `m_fContactSheetRange` (8 m),
-  `m_bAllowRepeatSelects` (false), `m_iContactSheetFramesPerPart` (8)
+  `m_bAllowRepeatSelects` (false), `m_iContactSheetFramesPerPart` (8), `m_bPlayerCaptions` (true),
+  `m_iMaxCaptionLength` (100)
 
 ## Not done yet
 

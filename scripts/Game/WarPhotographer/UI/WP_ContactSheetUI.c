@@ -12,6 +12,9 @@
 //   MenuLeft / MenuRight / MenuUp / MenuDown   move between frames
 //   MenuTabLeft / MenuTabRight                 previous / next page
 //   MenuSelect                                 pick the frame as a select, or drop it
+//   MenuRefresh                                write a caption for the frame (keyboard; console virtual keyboard
+//                                              via EditBoxWidget.ActivateWriteMode). Leaving write mode keeps it;
+//                                              an empty caption goes back to the automatic one.
 //   MenuBack                                   done
 //
 // Picks are server-authoritative: the screen asks the server (SCR_PlayerController.WP_SendSelect) and only marks a
@@ -71,6 +74,14 @@ class WP_ContactSheetUI
 
 	protected bool m_bListening;
 	protected IEntity m_LockedCharacter;
+
+	// Writing a caption
+	protected EditBoxWidget m_wEditBox;		//!< nearly invisible; takes the typing, m_wCaptionText shows it
+	protected TextWidget m_wCaptionText;
+	protected int m_iEditingPhotoId = -1;
+	protected bool m_bEditSeenWriteMode;
+	protected int m_iEditTicks;
+	protected int m_iPendingCaptionPhotoId = -1;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_ContactSheetUI Get()
@@ -152,6 +163,16 @@ class WP_ContactSheetUI
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: the server's answer to a caption. caption is the player's caption now stored (empty = automatic).
+	static void OnCaptionResult(int photoId, string caption, int result)
+	{
+		if (!s_Instance || !s_Instance.m_Sheet)
+			return;
+
+		s_Instance.ApplyCaptionResult(photoId, caption, result);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Open a sheet. lockControls false leaves the character's controls alone (self-test screenshots).
 	void Show(notnull WP_ContactSheet sheet, bool lockControls = true)
 	{
@@ -163,6 +184,7 @@ class WP_ContactSheetUI
 
 		m_Sheet = sheet;
 		m_iPendingPhotoId = -1;
+		m_iPendingCaptionPhotoId = -1;
 		m_sMessage = string.Empty;
 
 		PlayerController local = GetGame().GetPlayerController();
@@ -195,6 +217,7 @@ class WP_ContactSheetUI
 		StopListening();
 		LockControls(false);
 		GetGame().GetCallqueue().Remove(ClearMessage);
+		EndEditBox();
 
 		bool wasOpen = m_wRoot != null;
 		if (m_wRoot)
@@ -207,6 +230,7 @@ class WP_ContactSheetUI
 		m_wPage = null;
 		m_wHint = null;
 		m_wMessage = null;
+		m_wCaptionText = null;
 
 		if (wasOpen && notify && m_Sheet)
 		{
@@ -460,7 +484,7 @@ class WP_ContactSheetUI
 
 		// The picture
 		float picH = w / WP_LensData.FRAME_ASPECT;
-		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.m_sSubject, 0, y, w, picH, 26 * s);
+		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.GetCaptionText(), 0, y, w, picH, 26 * s);
 		if (photo)
 		{
 			TextWidget tag = WP_UIHelper.CreateText(photo, frame.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, 20 * s, COLOR_TEXT);
@@ -479,9 +503,30 @@ class WP_ContactSheetUI
 
 		y += picH + 12 * s;
 
-		// Caption as the front page would print it
-		TextWidget caption = WP_UIHelper.CreateText(m_wDetail, frame.GetCaption(), WP_UIHelper.FONT_BODY, 19 * s, COLOR_TEXT, true);
-		WP_UIHelper.Place(caption, 0, y, w, 50 * s);
+		// Caption: whose it is, then the line as the front page would print it (or what is being typed)
+		string captionLabel = "CAPTION (AUTOMATIC, FROM WHAT WAS IN FRAME)";
+		if (!frame.m_sCaption.IsEmpty())
+			captionLabel = "CAPTION (YOURS)";
+
+		if (frame.m_iPhotoId == m_iEditingPhotoId)
+			captionLabel = string.Format("WRITING A CAPTION (UP TO %1 CHARACTERS). ENTER TO KEEP, EMPTY FOR AUTOMATIC", m_Sheet.m_iMaxCaptionLength);
+		else if (frame.m_iPhotoId == m_iPendingCaptionPhotoId)
+			captionLabel = "SENDING CAPTION...";
+
+		TextWidget captionHead = WP_UIHelper.CreateText(m_wDetail, captionLabel, WP_UIHelper.FONT_CONDENSED, 15 * s, COLOR_EDGE);
+		WP_UIHelper.Place(captionHead, 0, y, w, 20 * s);
+		y += 22 * s;
+
+		string captionLine = frame.GetCaption();
+		int captionColor = COLOR_TEXT;
+		if (frame.m_iPhotoId == m_iEditingPhotoId)
+		{
+			captionLine = EditDisplayText();
+			captionColor = COLOR_EDGE;
+		}
+
+		m_wCaptionText = WP_UIHelper.CreateText(m_wDetail, captionLine, WP_UIHelper.FONT_BODY, 19 * s, captionColor, true);
+		WP_UIHelper.Place(m_wCaptionText, 0, y, w, 50 * s);
 		y += 54 * s;
 
 		string facts = string.Format("Frame %1 of %2   |   %3", m_iFocused + 1, m_Sheet.m_aFrames.Count(), WP_LensData.GetName(frame.m_eLens));
@@ -600,10 +645,30 @@ class WP_ContactSheetUI
 		if (!m_wHint)
 			return;
 
-		if (GetGame().GetInputManager().IsUsingMouseAndKeyboard())
-			m_wHint.SetText("ARROWS: browse     Q / E: page     ENTER: pick or drop     ESC: done");
+		bool keyboard = GetGame().GetInputManager().IsUsingMouseAndKeyboard();
+		if (m_iEditingPhotoId != -1)
+		{
+			if (keyboard)
+				m_wHint.SetText("TYPE YOUR CAPTION     ENTER: keep it");
+			else
+				m_wHint.SetText("TYPE YOUR CAPTION     CONFIRM: keep it");
+
+			return;
+		}
+
+		string caption;
+		if (m_Sheet && m_Sheet.m_bPlayerCaptions)
+		{
+			if (keyboard)
+				caption = "     R: caption";
+			else
+				caption = "     X: caption";
+		}
+
+		if (keyboard)
+			m_wHint.SetText("ARROWS: browse     Q / E: page     ENTER: pick or drop" + caption + "     ESC: done");
 		else
-			m_wHint.SetText("D-PAD: browse     LB / RB: page     CONFIRM: pick or drop     BACK: done");
+			m_wHint.SetText("D-PAD: browse     LB / RB: page     CONFIRM: pick or drop" + caption + "     BACK: done");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -710,15 +775,20 @@ class WP_ContactSheetUI
 		input.AddActionListener("MenuTabRight", EActionTrigger.DOWN, OnPageForward);
 		input.AddActionListener("MenuSelect", EActionTrigger.DOWN, OnSelect);
 		input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
+		input.AddActionListener("MenuRefresh", EActionTrigger.DOWN, OnCaption);
 		m_bListening = true;
 
-		GetGame().GetCallqueue().CallLater(Tick, 0, true);
+		ScriptCallQueue queue = GetGame().GetCallqueue();
+		queue.Remove(Tick);
+		queue.CallLater(Tick, 0, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void StopListening()
+	protected void StopListening(bool keepTicking = false)
 	{
-		GetGame().GetCallqueue().Remove(Tick);
+		if (!keepTicking)
+			GetGame().GetCallqueue().Remove(Tick);
+
 		if (!m_bListening)
 			return;
 
@@ -733,6 +803,7 @@ class WP_ContactSheetUI
 			input.RemoveActionListener("MenuTabRight", EActionTrigger.DOWN, OnPageForward);
 			input.RemoveActionListener("MenuSelect", EActionTrigger.DOWN, OnSelect);
 			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
+			input.RemoveActionListener("MenuRefresh", EActionTrigger.DOWN, OnCaption);
 		}
 
 		m_bListening = false;
@@ -759,6 +830,12 @@ class WP_ContactSheetUI
 		if (character && character.GetCharacterController() && character.GetCharacterController().IsDead())
 		{
 			Close();
+			return;
+		}
+
+		if (m_iEditingPhotoId != -1)
+		{
+			TickEditing();
 			return;
 		}
 
@@ -855,6 +932,181 @@ class WP_ContactSheetUI
 	protected void OnBack(float value = 0, EActionTrigger reason = 0)
 	{
 		Close();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnCaption(float value = 0, EActionTrigger reason = 0)
+	{
+		StartCaption();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	// Captions
+	//------------------------------------------------------------------------------------------------
+	//! Start writing a caption for the focused frame. Public for the self-test.
+	void StartCaption()
+	{
+		if (!m_Sheet || !m_wRoot || !m_Sheet.m_aFrames.IsIndexValid(m_iFocused) || m_iEditingPhotoId != -1 || m_iPendingCaptionPhotoId != -1)
+			return;
+
+		if (!m_Sheet.m_bPlayerCaptions)
+		{
+			SetMessage(WP_PictureDesk.DescribeResult(WP_ESelectResult.CAPTIONS_OFF, m_Sheet.m_iMaxSelects), COLOR_TEXT_SOFT);
+			Refresh();
+			return;
+		}
+
+		WP_ContactFrame frame = m_Sheet.m_aFrames[m_iFocused];
+
+		// The edit box takes the typing (and opens the console keyboard); it is almost transparent, and the caption
+		// area of the detail panel shows the text instead, so its look doesn't depend on a layout.
+		m_wEditBox = EditBoxWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.EditBoxWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(0x02FFFFFF), 10, m_wRoot));
+		if (!m_wEditBox)
+		{
+			SetMessage("Typing a caption isn't available here.", COLOR_SELECT);
+			Refresh();
+			return;
+		}
+
+		WP_UIHelper.Place(m_wEditBox, 0, 0, 4, 4);
+		m_wEditBox.SetText(frame.m_sCaption);
+		m_wEditBox.SetVirtualKeyboardTitle("Caption");
+		m_wEditBox.SetVirtualKeyboardDesc(string.Format("Up to %1 characters. Leave empty for the automatic caption.", m_Sheet.m_iMaxCaptionLength));
+
+		m_iEditingPhotoId = frame.m_iPhotoId;
+		m_bEditSeenWriteMode = false;
+		m_iEditTicks = 0;
+
+		// Arrows, Q/E and Enter belong to the text while typing
+		StopListening(true);
+		GetGame().GetWorkspace().SetFocusedWidget(m_wEditBox);
+		m_wEditBox.ActivateWriteMode();
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Typed text so far, with a cursor.
+	protected string EditDisplayText()
+	{
+		string text;
+		if (m_wEditBox)
+			text = m_wEditBox.GetText();
+
+		return text + "_";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TickEditing()
+	{
+		GetGame().GetInputManager().ActivateContext("MenuTextEditContext");
+		UpdateHint();
+
+		if (!m_wEditBox)
+		{
+			FinishCaption(false);
+			return;
+		}
+
+		// Keep within the limit as the player types
+		string text = m_wEditBox.GetText();
+		if (m_Sheet.m_iMaxCaptionLength > 0 && text.Length() > m_Sheet.m_iMaxCaptionLength)
+		{
+			text = text.Substring(0, m_Sheet.m_iMaxCaptionLength);
+			m_wEditBox.SetText(text);
+		}
+
+		if (m_wCaptionText)
+			m_wCaptionText.SetText(EditDisplayText());
+
+		m_iEditTicks++;
+		if (m_wEditBox.IsInWriteMode())
+		{
+			m_bEditSeenWriteMode = true;
+			return;
+		}
+
+		// Enter or Esc (or the console keyboard closing) ends write mode: keep what was typed.
+		if (m_bEditSeenWriteMode)
+		{
+			FinishCaption(true);
+			return;
+		}
+
+		// Write mode never started (no keyboard focus): give up rather than leave the sheet stuck.
+		if (m_iEditTicks > 30)
+		{
+			SetMessage("Typing a caption isn't available here.", COLOR_SELECT);
+			FinishCaption(false);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stop writing; send the caption to the server if send is true.
+	protected void FinishCaption(bool send)
+	{
+		int photoId = m_iEditingPhotoId;
+		string text;
+		if (m_wEditBox)
+			text = m_wEditBox.GetText();
+
+		EndEditBox();
+		StartListening();
+
+		if (send && photoId != -1)
+			SendCaption(photoId, text);
+
+		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Ask the server to store text as the caption of photoId. Public for the self-test.
+	void SendCaption(int photoId, string text)
+	{
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!controller)
+			return;
+
+		m_iPendingCaptionPhotoId = photoId;
+		Refresh();
+		controller.WP_SendCaption(photoId, text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void EndEditBox()
+	{
+		m_iEditingPhotoId = -1;
+		if (!m_wEditBox)
+			return;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (workspace && workspace.GetFocusedWidget() == m_wEditBox)
+			workspace.SetFocusedWidget(null);
+
+		m_wEditBox.RemoveFromHierarchy();
+		m_wEditBox = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ApplyCaptionResult(int photoId, string caption, int result)
+	{
+		if (photoId == m_iPendingCaptionPhotoId)
+			m_iPendingCaptionPhotoId = -1;
+
+		int index = m_Sheet.FindFrame(photoId);
+		if (result != WP_ESelectResult.OK)
+		{
+			SetMessage(WP_PictureDesk.DescribeResult(result, m_Sheet.m_iMaxSelects), COLOR_SELECT);
+		}
+		else if (index >= 0)
+		{
+			m_Sheet.m_aFrames[index].m_sCaption = caption;
+			if (caption.IsEmpty())
+				SetMessage(string.Format("Frame %1 uses the automatic caption.", index + 1), COLOR_TEXT_SOFT);
+			else
+				SetMessage(string.Format("Caption saved for frame %1.", index + 1), COLOR_TEXT);
+		}
+
+		Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------

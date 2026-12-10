@@ -1,5 +1,6 @@
 // War Photographer: checks for the contact sheet and selects (picture desk rules, the sheet's wire format, front page
-// candidates, the screen opening and closing). Diag builds only; WP_SelfTest runs them right after its filing step.
+// candidates, the screen opening and closing) and captions (automatic captions from a snapshot, player captions).
+// Diag builds only; WP_SelfTest runs them right after its filing step.
 // Owned by: Filing.
 //
 // Adds a few made-up records to the gallery for the rule checks and takes them out again at the end, so a playtest
@@ -28,6 +29,8 @@ class WP_SelectsTests
 		tests.TestRules(playerId, character);
 		tests.TestWire(playerId);
 		tests.TestFrontPage(playerId, character);
+		tests.TestPlayerCaptions(playerId, character);
+		tests.TestAutoCaptions(character);
 		tests.TestScreen(playerId);
 		tests.RemoveFakes();
 
@@ -85,6 +88,7 @@ class WP_SelectsTests
 		record.m_eStoryTag = tag;
 		record.m_eLens = WP_ELens.STANDARD_50;
 		record.m_sMainSubject = subject;
+		record.m_sAutoCaption = "Auto caption for " + subject;
 		record.m_fTimeOfDay = 14.5;
 		return record;
 	}
@@ -208,6 +212,8 @@ class WP_SelectsTests
 		Check(squad >= 0 && back.m_aFrames[squad].m_iSelectedById == playerId && Math.Round(back.m_aFrames[squad].m_fTotal) == 95, "score and pick survive the wire");
 		Check(squad >= 0 && !back.m_aFrames[squad].m_bNew, "older frames are not marked new");
 
+		Check(medic >= 0 && back.m_aFrames[medic].m_sAutoCaption == "Auto caption for Medic/at work" && back.m_aFrames[medic].m_sCaption.IsEmpty(), "automatic caption survives the wire");
+
 		int repeatIndex = back.FindFrame(m_aFakes[2].m_iPhotoId);
 		Check(repeatIndex >= 0 && back.m_aFrames[repeatIndex].m_bRepeat, "repeat flag survives the wire");
 
@@ -239,6 +245,123 @@ class WP_SelectsTests
 		m_aFakes[1].m_iSelectedById = 0;
 		WP_PictureDesk.GetFrontPageCandidates(filed, candidates);
 		Check(candidates.Count() == filed.Count(), "with no selects at all, every filed photo can run");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TestPlayerCaptions(int playerId, IEntity character)
+	{
+		WP_PictureDesk desk = WP_PictureDesk.Get();
+		WP_Settings settings = WP_Settings.Get();
+		WP_PhotoRecord squad = m_aFakes[1];
+
+		Check(WP_PictureDesk.CleanCaption("  Squad at dawn..  ", 100) == "Squad at dawn", "caption is trimmed and loses its full stop");
+		Check(WP_PictureDesk.CleanCaption("a|b\nc", 100) == "a/b c", "caption is one line without separators");
+		Check(WP_PictureDesk.CleanCaption("abcdefghij", 4) == "abcd", "caption is cut to the limit");
+
+		Check(squad.GetCaptionText() == squad.m_sAutoCaption, "with no caption written, the automatic one prints");
+		Check(desk.ApplyCaption(playerId, squad.m_iPhotoId, "Pinned down at the bridge.", character) == WP_ESelectResult.OK, "write a caption");
+		Check(squad.m_sCaption == "Pinned down at the bridge" && squad.GetCaptionText() == "Pinned down at the bridge", "the player's caption prints instead");
+
+		WP_FrontPageEntry entry = WP_FrontPageEntry.FromRecord(squad);
+		Check(entry.GetCaption().IndexOf("Pinned down at the bridge") == 0, "front page caption line starts with the player's caption");
+
+		WP_FrontPage page = new WP_FrontPage();
+		page.m_Lead = entry;
+		WP_FrontPage pageBack = WP_FrontPage.FromWire(page.ToWire());
+		Check(pageBack.m_Lead && pageBack.m_Lead.m_sCaption == "Pinned down at the bridge", "caption survives the front page wire");
+
+		WP_ContactSheet sheet = desk.BuildSheet(playerId);
+		array<string> parts = {};
+		sheet.ToWireParts(50, parts);
+		WP_ContactSheet back = WP_ContactSheet.FromWireParts(parts);
+		int index = -1;
+		if (back)
+			index = back.FindFrame(squad.m_iPhotoId);
+
+		Check(index >= 0 && back.m_aFrames[index].GetCaptionText() == "Pinned down at the bridge", "player caption survives the contact sheet wire");
+
+		Check(desk.ApplyCaption(playerId, m_aFakes[4].m_iPhotoId, "Not mine", character) == WP_ESelectResult.NOT_YOURS, "can't caption another photographer's photo");
+		Check(desk.ApplyCaption(playerId, squad.m_iPhotoId, "Elsewhere", null) == WP_ESelectResult.NOT_AT_PRESS_POINT || settings.m_fContactSheetRange <= 0, "no captions away from a press point");
+
+		bool saved = settings.m_bPlayerCaptions;
+		settings.m_bPlayerCaptions = false;
+		Check(desk.ApplyCaption(playerId, squad.m_iPhotoId, "Off", character) == WP_ESelectResult.CAPTIONS_OFF, "a server can turn player captions off");
+		settings.m_bPlayerCaptions = saved;
+
+		Check(desk.ApplyCaption(playerId, squad.m_iPhotoId, "   ", character) == WP_ESelectResult.OK && squad.GetCaptionText() == squad.m_sAutoCaption, "an empty caption goes back to the automatic one");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected WP_SnapshotSubject MakeSubject(IEntity entity, string faction, float frameHeight, float distance)
+	{
+		WP_SnapshotSubject subject = new WP_SnapshotSubject();
+		subject.m_Entity = entity;
+		subject.m_bIsCharacter = true;
+		subject.m_sFactionKey = faction;
+		subject.m_fDistance = distance;
+		subject.m_fFrameHeight = frameHeight;
+		subject.m_iPointsTested = 3;
+		subject.m_iPointsInFrame = 3;
+		subject.m_iPointsVisible = 3;
+		subject.m_bFacingCamera = true;
+		return subject;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string AutoCaption(WP_Snapshot snapshot, float timeOfDay)
+	{
+		WP_PhotoRecord record = new WP_PhotoRecord();
+		record.m_fTimeOfDay = timeOfDay;
+		string caption = WP_CaptionWriter.Write(snapshot, record);
+		Print("[WarPhotographer] SELFTEST caption: \"" + caption + "\"", LogLevel.NORMAL);
+		return caption;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Automatic captions from made-up snapshots. The stand-in entity's role labels decide its noun, so these
+	//! check the parts that don't depend on it.
+	protected void TestAutoCaptions(IEntity entity)
+	{
+		if (!entity)
+		{
+			Check(false, "a character to stand in for caption subjects");
+			return;
+		}
+
+		WP_Snapshot empty = new WP_Snapshot();
+		Check(AutoCaption(empty, 12) == "An empty stretch of the front", "a photo of nothing says so");
+
+		WP_Snapshot portrait = new WP_Snapshot();
+		portrait.m_aSubjects.Insert(MakeSubject(entity, "USSR", 0.6, 5));
+		string text = AutoCaption(portrait, 12);
+		Check(text.IndexOf("Soviet") == 0 && text.IndexOf("looks into the lens") > 0, "close portrait: side and a look into the lens");
+
+		WP_Snapshot dawn = new WP_Snapshot();
+		dawn.m_aSubjects.Insert(MakeSubject(entity, "US", 0.6, 5));
+		Check(AutoCaption(dawn, 6).IndexOf("at dawn") > 0, "early light reads as dawn");
+		Check(AutoCaption(dawn, 22).IndexOf("at night") > 0, "late hours read as night");
+
+		WP_Snapshot fallen = new WP_Snapshot();
+		WP_SnapshotSubject dead = MakeSubject(entity, "FIA", 0.4, 12);
+		dead.m_bDead = true;
+		fallen.m_aSubjects.Insert(dead);
+		Check(AutoCaption(fallen, 12).IndexOf("A fallen FIA") == 0, "a dead subject is written as fallen, not gore");
+
+		WP_Snapshot squad = new WP_Snapshot();
+		squad.m_aSubjects.Insert(MakeSubject(entity, "US", 0.6, 20));
+		squad.m_aSubjects.Insert(MakeSubject(null, "US", 0.2, 25));
+		squad.m_aSubjects.Insert(MakeSubject(null, "US", 0.2, 30));
+		squad.m_iIncomingFireNearby = 2;
+		string squadText = AutoCaption(squad, 12);
+		Check(squadText.IndexOf("3 in frame") > 0 && squadText.IndexOf("under fire") > 0, "a group under fire is counted and says so");
+
+		WP_Snapshot firing = new WP_Snapshot();
+		firing.m_aSubjects.Insert(MakeSubject(entity, "USSR", 0.6, 20));
+		WP_Event shot = new WP_Event();
+		shot.m_eType = WP_EEventType.SHOT;
+		shot.m_SubjectId = entity.GetID();
+		firing.m_aEventsInFrame.Insert(shot);
+		Check(AutoCaption(firing, 12).IndexOf("opens fire") > 0, "a subject that fires opens fire");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -280,6 +403,7 @@ class WP_SelectsTests
 
 		array<string> subjects = {"US rifleman, 42 m", "Medic treating a wounded man", "BTR-70 at the crossroads", "Burnt-out Ural", "Squad crossing the road", "Soldiers resting by a wall"};
 		array<WP_EStoryTag> tags = {WP_EStoryTag.ACTION, WP_EStoryTag.HUMAN, WP_EStoryTag.MACHINE, WP_EStoryTag.AFTERMATH, WP_EStoryTag.ACTION, WP_EStoryTag.HUMAN};
+		array<string> captions = {"US soldier returns fire", "US medic at work under fire", "Soviet APC on the move", "A destroyed Soviet truck after the fighting", "US soldiers move up, 4 in frame", "FIA soldiers take a moment's rest at dusk"};
 		for (int i = 0; i < 20; i++)
 		{
 			WP_ContactFrame frame = new WP_ContactFrame();
@@ -287,6 +411,7 @@ class WP_SelectsTests
 			frame.m_sPhotographerName = "Self-test photographer";
 			frame.m_sSubject = subjects[i % subjects.Count()];
 			frame.m_eStoryTag = tags[i % tags.Count()];
+			frame.m_sAutoCaption = captions[i % captions.Count()];
 			frame.m_eLens = WP_ELens.STANDARD_50;
 			frame.m_fTotal = 20 + (i * 37) % 75;
 			frame.m_fBaseTotal = frame.m_fTotal;
@@ -306,6 +431,7 @@ class WP_SelectsTests
 		}
 
 		sheet.m_aFrames[3].m_iSelectedById = me;
+		sheet.m_aFrames[3].m_sCaption = "The last truck out of Morton";
 		sheet.m_aFrames[11].m_iSelectedById = me;
 		sheet.m_aFrames[9].m_iSelectedById = OTHER_PLAYER;
 		sheet.m_iSelectsUsed = 2;
