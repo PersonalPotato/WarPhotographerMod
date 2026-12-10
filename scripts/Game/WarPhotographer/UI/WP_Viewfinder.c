@@ -30,8 +30,9 @@ class WP_Viewfinder
 	protected static const int COLOR_GRID = 0x30FFFFFF;
 	protected static const int COLOR_GOOD = 0xFF79D279;
 	protected static const int COLOR_WARN = 0xFFFF5A3C;
-	//! Dark edge under every line and text so the overlay reads on a blown-out picture.
-	protected static const int COLOR_OUTLINE = 0xC0000000;
+	//! Dark edge under every line and text. Opaque on purpose: the photo look's exposure shift also reaches the UI
+	//! overlay (PC test, 10 Dec 2026), and only a fully opaque black stays black once it is brightened.
+	protected static const int COLOR_OUTLINE = 0xFF000000;
 
 	protected static ref WP_Viewfinder s_Instance;
 
@@ -333,9 +334,14 @@ class WP_Viewfinder
 		m_fScreenH = h;
 		m_fScale = h / 1080;
 
-		// Largest 3:2 frame (WP_LensData.FRAME_ASPECT, the aspect the camera reports to the server) that fits: full
-		// height on 16:9 and wider, full width with bars top and bottom on narrower screens.
-		float frameH = h;
+		// Largest 3:2 image (WP_LensData.FRAME_ASPECT, the aspect the camera reports to the server) that leaves solid
+		// black strips above and below for the readouts, like the data display under a real finder image. The
+		// readouts sit on opaque black, which the exposure shift can't brighten, so they read at any exposure.
+		WP_Settings settings = WP_Settings.Get();
+		float topStrip = settings.m_fViewfinderTopStrip * m_fScale;
+		float bottomStrip = settings.m_fViewfinderBottomStrip * m_fScale;
+		float availH = h - topStrip - bottomStrip;
+		float frameH = availH;
 		float frameW = frameH * WP_LensData.FRAME_ASPECT;
 		if (frameW > w)
 		{
@@ -345,7 +351,7 @@ class WP_Viewfinder
 
 		m_fFrameX0 = (w - frameW) * 0.5;
 		m_fFrameX1 = m_fFrameX0 + frameW;
-		m_fFrameY0 = (h - frameH) * 0.5;
+		m_fFrameY0 = topStrip + (availH - frameH) * 0.5;
 		m_fFrameY1 = m_fFrameY0 + frameH;
 
 		m_fAfX = -1;
@@ -389,11 +395,6 @@ class WP_Viewfinder
 		// Thin border, inset a little so it is never clipped by the screen edge
 		float inset = 3 * s;
 		AddLine({m_fFrameX0 + inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY1 - inset, m_fFrameX0 + inset, m_fFrameY1 - inset}, COLOR_LINE, 2 * s, true);
-
-		// Dark bands behind the top bar and the exposure scale, so the readouts stay readable whatever the exposure
-		int band = WP_Settings.Get().m_iViewfinderBandColor;
-		AddRect(m_fFrameX0 + inset, m_fFrameY0 + inset, m_fFrameX1 - inset, m_fFrameY0 + 96 * s, band);
-		AddRect(m_fFrameX0 + inset, m_fFrameY1 - 124 * s, m_fFrameX1 - inset, m_fFrameY1 - inset, band);
 
 		DrawGrid();
 		DrawBrackets();
@@ -526,12 +527,12 @@ class WP_Viewfinder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Top bar inside the frame: mode, shutter, aperture, ISO, and frames left at the right.
+	//! Top bar in the black strip above the image: mode, shutter, aperture, ISO, and frames left at the right.
 	protected void DrawTopBar(int now)
 	{
 		float s = m_fScale;
 		float frameW = m_fFrameX1 - m_fFrameX0;
-		float y = m_fFrameY0 + 22 * s;
+		float y = m_fFrameY0 - 52 * s;
 		float size = 34 * s;
 		bool blinkOn = (now / 350) % 2 == 0;
 
@@ -543,9 +544,9 @@ class WP_Viewfinder
 		// Mode: large, at the left
 		float modeX = m_fFrameX0 + frameW * 0.035;
 		string modeLabel = GetModeLabel(mode);
-		AddText(modeLabel, modeX, y - 6 * s, 46 * s, COLOR_TEXT);
+		AddText(modeLabel, modeX, y - 6 * s, 40 * s, COLOR_TEXT);
 		if (selected == WP_EExposureSetting.MODE)
-			AddUnderline(modeX, y + 46 * s, EstimateTextWidth(modeLabel, 46 * s));
+			AddUnderline(modeX, y + 40 * s, EstimateTextWidth(modeLabel, 40 * s));
 
 		// Shutter speed
 		int shutterColor = COLOR_TEXT;
@@ -600,7 +601,7 @@ class WP_Viewfinder
 		DrawCassette(cassetteX, y + 6 * s, framesColor);
 		AddText(frames, cassetteX + 62 * s, y, size, framesColor);
 
-		// Status under the frame counter: changing film, changing lens, film not wound on
+		// Status left of the frame counter: changing film, changing lens, film not wound on
 		string status;
 		int statusColor = COLOR_WARN;
 		if (m_Camera.IsChangingRoll())
@@ -614,7 +615,7 @@ class WP_Viewfinder
 		}
 
 		if (!status.IsEmpty() && (blinkOn || statusColor == COLOR_TEXT_DIM))
-			AddText(status, cassetteX, y + 48 * s, 22 * s, statusColor);
+			AddText(status, cassetteX - 80 * s, y + 6 * s, 24 * s, statusColor);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -631,7 +632,7 @@ class WP_Viewfinder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Exposure scale along the bottom: -3 .. +3 stops with ticks, and a marker under the reading.
+	//! Exposure scale under the image: -3 .. +3 stops with ticks, and a marker under the reading.
 	protected void DrawExposureScale(int now)
 	{
 		float s = m_fScale;
@@ -642,11 +643,12 @@ class WP_Viewfinder
 		if (stops < 1)
 			stops = 1;
 
-		float labelY = m_fFrameY1 - 112 * s;
-		float tickY0 = m_fFrameY1 - 72 * s;
-		float tickY1 = m_fFrameY1 - 58 * s;
-		float markerY = m_fFrameY1 - 50 * s;
-		float labelSize = 30 * s;
+		// In the black strip under the image
+		float labelY = m_fFrameY1 + 8 * s;
+		float tickY0 = m_fFrameY1 + 46 * s;
+		float tickY1 = m_fFrameY1 + 58 * s;
+		float markerY = m_fFrameY1 + 64 * s;
+		float labelSize = 28 * s;
 
 		for (int i = -stops; i <= stops; i++)
 		{
@@ -684,7 +686,7 @@ class WP_Viewfinder
 		float s = m_fScale;
 		float size = 30 * s;
 		float cx = (m_fFrameX0 + m_fFrameX1) * 0.5;
-		AddText(m_sMessage, cx - EstimateTextWidth(m_sMessage, size) * 0.5, m_fFrameY1 - 175 * s, size, m_iMessageColor);
+		AddText(m_sMessage, cx - EstimateTextWidth(m_sMessage, size) * 0.5, m_fFrameY1 - 70 * s, size, m_iMessageColor);
 	}
 
 	//------------------------------------------------------------------------------------------------

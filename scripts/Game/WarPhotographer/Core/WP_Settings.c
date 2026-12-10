@@ -159,8 +159,11 @@ class WP_Settings
 	//! Dark edge around viewfinder lines and shadow under its text, in 1080p pixels (0 = none). Keeps it readable
 	//! when the picture is blown out.
 	float m_fViewfinderOutline = 2.0;
-	//! Translucent dark bands behind the top bar and the exposure scale (ARGB; alpha 0 = no bands).
-	int m_iViewfinderBandColor = 0x8C000000;
+	//! Solid black strips above and below the image for the top bar and the exposure scale, in 1080p pixels. The
+	//! image keeps its 3:2 shape and shrinks to fit (about 87% of the rendered height at 1080p, like the coverage
+	//! of a real finder).
+	float m_fViewfinderTopStrip = 66;
+	float m_fViewfinderBottomStrip = 80;
 	//! Exposure scale: stops either side of correct (whole stops; the scale is labelled -3 .. +3 at 3).
 	float m_fMeterRangeEv = 3.0;
 	//! Readings within this many stops turn the scale marker green.
