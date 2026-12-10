@@ -55,8 +55,14 @@ class WP_PhotoService
 		record.m_vCameraAngles = request.m_vAngles;
 		record.m_eLens = request.m_eLens;
 
-		WP_PhotoScorer.Score(snapshot, record);
-		WP_PhotoStore.Get().AddUnfiled(playerId, record, camera.GetLoadedRoll());
+		// Photos already on the roll feed the scorer's tag variety rule
+		WP_FilmRollComponent roll = camera.GetLoadedRoll();
+		array<ref WP_PhotoRecord> card;
+		if (roll)
+			card = roll.GetRecords();
+
+		WP_PhotoScorer.Score(snapshot, record, card);
+		WP_PhotoStore.Get().AddUnfiled(playerId, record, roll);
 
 		WP_Log.Info(string.Format("Photo #%1 by %2: %3 | %4", record.m_iPhotoId, record.m_sPhotographerName, record.m_sMainSubject, record.FormatBreakdown()));
 
