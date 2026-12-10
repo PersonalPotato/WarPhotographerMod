@@ -170,11 +170,11 @@ From the plan; these are not up for negotiation in a PR.
 - **Original designs, parody names allowed.** Cameras, lenses, film stock, news outlets and kit can have invented names
   or parody/homage names that nod at a real brand, the way many Arma mods do. A parody name must be **clearly distinct**:
   - **Not a near-copy of the name.** No one- or two-letter changes, swapped vowels, added or dropped letters, or
-    sound-alikes (`Nikkon`, `Kanon`, `Leika`, `Kodac`). Both words of a two-word brand changed by a letter each is
-    still a near-copy: PR 19's `Asaka Pentra` was flagged as too close to the real maker.
+    sound-alikes of a single word (`Nikkon`, `Kanon`, `Leika`, `Kodac`). Simon has judged PR 19's `Asaka Pentra` as
+    distinct enough, so use that as the guide for how close a nod can be.
   - **No real logos, badges or trade dress.** Don't copy or echo a brand's logo, badge shape, wordmark lettering,
-    signature colours or label layout (a parody name inside the real maker's badge shape still reads as the real
-    brand; that was the other problem in PR 19). Design your own badge and type.
+    signature colours or label layout (a parody name inside the real maker's badge still reads as the real brand).
+    Design your own badge and type.
   - **Nothing a player could mistake for the real thing.** The test: someone who knows the real brand should get the
     joke or the nod, and nobody should think it's the real product, a licensed one or a real model number.
   - **No real model numbers** paired with a parody name, and no real slogans.
