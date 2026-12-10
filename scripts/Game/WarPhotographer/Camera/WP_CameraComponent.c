@@ -139,7 +139,6 @@ class WP_CameraComponent : ScriptComponent
 	protected float m_fSuppression;			//!< 0-1
 	protected float m_fLastTickTime = -1;	//!< world time in ms
 	protected vector m_vLastTickPos;
-	protected float m_fLastValueInputTime;	//!< world time in ms, for repeat on held inputs
 	protected bool m_bInputsHooked;
 	protected bool m_bTicking;
 
@@ -147,7 +146,6 @@ class WP_CameraComponent : ScriptComponent
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnShutterFired;
 	protected static ref ScriptInvokerBase<WP_CameraEvent> s_OnCameraStateChanged;
 
-	protected static const float VALUE_REPEAT_MS = 180;
 	protected static const float FOCUS_TRACE_INTERVAL_MS = 100;
 	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
 	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
@@ -877,8 +875,8 @@ class WP_CameraComponent : ScriptComponent
 		input.AddActionListener(m_sActionAdvance, EActionTrigger.UP, OnAdvanceUp);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 		input.AddActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
-		input.AddActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-		input.AddActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+		input.AddActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+		input.AddActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
 		input.AddActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 		input.AddActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 		input.AddActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
@@ -901,8 +899,8 @@ class WP_CameraComponent : ScriptComponent
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.DOWN, OnSelectDown);
 			input.RemoveActionListener(m_sActionSelectSetting, EActionTrigger.UP, OnSelectUp);
 			input.RemoveActionListener(m_sActionShutter, EActionTrigger.DOWN, OnShutterDown);
-			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.VALUE, OnValueUp);
-			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.VALUE, OnValueDown);
+			input.RemoveActionListener(m_sActionValueUp, EActionTrigger.DOWN, OnValueUp);
+			input.RemoveActionListener(m_sActionValueDown, EActionTrigger.DOWN, OnValueDown);
 			input.RemoveActionListener(m_sActionMode, EActionTrigger.DOWN, OnModeDown);
 			input.RemoveActionListener(m_sActionLens, EActionTrigger.DOWN, OnLensDown);
 			input.RemoveActionListener(m_sActionFocus, EActionTrigger.DOWN, OnFocusDown);
@@ -1030,28 +1028,22 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnValueUp(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, 1);
+		HandleValueInput(1);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnValueDown(float value = 0.0, EActionTrigger reason = 0)
 	{
-		HandleValueInput(value, -1);
+		HandleValueInput(-1);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mouse wheel ticks and held gamepad buttons both arrive as values; step at most every VALUE_REPEAT_MS.
-	protected void HandleValueInput(float value, int direction)
+	//! One step per press: each mouse wheel notch and each d-pad press is one DOWN edge. (Listening to VALUE stepped
+	//! every frame while the wheel's value decayed, so one scroll ran to the end of the range.)
+	protected void HandleValueInput(int direction)
 	{
-		if (!m_bFocused || Math.AbsFloat(value) < 0.5)
-			return;
-
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now - m_fLastValueInputTime < VALUE_REPEAT_MS)
-			return;
-
-		m_fLastValueInputTime = now;
-		StepSelectedSetting(direction);
+		if (m_bFocused)
+			StepSelectedSetting(direction);
 	}
 
 	//------------------------------------------------------------------------------------------------
