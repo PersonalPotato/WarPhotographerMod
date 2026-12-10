@@ -14,11 +14,14 @@ image will be made.
 
 1. Hide the viewfinder overlay (`WP_Viewfinder.SetHiddenForCapture`), the game HUD and, with
    `m_bCaptureHideAllUi` (on by default), every other visible top-level widget in the workspace: the hint box with the
-   last shot's score, the Game Master editor, other mods' UI. Only the widgets the grab hid are shown again. The photo look (exposure,
+   last shot's score, the Game Master editor, other mods' UI. The Game Master editor fades its panels by opacity, so
+   its own instant hide (`SCR_MenuEditorComponent.SetVisible(false, true)`) is used as well. Only what the grab hid
+   is shown again. The photo look (exposure,
    depth of field, blur, grain) is post-process on the main camera, so it stays in the picture.
-2. Next frame, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
+2. `m_iCaptureHideFrames` frames later (2; a widget hidden this frame can still be in the grabbed frame), hiding
+   anything that showed itself meanwhile, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
    always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring
-   the overlay and HUD back: 2 to 4 frames in all, like an SLR's mirror blackout. Script can't read pixels any other
+   the overlay and HUD back: 4 to 6 frames in all, like an SLR's mirror blackout. Script can't read pixels any other
    way: `PixelRawData` and `ScreenshotTextureData` are opaque.
 3. In the background, `m_iCaptureSliceMs` per frame, one shot at a time (`m_iCaptureQueueMax` waiting):
    `WP_BmpReader` reads the BMP, `WP_ImageScaleJob` crops `WP_FilmFrame.GetRect(portrait, bmpW, bmpH)` (exactly the
