@@ -321,6 +321,10 @@ class WP_Settings
 	//! Thumbnails queue behind each other on the photographer's machine (about a second each), so they wait longer.
 	int m_iRollThumbTimeoutMs = 180000;
 
+	// --- Camera sounds (owned by Camera) ---
+	//! Play the shutter and film-wind sounds (Sounds/WarPhotographer/Camera). Only the photographer hears them so far.
+	bool m_bCameraSounds = true;
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

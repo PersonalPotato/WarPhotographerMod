@@ -168,6 +168,9 @@ class WP_CameraComponent : ScriptComponent
 	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
 	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
 	protected static const float SUPPRESSION_POLL_WINDOW_MS = 250;
+	//! Sound events in Sounds/WarPhotographer/Camera/WP_Camera_KE100.acp, played on the prefab's WeaponSoundComponent.
+	protected static const string SOUND_SHUTTER = "SOUND_WP_SHUTTER";
+	protected static const string SOUND_WIND = "SOUND_WP_WIND";
 
 	//------------------------------------------------------------------------------------------------
 	// Events for the UI module
@@ -449,6 +452,7 @@ class WP_CameraComponent : ScriptComponent
 		// The shot is taken: the lever must be worked before the next one.
 		m_bFilmAdvanced = false;
 
+		PlayCameraSound(SOUND_SHUTTER);
 		GetOnShutterFired().Invoke(this);
 		GetOnCameraStateChanged().Invoke(this);
 
@@ -633,6 +637,7 @@ class WP_CameraComponent : ScriptComponent
 		m_bAdvancing = true;
 		m_fLastAdvanceMs = GetGame().GetWorld().GetWorldTime();
 		GetAdvanceLever().Play(WP_Settings.Get().m_fFilmAdvanceTime);
+		PlayCameraSound(SOUND_WIND);
 		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
 	}
@@ -645,6 +650,19 @@ class WP_CameraComponent : ScriptComponent
 			m_AdvanceLever = new WP_AdvanceLever(GetOwner());
 
 		return m_AdvanceLever;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: plays one of the camera's sounds at the camera. Only this machine hears it for now; other players would
+	//! need it sent over the network.
+	protected void PlayCameraSound(string eventName)
+	{
+		if (!WP_Settings.Get().m_bCameraSounds)
+			return;
+
+		SoundComponent sound = SoundComponent.Cast(GetOwner().FindComponent(SoundComponent));
+		if (sound)
+			sound.SoundEvent(eventName);
 	}
 
 	//------------------------------------------------------------------------------------------------
