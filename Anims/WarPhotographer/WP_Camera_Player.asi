@@ -3,8 +3,98 @@ AnimSetInstanceSource {
  ParentTemplates {
   "{32965FEFBB738E5A}anims/workspaces/player/player_main.asi"
  }
- IkPose "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+ IkPose "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
  Lines {
+  AnimSetInstanceSource_Line "Commanding.ErcRas.Halt" {
+   Resource "{F4EF43C4075BF815}Anims/WarPhotographer/KE100/WP_KE100_Stand_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcRas.MoveOut" {
+   Resource "{F544BDFF9719AFB9}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcRas.Move" {
+   Resource "{3B206FACD20332E5}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcRas.Mount" {
+   Resource "{6CEA19D2A4408E10}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcRas.Mount2" {
+   Resource "{2D63000042B6F939}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcLow.Halt" {
+   Resource "{F4EF43C4075BF815}Anims/WarPhotographer/KE100/WP_KE100_Stand_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcLow.MoveOut" {
+   Resource "{F544BDFF9719AFB9}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcLow.Move" {
+   Resource "{3B206FACD20332E5}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcLow.Mount" {
+   Resource "{6CEA19D2A4408E10}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.ErcLow.Mount2" {
+   Resource "{2D63000042B6F939}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Stand_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroRas.Halt" {
+   Resource "{B7C2C4656DF9BBE8}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroRas.MoveOut" {
+   Resource "{C11BF81EEF1A3413}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroRas.Move" {
+   Resource "{D782259623CA65B6}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroRas.Mount" {
+   Resource "{2FEE6573EE87831C}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroRas.Mount2" {
+   Resource "{3E02546B5B76BDA0}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroLow.Halt" {
+   Resource "{B7C2C4656DF9BBE8}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroLow.MoveOut" {
+   Resource "{C11BF81EEF1A3413}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroLow.Move" {
+   Resource "{D782259623CA65B6}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroLow.Mount" {
+   Resource "{2FEE6573EE87831C}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.CroLow.Mount2" {
+   Resource "{3E02546B5B76BDA0}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Crouch_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneRas.Halt" {
+   Resource "{9198639EC1C411A1}Anims/WarPhotographer/KE100/WP_KE100_Prone_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneRas.MoveOut" {
+   Resource "{CF5B95A8FD86CCAD}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneRas.Move" {
+   Resource "{013F47FBB89C51F1}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneRas.Mount" {
+   Resource "{56F53185CEDFED04}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneRas.Mount2" {
+   Resource "{177C285728299A2D}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneLow.Halt" {
+   Resource "{9198639EC1C411A1}Anims/WarPhotographer/KE100/WP_KE100_Prone_carryArms.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneLow.MoveOut" {
+   Resource "{CF5B95A8FD86CCAD}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneLow.Move" {
+   Resource "{013F47FBB89C51F1}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmOut_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneLow.Mount" {
+   Resource "{56F53185CEDFED04}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Prone_50.anm"
+  }
+  AnimSetInstanceSource_Line "Commanding.PneLow.Mount2" {
+   Resource "{177C285728299A2D}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Prone_50.anm"
+  }
   AnimSetInstanceSource_Line "Damage.CroRas.HeavyB" {
    Resource "{CC117EDA41102357}anims/anm/player/hits/heavy/p_pst_cro_hit_heavy_ras_B.anm"
   }
@@ -165,7 +255,7 @@ AnimSetInstanceSource {
    Resource "{6B0C6F1E5477EFC0}anims/anm/player/locomotion/pistols/transitions/p_pst_cro_trans_pne_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroADS.Idle" {
-   Resource "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
+   Resource "{2C2DDEC523569D81}Anims/WarPhotographer/KE100/WP_KE100_Crouch_50.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroADS.Lean" {
    Resource "{9728A470E953A2F8}anims/anm/player/locomotion/pistols/layered/p_pst_cro_lean_ads.anm"
@@ -261,13 +351,13 @@ AnimSetInstanceSource {
    Resource "{E74C868522D8511B}anims/anm/player/locomotion/pistols/transitions/p_pst_cro_trans_erc_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.GoProne" {
-   Resource "{250DE78765528BF8}anims/anm/player/locomotion/pistols/transitions/p_pst_cro_trans_pne_ras.anm"
+   Resource "{C69042A584B5F692}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_trans_pne_ras_CroToPne.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.GoProneMove" {
    Resource "{0DF9E2D605C00F1D}anims/anm/player/locomotion/pistols/transitions/p_pst_cro_transMove_pne_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.Idle" {
-   Resource "{7E755521FA37A3D5}anims/anm/player/locomotion/pistols/p_pst_cro_idle_ras.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.Lean" {
    Resource "{D9292CE9D876C6CF}anims/anm/player/locomotion/pistols/layered/p_pst_cro_lean_ras.anm"
@@ -291,7 +381,7 @@ AnimSetInstanceSource {
    Resource "{B0EED1F9BE27859E}anims/anm/player/locomotion/pistols/layered/look/p_pst_cro_look.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunB" {
-   Resource "{934BA60084FB38E6}anims/anm/player/locomotion/pistols/p_pst_cro_runB_ras.anm"
+   Resource "{8DDE4F430E811882}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runB_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBL" {
    Resource "{8C4FCF7E6E37AD68}anims/anm/player/locomotion/pistols/p_pst_cro_runBL_ras.anm"
@@ -300,7 +390,7 @@ AnimSetInstanceSource {
    Resource "{E08165AFFA61CC0C}anims/anm/player/locomotion/pistols/p_pst_cro_runBR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunF" {
-   Resource "{849CA91F29B0D23E}anims/anm/player/locomotion/pistols/p_pst_cro_runF_ras.anm"
+   Resource "{73A3F6CB56B3A376}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runF_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunFL" {
    Resource "{B35FEC55414047ED}anims/anm/player/locomotion/pistols/p_pst_cro_runFL_ras.anm"
@@ -312,13 +402,13 @@ AnimSetInstanceSource {
    Resource "{0A762E9C922E461A}anims/anm/player/locomotion/pistols/p_pst_cro_sprintF_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.SprintFL" {
-   Resource "{F196E336E3F54F67}anims/anm/player/locomotion/pistols/p_pst_cro_sprintFL_ras.anm"
+   Resource "{25511239E9D9DCB1}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_sprintFL_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.SprintFR" {
    Resource "{9D5849E777A32E03}anims/anm/player/locomotion/pistols/p_pst_cro_sprintFR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.StopPoseRun" {
-   Resource "{956189591CE897E4}anims/anm/player/locomotion/pistols/stopposes/p_pst_cro_run_ras_stop_poses.anm"
+   Resource "{8DBE5FCFF2D3965B}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_run_ras_stop_poses_Cro.anm"
   }
   AnimSetInstanceSource_Line "WeaponSwitching.ErcRas.Show02" {
    Resource "{2A5EE09F5D382DAB}anims/anm/player/weaponswitch/pistols/p_pst_erc_slot_chest_show.anm"
@@ -339,7 +429,7 @@ AnimSetInstanceSource {
    Resource "{44FF140063144D6F}anims/anm/player/locomotion/pistols/p_pst_cro_walkB_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkBL" {
-   Resource "{FC1D14CA7281430F}anims/anm/player/locomotion/pistols/p_pst_cro_walkBL_ras.anm"
+   Resource "{470B2F2443067765}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_walkBL_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkBR" {
    Resource "{90D3BE1BE6D7226B}anims/anm/player/locomotion/pistols/p_pst_cro_walkBR_ras.anm"
@@ -348,7 +438,7 @@ AnimSetInstanceSource {
    Resource "{53281B1FCE5FA7B7}anims/anm/player/locomotion/pistols/p_pst_cro_walkF_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFL" {
-   Resource "{C30D37E15DF6A98A}anims/anm/player/locomotion/pistols/p_pst_cro_walkFL_ras.anm"
+   Resource "{E2BEA0B116D200F1}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_walkFL_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFR" {
    Resource "{AFC39D30C9A0C8EE}anims/anm/player/locomotion/pistols/p_pst_cro_walkFR_ras.anm"
@@ -369,7 +459,7 @@ AnimSetInstanceSource {
    Resource "{40F6C1471D109A30}anims/anm/player/locomotion/pistols/transitions/p_pst_erc_trans_pne_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcADS.Idle" {
-   Resource "{0AC448EFE148F037}Anims/WarPhotographer/WP_Camera_FaceADS_Idle.anm"
+   Resource "{D06E32AF1D5388C1}Anims/WarPhotographer/KE100/WP_KE100_Stand_50.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcADS.Lean" {
    Resource "{712E315BCD24284C}anims/anm/player/locomotion/pistols/layered/p_pst_erc_lean_ads.anm"
@@ -471,31 +561,31 @@ AnimSetInstanceSource {
    Resource "{4AFC73F2C5C29721}anims/anm/player/locomotion/pistols/transitions/p_pst_adj_trans_pne_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.Idle" {
-   Resource "{74483F89E633D4F9}anims/anm/player/locomotion/pistols/p_pst_adj_idle_ads.anm"
+   Resource "{F8AC17952C2517D4}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_idle_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunB" {
-   Resource "{9976CCA898FF4FCA}anims/anm/player/locomotion/pistols/p_pst_adj_runB_ads.anm"
+   Resource "{1592E4B452E98CE7}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runB_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunBL" {
-   Resource "{6D9A129A9A2F1FAF}anims/anm/player/locomotion/pistols/p_pst_adj_runBL_ads.anm"
+   Resource "{A41D415FE3197303}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runBL_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunBR" {
-   Resource "{0154B84B0E797ECB}anims/anm/player/locomotion/pistols/p_pst_adj_runBR_ads.anm"
+   Resource "{C8D3EB8E774F1267}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runBR_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunF" {
-   Resource "{8EA1C3B735B4A512}anims/anm/player/locomotion/pistols/p_pst_adj_runF_ads.anm"
+   Resource "{0245EBABFFA2663F}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runF_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunFL" {
-   Resource "{528A31B1B558F52A}anims/anm/player/locomotion/pistols/p_pst_adj_runFL_ads.anm"
+   Resource "{9B0D6274CC6E9986}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runFL_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.RunFR" {
-   Resource "{3E449B60210E944E}anims/anm/player/locomotion/pistols/p_pst_adj_runFR_ads.anm"
+   Resource "{F7C3C8A55838F8E2}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runFR_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.StopPoseRun" {
    Resource "{3C0F7BD4C4B7B3EC}anims/anm/player/locomotion/pistols/stopposes/p_pst_adj_run_ads_stop_poses.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.StopPoseWalk" {
-   Resource "{B8A09B139B5F8D31}anims/anm/player/locomotion/pistols/stopposes/p_pst_adj_walk_ads_stop_poses.anm"
+   Resource "{A26F408AFAFB2380}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_walk_ads_stop_poses.anm"
   }
   AnimSetInstanceSource_Line "WeaponSwitching.ErcRas.Show01" {
    Resource "{58090BE05D036158}anims/anm/player/weaponswitch/pistols/p_pst_erc_slot_belt_show.anm"
@@ -552,7 +642,7 @@ AnimSetInstanceSource {
    Resource "{ACA0C83887D4E4E2}anims/anm/player/locomotion/pistols/transitions/p_pst_erc_transMove_pne_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.Idle" {
-   Resource "{9873C00ADE402961}anims/anm/player/locomotion/pistols/p_pst_erc_idle_ras.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.Lean" {
    Resource "{3F2FB9C2FC014C7B}anims/anm/player/locomotion/pistols/layered/p_pst_erc_lean_ras.anm"
@@ -576,13 +666,13 @@ AnimSetInstanceSource {
    Resource "{4C9AEFC667BCAC0E}anims/anm/player/locomotion/pistols/layered/look/p_pst_erc_look.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunB" {
-   Resource "{754D332BA08CB252}anims/anm/player/locomotion/pistols/p_pst_erc_runB_ras.anm"
+   Resource "{F9A91B376A9A717F}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_runB_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunBL" {
    Resource "{A68D57E2F2B6C6AD}anims/anm/player/locomotion/pistols/p_pst_erc_runBL_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunBR" {
-   Resource "{CA43FD3366E0A7C9}anims/anm/player/locomotion/pistols/p_pst_erc_runBR_ras.anm"
+   Resource "{03C4AEF61FD6CB65}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_runBR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunF" {
    Resource "{629A3C340DC7588A}anims/anm/player/locomotion/pistols/p_pst_erc_runF_ras.anm"
@@ -591,7 +681,7 @@ AnimSetInstanceSource {
    Resource "{999D74C9DDC12C28}anims/anm/player/locomotion/pistols/p_pst_erc_runFL_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunFR" {
-   Resource "{F553DE1849974D4C}anims/anm/player/locomotion/pistols/p_pst_erc_runFR_ras.anm"
+   Resource "{3CD48DDD30A121E0}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_runFR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.SprintF" {
    Resource "{94B60EED0C91726A}anims/anm/player/locomotion/pistols/p_pst_erc_sprintF_low.anm"
@@ -651,7 +741,7 @@ AnimSetInstanceSource {
    Resource "{CADEC037B83DF5E0}anims/anm/player/locomotion/pistols/transitions/p_pst_pne_trans_erc_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneADS.Idle" {
-   Resource "{923DBDAA105B0295}Anims/WarPhotographer/WP_Camera_FaceADS_Pne.anm"
+   Resource "{EA711AF877CCEBD5}Anims/WarPhotographer/KE100/WP_KE100_Prone_50.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneADS.IdleAdditive" {
    Resource "{41DF2E9C49FDFC8D}anims/anm/player/locomotion/pistols/p_pst_pne_idle_add_ras.anm"
@@ -675,7 +765,7 @@ AnimSetInstanceSource {
    Resource "{913FF5310A58F00E}Assets/Weapons/Handguns/PM/anims/anm/p_pst_pne_PM_reloadAction_Closed_cocked.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneRas.WalkB" {
-   Resource "{C9775298736851D5}anims/anm/player/locomotion/pistols/p_pst_pne_walkB_low.anm"
+   Resource "{BD561BE2BF1A0B76}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_pne_walkB_low_Pne.anm"
   }
   AnimSetInstanceSource_Line "VerticalMovement.ErcRunLow.ClimbOver190In" {
    Resource "{F1833D69EF5923BE}anims/anm/player/locomotion/pistols/climbs/p_pst_erc_run_climb_190_over_in_low.anm"
@@ -705,7 +795,7 @@ AnimSetInstanceSource {
    Resource "{30A4CE9ABC864AE3}anims/anm/player/locomotion/pistols/transitions/p_pst_pne_transMove_erc_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneRas.Idle" {
-   Resource "{38E9E8C296C837E2}anims/anm/player/locomotion/pistols/p_pst_pne_idle_low.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneRas.IdleAdditive" {
    Resource "{41DF2E9C49FDFC8D}anims/anm/player/locomotion/pistols/p_pst_pne_idle_add_ras.anm"
@@ -846,13 +936,13 @@ AnimSetInstanceSource {
    Resource "{C995E21F6BFBCA8F}anims/anm/player/locomotion/pistols/p_pst_cro_runF_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.RunFL" {
-   Resource "{FE56A755030B5F5C}anims/anm/player/locomotion/pistols/p_pst_cro_runFL_low.anm"
+   Resource "{168031C22E9F4C47}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runFL_low_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.RunFR" {
    Resource "{92980D84975D3E38}anims/anm/player/locomotion/pistols/p_pst_cro_runFR_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunB" {
-   Resource "{3844782BE2C7AAE3}anims/anm/player/locomotion/pistols/p_pst_erc_runB_low.anm"
+   Resource "{B4A0503728D169CE}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_runB_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunBL" {
    Resource "{EB841CE2B0FDDE1C}anims/anm/player/locomotion/pistols/p_pst_erc_RunBL_low.anm"
@@ -861,7 +951,7 @@ AnimSetInstanceSource {
    Resource "{874AB63324ABBF78}anims/anm/player/locomotion/pistols/p_pst_erc_RunBR_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunF" {
-   Resource "{2F9377344F8C403B}anims/anm/player/locomotion/pistols/p_pst_erc_runF_low.anm"
+   Resource "{A3775F28859A8316}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_runF_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunFL" {
    Resource "{D4943FC99F8A3499}anims/anm/player/locomotion/pistols/p_pst_erc_runFL_low.anm"
@@ -972,7 +1062,7 @@ AnimSetInstanceSource {
    Resource "{C9D603AECB538966}anims/anm/player/locomotion/pistols/transitions/p_pst_pne_trans_erc_low.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.GoProne" {
-   Resource "{6804AC8727199346}anims/anm/player/locomotion/pistols/transitions/p_pst_cro_trans_pne_low.anm"
+   Resource "{6FE4C069DF1467F6}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_trans_pne_low_CroToPne.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.GoProne" {
    Resource "{43FE02DE6E7EE6B6}anims/anm/player/locomotion/pistols/transitions/p_pst_erc_trans_pne_low.anm"
@@ -987,7 +1077,7 @@ AnimSetInstanceSource {
    Resource "{0A762E9C922E461A}anims/anm/player/locomotion/pistols/p_pst_cro_sprintF_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.SprintFL" {
-   Resource "{F196E336E3F54F67}anims/anm/player/locomotion/pistols/p_pst_cro_sprintFL_ras.anm"
+   Resource "{25511239E9D9DCB1}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_sprintFL_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.SprintFR" {
    Resource "{9D5849E777A32E03}anims/anm/player/locomotion/pistols/p_pst_cro_sprintFR_ras.anm"
@@ -1143,7 +1233,7 @@ AnimSetInstanceSource {
    Resource "{B9D352149140DBA9}anims/anm/player/locomotion/pistols/turns/p_pst_adj_turnL_aimspace_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.TurnR" {
-   Resource "{B2CE2A714F9E0875}anims/anm/player/locomotion/pistols/turns/p_pst_adj_turnR_ads.anm"
+   Resource "{BD511D974254A9E8}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_turnR_ads.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcAdj.TurnRAimspace" {
    Resource "{85D49003EA43483F}anims/anm/player/locomotion/pistols/turns/p_pst_adj_turnR_aimspace_ads.anm"
@@ -1242,13 +1332,13 @@ AnimSetInstanceSource {
    Resource "{EBCC892BFDC63E3E}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_aimspace_body_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.Idle" {
-   Resource "{3ED488C5D07D3F66}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_idle_ras_breath.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.Turn0" {
-   Resource "{72EF96956AB969F9}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turn_0_ras.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.TurnL180" {
-   Resource "{E9C2A12FBC0872BA}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnL_180_ras.anm"
+   Resource "{4A5613A96F112DD7}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_turnL_180_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.TurnL90" {
    Resource "{80198A83A1BD4796}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnL_90_ras.anm"
@@ -1257,7 +1347,7 @@ AnimSetInstanceSource {
    Resource "{E86D92854B5861AA}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnR_180_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.TurnR90" {
-   Resource "{4DAD7F1CFA6664D3}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnR_90_ras.anm"
+   Resource "{B51A350C238F848E}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_turnR_90_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.AimObstruction" {
    Resource "{F2D91CAA43D840B4}anims/anm/player/locomotion/pistols/obstruction/p_pst_obstruct_cro_ras.anm"
@@ -1266,16 +1356,16 @@ AnimSetInstanceSource {
    Resource "{329009EA4BA0C503}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_aimspace_body_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroLow.Idle" {
-   Resource "{B282085C555146A0}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_idle_low.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroRas.Idle" {
-   Resource "{FF8B435C171A5E11}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_idle_ras.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroLow.Turn0" {
-   Resource "{CD773C9CA12C908F}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turn_0_low.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroRas.Turn0" {
-   Resource "{807E779CE367883E}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turn_0_ras.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroLow.TurnL180" {
    Resource "{853BF6C36FF612EA}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turnL_180_low.anm"
@@ -1290,10 +1380,10 @@ AnimSetInstanceSource {
    Resource "{2D9B5FC056CB2E92}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turnL_90_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroLow.TurnR180" {
-   Resource "{8494C56998A601FA}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turnR_180_low.anm"
+   Resource "{6D895DD13933A2CB}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_turnR_180_low_Cro.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroRas.TurnR180" {
-   Resource "{C99D8E69DAED194B}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turnR_180_ras.anm"
+   Resource "{C207C56055EB5222}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_turnR_180_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroLow.TurnR90" {
    Resource "{AD26E15F4F5B1566}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_turnR_90_low.anm"
@@ -1308,16 +1398,16 @@ AnimSetInstanceSource {
    Resource "{93C92304C9B42EFC}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_aimspace_body_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.Idle" {
-   Resource "{F005EFAB034BBB77}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_idle_low_breath.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcRas.Idle" {
-   Resource "{F4F63E83A714217B}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_idle_ras_breath.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.Turn0" {
-   Resource "{D4125EA24ED5EAC9}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_turn_0_low.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcRas.Turn0" {
-   Resource "{991B15A20C9EF278}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_turn_0_ras.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.TurnL180" {
    Resource "{AEC1589A2691671A}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_turnL_180_low.anm"
@@ -1344,31 +1434,31 @@ AnimSetInstanceSource {
    Resource "{A497669504BD446F}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_erc_turnR_90_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjRas.ADS" {
-   Resource "{0AC448EFE148F037}Anims/WarPhotographer/WP_Camera_FaceADS_Idle.anm"
+   Resource "{D06E32AF1D5388C1}Anims/WarPhotographer/KE100/WP_KE100_Stand_50.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroRas.ADS" {
-   Resource "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
+   Resource "{2C2DDEC523569D81}Anims/WarPhotographer/KE100/WP_KE100_Crouch_50.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcRas.ADS" {
-   Resource "{0AC448EFE148F037}Anims/WarPhotographer/WP_Camera_FaceADS_Idle.anm"
+   Resource "{D06E32AF1D5388C1}Anims/WarPhotographer/KE100/WP_KE100_Stand_50.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.ADS" {
-   Resource "{923DBDAA105B0295}Anims/WarPhotographer/WP_Camera_FaceADS_Pne.anm"
+   Resource "{EA711AF877CCEBD5}Anims/WarPhotographer/KE100/WP_KE100_Prone_50.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.Aimspace" {
    Resource "{CD8C44A4B56C5A11}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_aimspace_body_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneLow.Idle" {
-   Resource "{7D3382EED7A6173A}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_idle_low_breath.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.Idle" {
-   Resource "{79C053C673F98D36}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_idle_ras_breath.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneLow.Turn0" {
-   Resource "{6085431B0176CE6D}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_turn_0_low.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneRas.Turn0" {
-   Resource "{6085431B0176CE6D}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_turn_0_low.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.PneLow.TurnL180" {
    Resource "{E6A838E8C436D226}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_turnL_180_low.anm"
@@ -1416,22 +1506,22 @@ AnimSetInstanceSource {
    Resource "{04310CA921F67504}anims/anm/player/locomotion/pistols/IdleTurns/IdleVar/p_pst_erc_idle_low_var02.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.IdleVar03" {
-   Resource "{733B6421D5549A74}anims/anm/player/locomotion/pistols/IdleTurns/IdleVar/p_pst_erc_idle_low_var03.anm"
+   Resource "{00F3B1A548FB6F7D}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_idle_low_var03.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.IdleVar04" {
-   Resource "{74FC9E70B3D220B7}anims/anm/player/locomotion/pistols/IdleTurns/IdleVar/p_pst_erc_idle_low_var04.anm"
+   Resource "{07344BF42E7DD5BE}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_idle_low_var04.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.ErcLow.IdleVar05" {
    Resource "{03F6F6F84770CFC7}anims/anm/player/locomotion/pistols/IdleTurns/IdleVar/p_pst_erc_idle_low_var05.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjLow.Idle" {
-   Resource "{3A2759ED7422A56A}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_idle_low_breath.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjLow.Turn0" {
-   Resource "{3FE6DD9528F27148}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turn_0_low.anm"
+   Resource "{0C91470A26223973}Anims/WarPhotographer/KE100/WP_KE100_Stand_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjLow.TurnL180" {
-   Resource "{A4CBEA2FFE436A0B}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnL_180_low.anm"
+   Resource "{075F58A92D5A3566}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_turnL_180_low.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.AdjLow.TurnL90" {
    Resource "{CD10C183E3F65F27}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_adj_turnL_90_low.anm"
@@ -1446,7 +1536,7 @@ AnimSetInstanceSource {
    Resource "{8F978C70E91C53CF}anims/anm/player/actions/gestures/p_pointing_pose_erc_ras_offset.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneLow.WalkB" {
-   Resource "{C9775298736851D5}anims/anm/player/locomotion/pistols/p_pst_pne_walkB_low.anm"
+   Resource "{BD561BE2BF1A0B76}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_pne_walkB_low_Pne.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneLow.WalkBL" {
    Resource "{1CE6204D9090055C}anims/anm/player/locomotion/pistols/p_pst_pne_walkBL_low.anm"
@@ -1563,7 +1653,7 @@ AnimSetInstanceSource {
    Resource "{853F6815B799CE53}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runBL.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunBR_Down" {
-   Resource "{74345041C4C6FBBF}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runBR.anm"
+   Resource "{9B69530507E87C22}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_runBR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunF_Down" {
    Resource "{EF525A0855C7802F}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runF.anm"
@@ -1596,7 +1686,7 @@ AnimSetInstanceSource {
    Resource "{8124C9EE7F5AE47C}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkB.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkBL_Down" {
-   Resource "{AC5728916D0A1580}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkBL.anm"
+   Resource "{A3E8B65DBB6D3E2C}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_walkBL_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkBR_Down" {
    Resource "{5D5C10C51E55206C}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkBR.anm"
@@ -1605,13 +1695,13 @@ AnimSetInstanceSource {
    Resource "{1FFD8A26043B6F2F}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkF.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkFL_Down" {
-   Resource "{BB6714CDA041EFE5}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkFL.anm"
+   Resource "{9CF89576941AD4A9}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_walkFL_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkFR_Down" {
    Resource "{4A6C2C99D31EDA09}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkFR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.WalkB_Down" {
-   Resource "{5C56F7109F646244}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkB.anm"
+   Resource "{B30BF4545C4AE5D9}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_walkB.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.WalkBL_Down" {
    Resource "{0D0E027FEF1EFE7F}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkBL.anm"
@@ -1620,7 +1710,7 @@ AnimSetInstanceSource {
    Resource "{FC053A2B9C41CB93}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkBR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.WalkF_Down" {
-   Resource "{C28FB4D8E405E917}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkF.anm"
+   Resource "{2DD2B79C272B6E8A}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_walkF.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.WalkFL_Down" {
    Resource "{1A3E3E232255041A}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkFL.anm"
@@ -1635,10 +1725,10 @@ AnimSetInstanceSource {
    Resource "{D20BF4D604AD65E4}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_pst_runBL.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunBR_Up" {
-   Resource "{2300CC8277F25008}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_pst_runBR.anm"
+   Resource "{6D14079839F4D111}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_up_pst_runBR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunF_Up" {
-   Resource "{A5C8EC99DED18911}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_pst_runF.anm"
+   Resource "{2A6C463FF70A448A}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_up_pst_runF.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.RunFL_Up" {
    Resource "{C53BC88AC9E69F81}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_pst_runFL.anm"
@@ -1662,7 +1752,7 @@ AnimSetInstanceSource {
    Resource "{E339999F62F641C8}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runFL.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.RunFR_Up" {
-   Resource "{1232A1CB11A97424}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runFR.anm"
+   Resource "{A383A5CADA78036B}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_runFR_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcLow.WalkB_Up" {
    Resource "{4EC37CC6274D6E6F}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_walkB.anm"
@@ -1683,13 +1773,13 @@ AnimSetInstanceSource {
    Resource "{9D626BE7BB33F23F}anims/anm/player/locomotion/pistols/slope_up/p_pst_erc_slope_up_walkFR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkB_Up" {
-   Resource "{2D603AC6874017BA}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkB.anm"
+   Resource "{38EDF74E6C7A688D}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_walkB_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkBL_Up" {
    Resource "{0971BE9939CF99F2}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkBL.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkBR_Up" {
-   Resource "{F87A86CD4A90AC1E}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkBR.anm"
+   Resource "{DAA5EBA5CE9F06C2}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_walkBR_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroLow.WalkF_Up" {
    Resource "{B3B9790EFC219CE9}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkF.anm"
@@ -1701,7 +1791,7 @@ AnimSetInstanceSource {
    Resource "{EF4ABA9187DB567B}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkFR.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBLD" {
-   Resource "{DDF15FA7802D1DE3}anims/anm/player/locomotion/pistols/p_pst_cro_runBLD_ras.anm"
+   Resource "{15EE6DD058F6F5F0}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runBLD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunBLD" {
    Resource "{C4943D996FD467A5}anims/anm/player/locomotion/pistols/p_pst_erc_runBLD_ras.anm"
@@ -1725,7 +1815,7 @@ AnimSetInstanceSource {
    Resource "{2F21836E3E7082AF}anims/anm/player/locomotion/pistols/p_pst_erc_walkBRD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunFLD" {
-   Resource "{7BD1757BAE1C7806}anims/anm/player/locomotion/pistols/p_pst_cro_runFLD_ras.anm"
+   Resource "{91226B1477D8C4AF}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runFLD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunFLD" {
    Resource "{62B4174541E50240}anims/anm/player/locomotion/pistols/p_pst_erc_runFLD_ras.anm"
@@ -1743,7 +1833,7 @@ AnimSetInstanceSource {
    Resource "{61349FF4CEEC79D0}anims/anm/player/locomotion/pistols/p_pst_erc_runFRD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFRD" {
-   Resource "{5AC8C2C3CCB5CB88}anims/anm/player/locomotion/pistols/p_pst_cro_walkFRD_ras.anm"
+   Resource "{25A7760087AB9BF7}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_walkFRD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.WalkFRD" {
    Resource "{8901A9B21041E74A}anims/anm/player/locomotion/pistols/p_pst_erc_walkFRD_ras.anm"
@@ -1800,10 +1890,10 @@ AnimSetInstanceSource {
    Resource "{DDC4AFC973815187}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_aimspace_body_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.Idle" {
-   Resource "{FF8B435C171A5E11}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_idle_ras.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.Turn0" {
-   Resource "{618C3A3FF7A23DC5}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turn_0_ras.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.TurnL180" {
    Resource "{1B540EFE40C65249}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turnL_180_ras.anm"
@@ -1815,13 +1905,13 @@ AnimSetInstanceSource {
    Resource "{1AFB3D54B7964159}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turnR_180_ras.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.TurnR90" {
-   Resource "{6443056FB50E0617}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turnR_90_ras.anm"
+   Resource "{8A85DA8070ED67A6}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_adj_turnR_90_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjLow.Turn0" {
-   Resource "{2C85713FB5E92574}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turn_0_low.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjLow.TurnL180" {
-   Resource "{565D45FE028D4AF8}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turnL_180_low.anm"
+   Resource "{6B5EC43B3D8DBD45}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_adj_turnL_180_low_Cro.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjLow.TurnL90" {
    Resource "{E4FEBBF0AC9E3DE3}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_turnL_90_low.anm"
@@ -1836,7 +1926,7 @@ AnimSetInstanceSource {
    Resource "{90CDE4C931CA4936}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_adj_aimspace_body_low.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjLow.Idle" {
-   Resource "{B282085C555146A0}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_cro_idle_low.anm"
+   Resource "{517535147E00F06F}Anims/WarPhotographer/KE100/WP_KE100_Crouch_carry.anm"
   }
   AnimSetInstanceSource_Line "StanceTransitions.ErcLow.GoCro" {
    Resource "{ED8E3DBB33F4CF6C}anims/anm/player/locomotion/pistols/transitions/p_pst_erc_trans_cro_low.anm"
@@ -1941,7 +2031,7 @@ AnimSetInstanceSource {
    Resource "{B35FCB1BE7A05681}anims/anm/player/locomotion/pistols/transitions/p_pst_trans_RastoLow_erc.anm"
   }
   AnimSetInstanceSource_Line "IdleTurn.CroAdjRas.ADS" {
-   Resource "{CBC24C0B3577ED5D}Anims/WarPhotographer/WP_Camera_FaceADS_Cro.anm"
+   Resource "{2C2DDEC523569D81}Anims/WarPhotographer/KE100/WP_KE100_Crouch_50.anm"
   }
   AnimSetInstanceSource_Line "SmallSteps.CroAdjLow.RFootStep_B" {
    Resource "{9E3A70B65EF81A7F}anims/anm/player/locomotion/pistols/steps/p_pst_cro_adj_small_RFoot_step_low_B.anm"
@@ -2064,13 +2154,13 @@ AnimSetInstanceSource {
    Resource "{71DF62C61F57C7FC}anims/anm/player/locomotion/pistols/steps/p_pst_erc_small_step_ras_0.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunB_Down" {
-   Resource "{DAB94F7FC9077C4E}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_runB_ras.anm"
+   Resource "{E9E73AE0D4004CBF}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_runB_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBL_Down" {
    Resource "{74359F47CD70CB6A}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_runBL_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBLD_Down" {
-   Resource "{B37FC45BFDB21D8E}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_runBLD_ras.anm"
+   Resource "{F6754EEC773470F8}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_runBLD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBRD_Down" {
    Resource "{B0FF4CEA72BB661E}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_runBRD_ras.anm"
@@ -2094,7 +2184,7 @@ AnimSetInstanceSource {
    Resource "{92938F360F1E4362}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkBL_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkBLD_Down" {
-   Resource "{393806217831CA4B}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkBLD_ras.anm"
+   Resource "{F01F33E1DF5A81B2}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_walkBLD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkBRD_Down" {
    Resource "{3AB88E90F738B1DB}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkBRD_ras.anm"
@@ -2109,7 +2199,7 @@ AnimSetInstanceSource {
    Resource "{C14D06CCB43FC883}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkFR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFRD_Down" {
-   Resource "{9C98A44CD909D43E}anims/anm/player/locomotion/pistols/slope_down/p_pst_cro_slope_down_walkFRD_ras.anm"
+   Resource "{99107E39098D967E}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_down_walkFRD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunB_Down" {
    Resource "{0E28098AB198C103}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runB_ras.anm"
@@ -2124,19 +2214,19 @@ AnimSetInstanceSource {
    Resource "{12D505948CCD281A}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runBRD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunF_Down" {
-   Resource "{19FF06951CD32BDB}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runF_ras.anm"
+   Resource "{F82AC11E2933E5BF}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_runF_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunFLD_Down" {
    Resource "{B775A7F92DF5366F}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runFLD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunFR_Down" {
-   Resource "{B55C1AAAE0113159}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runFR_ras.anm"
+   Resource "{C2EE665E1FA83DF6}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_runFR_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.RunFRD_Down" {
    Resource "{B4F52F48A2FC4DFF}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_runFRD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.WalkB_Down" {
-   Resource "{2E32482E56135ABF}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkB_ras.anm"
+   Resource "{598034DAA9AA5610}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_walkB_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.ErcRas.WalkBL_Down" {
    Resource "{30B9C648F1680D66}anims/anm/player/locomotion/pistols/slope_down/p_pst_erc_slope_down_walkBL_ras.anm"
@@ -2163,7 +2253,7 @@ AnimSetInstanceSource {
    Resource "{E73DB6C7784D11CB}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runB_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBL_Up" {
-   Resource "{C32EE5D28D12C3A9}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runBL_ras.anm"
+   Resource "{4FD299CD30E30682}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_runBL_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunBLD_Up" {
    Resource "{7A9A79A2A7D69318}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runBLD_ras.anm"
@@ -2178,13 +2268,13 @@ AnimSetInstanceSource {
    Resource "{DCBA537E89E7F6FD}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runFLD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunFR_Up" {
-   Resource "{90F06C2836334848}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runFR_ras.anm"
+   Resource "{EBC825F292676206}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_runFR_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.RunFRD_Up" {
    Resource "{DF3ADBCF06EE8D6D}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_runFRD_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkB_Up" {
-   Resource "{0B9E3EAC803123AE}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkB_ras.anm"
+   Resource "{7BDD03F27A5E1923}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_walkB_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkBL_Up" {
    Resource "{5B7632CF557ACDF4}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkBL_ras.anm"
@@ -2199,7 +2289,7 @@ AnimSetInstanceSource {
    Resource "{1C4931B32D7AC976}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkF_ras.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFLD_Up" {
-   Resource "{86CC1F1310BF8361}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkFLD_ras.anm"
+   Resource "{BDCB77C4C32020AD}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_walkFLD_ras_Cro.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.CroRas.WalkFR_Up" {
    Resource "{08A8BB35EE5B4615}anims/anm/player/locomotion/pistols/slope_up/p_pst_cro_slope_up_walkFR_ras.anm"
@@ -2802,7 +2892,7 @@ AnimSetInstanceSource {
    Resource "{7FB7686D335C9591}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_ras_idle_turn_right_aim_right_up.anm"
   }
   AnimSetInstanceSource_Line "Locomotion.PneLow.Idle" {
-   Resource "{9BE67185393C7783}anims/anm/player/locomotion/pistols/IdleTurns/p_pst_pne_low_turn_0.anm"
+   Resource "{8E6BF086A3681FD9}Anims/WarPhotographer/KE100/WP_KE100_Prone_carry.anm"
   }
  }
  RBF AnimSetInstanceSourceRBFArray "{59A8C1A9139A904F}" {

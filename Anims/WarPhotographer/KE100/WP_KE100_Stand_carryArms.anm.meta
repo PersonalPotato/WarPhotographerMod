@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{F4EF43C4075BF815}Anims/WarPhotographer/KE100/WP_KE100_Stand_carryArms.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -67,7 +67,7 @@ class WP_CameraComponent : ScriptComponent
 	[Attribute(defvalue: "50", desc: "Shutter lag in milliseconds", params: "0 500 1", category: "WarPhotographer")]
 	protected int m_iShutterLagMs;
 
-	[Attribute(defvalue: "CharacterReload", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early", category: "WarPhotographer Input")]
+	[Attribute(defvalue: "WP_CameraAdvance", desc: "Input action: tap = film advance lever (or change film on an empty roll), hold = change film early. Its own action (R) because the game's CharacterReload only reports the press on release, so a hold never registered", category: "WarPhotographer Input")]
 	protected string m_sActionAdvance;
 
 	[Attribute(defvalue: "WP_CameraSetting", desc: "Input action: tap = select which exposure value the adjust input changes, hold = change lens", category: "WarPhotographer Input")]
@@ -264,6 +264,13 @@ class WP_CameraComponent : ScriptComponent
 			}
 		}
 
+		if (character)
+		{
+			CharacterControllerComponent carryController = CharacterControllerComponent.Cast(character.FindComponent(CharacterControllerComponent));
+			if (carryController)
+				UpdateCarry(carryController, held, raised);
+		}
+
 		if (held != m_bHeld)
 			OnHeldChanged(held);
 
@@ -385,6 +392,7 @@ class WP_CameraComponent : ScriptComponent
 			return;
 
 		m_bShutterPending = true;
+		// No shutter clip: a gesture takes the player out of the viewfinder, and the finger press is all it would show.
 		GetGame().GetCallqueue().CallLater(FireShutter, m_iShutterLagMs);
 	}
 
@@ -622,6 +630,116 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	// Hand actions (KE-100 animations)
+	//------------------------------------------------------------------------------------------------
+	// The action clips sit in the camera's player anim set (WP_Camera_Player.asi) on the vanilla commanding-gesture
+	// lines, per stance (Erc/Cro/Pne, Ras and Low): Halt = shutter, MoveOut = wind, Move = film out, Mount = film in,
+	// Mount2 = lens change. The character graph plays them over everything (raised or not) on CMD_Gestures 2..6.
+	// Gesture 2 (Halt) is the lowered carry hold, arms only (WP_KE100_<Stance>_carryArms), kept playing while the camera
+	// is out and not at the eye so walking and running keep the camera at the chest. The shutter has no clip.
+	protected static const int ACTION_CARRY = 2;
+	protected static const bool CARRY_GESTURE = false;
+	protected static const int ACTION_WIND = 3;
+	protected static const int ACTION_FILM_OUT = 4;
+	protected static const int ACTION_FILM_IN = 5;
+	protected static const int ACTION_LENS = 6;
+	// Clip lengths at 30 fps (tools/anim/ke100/actions): shutter 15, wind 25, film out 101, film in 127, lens 113 frames.
+	protected static const int ACTION_WIND_MS = 833;
+	protected static const int ACTION_FILM_OUT_MS = 3367;
+	protected static const int ACTION_FILM_IN_MS = 4233;
+	protected static const int ACTION_LENS_MS = 3767;
+	protected TAnimGraphCommand m_iGestureCommand = -1;
+	protected bool m_bCarrying;
+	protected float m_fCarryRetryMs;
+	protected float m_fCarryHoldOffMs;
+	protected bool m_bCarryLogPlaying;
+
+	//------------------------------------------------------------------------------------------------
+	//! Play one of the hand actions on the character holding the camera.
+	protected void PlayAction(int action, int durationMs)
+	{
+		if (!m_CharacterOwner)
+			return;
+
+		CharacterControllerComponent controller = CharacterControllerComponent.Cast(m_CharacterOwner.FindComponent(CharacterControllerComponent));
+		if (!controller)
+			return;
+
+		if (controller.TryStartCharacterGesture(action, durationMs))
+		{
+			Print(string.Format("[WarPhotographer] Action %1 started as a character gesture", action), LogLevel.NORMAL);
+			return;
+		}
+
+		// The gesture API refuses some states (it is meant for the commanding menu): drive the graph directly.
+		CharacterAnimationComponent anim = controller.GetAnimationComponent();
+		if (!anim)
+			return;
+
+		if (m_iGestureCommand == -1)
+			m_iGestureCommand = anim.BindCommand("CMD_Gestures");
+
+		anim.CallCommand(m_iGestureCommand, action, 0.0);
+		Print(string.Format("[WarPhotographer] Action %1 sent to the anim graph (gesture refused)", action), LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Keep the lowered carry hold playing over locomotion while the camera is held and not raised (local player).
+	protected void UpdateCarry(CharacterControllerComponent controller, bool held, bool raised)
+	{
+		// Off: the game refuses this gesture almost every time while a weapon is ready (tested 2026-12-11). The carry
+		// hold is in the locomotion lines instead.
+		if (!CARRY_GESTURE)
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		bool want = held && !raised && IsLocalPlayerCamera();
+
+		// Like the vanilla loiter: aiming, raising or firing cancels the gesture so the camera can come up.
+		InputManager input = GetGame().GetInputManager();
+		if (want && input && (input.GetActionValue("CharacterWeaponADS") || input.GetActionValue("CharacterRaiseWeapon") || input.GetActionValue("CharacterFire")))
+		{
+			m_fCarryHoldOffMs = now + 600;
+		}
+
+		if (now < m_fCarryHoldOffMs)
+			want = false;
+
+		if (!want)
+		{
+			if (m_bCarrying)
+			{
+				m_bCarrying = false;
+				if (controller.IsPlayingGesture())
+					controller.StopCharacterGesture();
+			}
+			return;
+		}
+
+		// Another gesture (one of the hand actions) is playing: let it finish, then take over again.
+		bool playing = controller.IsPlayingGesture();
+		if (playing != m_bCarryLogPlaying)
+		{
+			m_bCarryLogPlaying = playing;
+			Print(string.Format("[WarPhotographer] Gesture playing: %1", playing), LogLevel.NORMAL);
+		}
+
+		if (playing || now < m_fCarryRetryMs)
+			return;
+
+		m_fCarryRetryMs = now + 500;
+		m_bCarrying = controller.TryStartCharacterGesture(ACTION_CARRY, 0);
+		Print(string.Format("[WarPhotographer] Carry gesture start: %1 (can use item %2)", m_bCarrying, controller.CanUseItem()), LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PlayFilmIn()
+	{
+		if (m_bChangingRoll)
+			PlayAction(ACTION_FILM_IN, ACTION_FILM_IN_MS);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	// Film advance lever
 	//------------------------------------------------------------------------------------------------
 	//! Client: one stroke of the advance lever. Winds the film on and cocks the shutter.
@@ -632,6 +750,7 @@ class WP_CameraComponent : ScriptComponent
 
 		m_bAdvancing = true;
 		m_fLastAdvanceMs = GetGame().GetWorld().GetWorldTime();
+		PlayAction(ACTION_WIND, ACTION_WIND_MS);
 		GetAdvanceLever().Play(WP_Settings.Get().m_fFilmAdvanceTime);
 		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
@@ -691,6 +810,7 @@ class WP_CameraComponent : ScriptComponent
 		int index = lenses.Find(m_eLens);
 		m_eNextLens = lenses[(index + 1) % lenses.Count()];
 		m_bSwappingLens = true;
+		PlayAction(ACTION_LENS, ACTION_LENS_MS);
 
 		float swapTime = WP_Settings.Get().m_fLensSwapTime;
 		int delayMs = swapTime * 1000;
@@ -827,6 +947,9 @@ class WP_CameraComponent : ScriptComponent
 		}
 
 		m_bChangingRoll = true;
+		PlayAction(ACTION_FILM_OUT, ACTION_FILM_OUT_MS);
+		GetGame().GetCallqueue().Remove(PlayFilmIn);
+		GetGame().GetCallqueue().CallLater(PlayFilmIn, ACTION_FILM_OUT_MS);
 		float changeTime = WP_Settings.Get().m_fRollChangeTime;
 		int delayMs = changeTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishRollChange, delayMs);
@@ -860,6 +983,7 @@ class WP_CameraComponent : ScriptComponent
 			return;
 
 		GetGame().GetCallqueue().Remove(FinishRollChange);
+		GetGame().GetCallqueue().Remove(PlayFilmIn);
 		m_bChangingRoll = false;
 		GetOnCameraStateChanged().Invoke(this);
 	}

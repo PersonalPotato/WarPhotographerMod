@@ -33,7 +33,7 @@ POSES = os.path.join(ROOT, "tools", "anim", "ke100", "poses")
 ANIMS = os.path.join(ROOT, "Anims", "WarPhotographer")
 OUT = os.path.join(ANIMS, "KE100")
 STANCES = {"stand": ("Stand", "Idle"), "crouch": ("Crouch", "Cro"), "prone": ("Prone", "Pne")}
-LENSES = ("28", "50", "200")
+LENSES = ("28", "50", "200", "carry")  # carry: the lowered hold (camera at the chest)
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 

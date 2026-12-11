@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{7BDD03F27A5E1923}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_slope_up_walkB_ras_Cro.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -8,7 +8,7 @@ AnimSetInstanceSource {
    Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.Idle" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.ReloadActionBolt" {
    Resource "{74ACC39F801E8617}Assets/Weapons/Handguns/M9/anims/anm/p_pst_erc_m9_reloadAction_Closed_cocked.anm"
@@ -32,7 +32,7 @@ AnimSetInstanceSource {
    Resource "{206BC21023CF83AC}Assets/Weapons/Handguns/M9/anims/anm/p_m9_fire.anm"
   }
   AnimSetInstanceSource_Line "Reload.Pne.Idle" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Pne.ReloadActionBolt" {
    Resource "{CB1D0B95BA1AAD9E}Assets/Weapons/Handguns/M9/anims/anm/p_pst_pne_m9_reloadAction_Closed_cocked.anm"
@@ -62,10 +62,10 @@ AnimSetInstanceSource {
    Resource "{2CCBE8A0CB0F29FF}Assets/Weapons/Handguns/M9/anims/anm/p_pst_m9_finger_trigger_out.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.Idle_finger" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Pne.Idle_finger" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.Cocked" {
    Resource "{1C00EE5306C91A4B}Assets/Weapons/Handguns/M9/anims/anm/p_m9_empty.anm"
@@ -89,10 +89,10 @@ AnimSetInstanceSource {
    Resource "{7EC4179F7E576539}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_on.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.IKOffset" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Pne.IKOffset" {
-   Resource "{DDBA3F7042C6A75D}Anims/WarPhotographer/WP_Camera_IK.anm"
+   Resource "{501C1E98496D958D}Anims/WarPhotographer/KE100/WP_KE100_IK.anm"
   }
   AnimSetInstanceSource_Line "Reload.Erc.Switch_Mode_On" {
    Resource "{7EC4179F7E576539}Assets/Weapons/Handguns/M9/anims/anm/p_m9_erc_modes_on.anm"

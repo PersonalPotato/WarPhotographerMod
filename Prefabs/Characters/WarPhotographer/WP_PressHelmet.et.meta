@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{7C2E5A91D04B3F18}Prefabs/Characters/WarPhotographer/WP_PressHelmet.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+ }
+}

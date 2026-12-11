@@ -1,0 +1,12 @@
+GenericEntity : "{93690AE7A4BAD926}Prefabs/Characters/Core/Vest_Base.et" {
+ ID "6B4F2D8E3CA15072"
+ components {
+  MeshObject "{5312D798A817A294}" {
+   Object "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"
+  }
+  BaseLoadoutClothComponent "{5312D798A71DFBB1}" {
+   WornModel "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"
+   ItemModel "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"
+  }
+ }
+}

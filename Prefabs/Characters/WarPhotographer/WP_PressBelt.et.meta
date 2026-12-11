@@ -1,0 +1,7 @@
+MetaFileClass {
+ Name "{3D8F6B20E1A74C95}Prefabs/Characters/WarPhotographer/WP_PressBelt.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+ }
+}

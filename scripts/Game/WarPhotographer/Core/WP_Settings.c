@@ -70,13 +70,13 @@ class WP_Settings
 
 	// --- Camera handling (owned by Camera) ---
 	//! Seconds to change lens (plan: "Swapping takes about 3 seconds").
-	float m_fLensSwapTime = 3.0;
+	float m_fLensSwapTime = 3.8; // the KE-100 lens change clip is 113 frames
 	//! Hold the advance input this long to start a lens change instead, in seconds.
 	float m_fLensSwapHoldTime = 0.5;
 	//! Seconds to change the film roll (plan: "about 4 seconds and can't be interrupted").
-	float m_fRollChangeTime = 4.0;
+	float m_fRollChangeTime = 7.6; // film out (101 frames) then film in (127 frames)
 	//! Seconds one stroke of the film advance lever takes.
-	float m_fFilmAdvanceTime = 0.35;
+	float m_fFilmAdvanceTime = 0.8; // the wind clip is 25 frames
 	//! Breathing sway at the eye, standing still, rested, 50mm, in degrees.
 	float m_fSwayAmplitude = 0.25;
 	//! Breathing rate in Hz.

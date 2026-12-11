@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{1592E4B452E98CE7}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_runB_ads.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

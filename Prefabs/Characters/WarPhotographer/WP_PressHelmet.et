@@ -1,0 +1,12 @@
+GameEntity : "{B74A4FF0DD8BB116}Prefabs/Characters/HeadGear/Helmet_PASGT_01/Helmet_PASGT_01.et" {
+ ID "5A3E1C7D2B904F61"
+ components {
+  MeshObject "{5112706CD4157AE0}" {
+   Object "{909A58235327E71E}Assets/Characters/WarPhotographer/PressHelmet/WP_PASGT_Helmet.xob"
+  }
+  BaseLoadoutClothComponent "{5112706CD4157AF8}" {
+   WornModel "{909A58235327E71E}Assets/Characters/WarPhotographer/PressHelmet/WP_PASGT_Helmet.xob"
+   ItemModel "{909A58235327E71E}Assets/Characters/WarPhotographer/PressHelmet/WP_PASGT_Helmet.xob"
+  }
+ }
+}

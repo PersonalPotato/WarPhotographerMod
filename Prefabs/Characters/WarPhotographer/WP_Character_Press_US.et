@@ -6,7 +6,10 @@ SCR_ChimeraCharacter : "{26A9756790131354}Prefabs/Characters/Factions/BLUFOR/US_
      Prefab "{19F845AA948CAD65}Prefabs/Characters/WarPhotographer/WP_PressVest.et"
     }
     LoadoutSlotInfo Vest {
-     Prefab ""
+     Prefab "{3D8F6B20E1A74C95}Prefabs/Characters/WarPhotographer/WP_PressBelt.et"
+    }
+    LoadoutSlotInfo Hat {
+     Prefab "{7C2E5A91D04B3F18}Prefabs/Characters/WarPhotographer/WP_PressHelmet.et"
     }
    }
   }
