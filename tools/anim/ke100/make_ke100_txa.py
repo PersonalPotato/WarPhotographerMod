@@ -15,8 +15,12 @@ It does what the Enfusion Blender Tools and Workbench's TxaExporter do together,
 Checked against Workbench: run with --check and it rebuilds WP_Camera_FaceADS_Pne.txa from the channel data in
 scripts/WorkbenchGame/WarPhotographer/WP_AnimExportData.c, matching it within 0.005 mm and 1e-7 (quaternion).
 
-Collision is not animated on the Blender rig (it stays at the origin), so its key is copied from Simon's FaceADS pose
-for the same stance (Idle, Cro, Pne), which came from the game.
+Two nodes are not animated on the Blender rig, so their keys are copied from Simon's FaceADS pose for the same stance
+(Idle, Cro, Pne), which came from the game (GAME_KEYS):
+  * Collision stays at the origin on the rig.
+  * LeftHandProp stays at its rest spot, about 0.9 m from the posed hand, so a left-hand item (spare lens, cassette)
+    would float at knee height. In game it sits at a fixed offset from LeftHand (the same in every stance and in the
+    vanilla M9 grip, tools/anim/m9_ik_pose.txt), and that local key is used on every frame.
 
 Usage (from the repo root; any Python 3, e.g. Blender's):
   python tools/anim/ke100/make_ke100_txa.py           writes Anims/WarPhotographer/KE100/WP_KE100_<Stance>_<Lens>.txa
@@ -196,6 +200,18 @@ def check():
     print("WP_AnimExportData.c holds the channel data of one of these; that one must match (~1e-6 m, ~1e-7).")
 
 
+GAME_KEYS = ("Collision", "LeftHandProp")
+
+
+def game_keys(ref):
+    """Local keys of GAME_KEYS taken from a FaceADS reference .txa (node name -> (t, q))."""
+    out = {}
+    for name in GAME_KEYS:
+        node = next(n for n in ref if n["name"] == name)
+        out[name] = (node["t"] or [0, 0, 0], node["q"] or [0, 0, 0, 1])
+    return out
+
+
 def main():
     if "--check" in sys.argv:
         check()
@@ -203,14 +219,14 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for stance, (stance_name, face) in STANCES.items():
         ref = parse_txa(os.path.join(ANIMS, "WP_Camera_FaceADS_%s.txa" % face))
-        collision = next(n for n in ref if n["name"] == "Collision")
+        fixed = game_keys(ref)
         for lens in LENSES:
             keys = keys_from_pose(os.path.join(POSES, "WP_KE100_%s_%s.txt" % (stance, lens)))
             missing = [n["name"] for n in ref if n["name"] not in keys]
             if missing:
                 raise SystemExit("pose %s_%s has no %s" % (stance, lens, ", ".join(missing)))
             loc = local_keys(ref, keys)
-            loc["Collision"] = (collision["t"] or [0, 0, 0], collision["q"] or [0, 0, 0, 1])
+            loc.update(fixed)
             prop = keys["RightHandProp"]
             cam = keys["camera"]
             err = max(abs(a - b) for a, b in zip(prop, cam))
