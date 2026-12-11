@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{4529C8FF1A75B9A6}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Stand_200.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

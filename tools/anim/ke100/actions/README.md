@@ -1,7 +1,19 @@
 # KE-100 action animations: hand-off
 
-These are the camera-handling animations, built on the approved hold poses (`../poses/`). Like the poses, they are
-plain per-frame data, not `.anm` files yet. Turning them into `.anm` is the Workbench side's job.
+These are the camera-handling animations, built on the approved hold poses (`../poses/`). `../make_ke100_action_txa.py`
+turns the character part into `.txa` in `Anims/WarPhotographer/KE100/Actions/`, and registering those in Workbench
+gives the `.anm`.
+
+**Known gaps (11 Dec 2026):**
+- **Cut-off exports.** The 28 mm and 200 mm files of `wind`, `film_out` and `film_in` were exported with a fixed
+  16-frame range, so they stop partway. The converter skips them; they need exporting again at the action's full
+  length. The 28/200 `shutter` and `finger_*` files were 16 frames too, but their extra frames only hold the last
+  pose, so they are trimmed to the 50 mm length (the hold poses are the same for every lens).
+- **Twist bones.** Frame 0 of every action has `RightArmTwist` about 16 degrees off the pose files, and the left
+  forearm twist a little, while every bone position matches. A blend into the action covers it.
+- **`LeftHandProp`** ends `film_out` at the belt with the cassette and starts `film_in` there, not at the hold pose.
+- **Camera parts and props** (lever, release, mirror, rewind knob, back, cassette, leader, lens) are not converted:
+  they need their own animations on the camera model.
 
 ## Actions
 

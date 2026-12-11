@@ -17,6 +17,7 @@ folder holds the pose data, the rules behind it and the scripts that made it.
 | `previews/pose_<stance>_<lens>.jpg` | Render of each pose from five angles (front, right, back, below, full body). Use these to check an import. |
 | `GRIP_RULES.md` | How people actually hold an SLR, and the rules the poses follow: finger angles, joint limits, per-lens left hand, gameplay rules. |
 | `grip_v1_rig.json` | The approved hand state: both hand IK controls in camera space, plus every finger control's local rotation, on Bohemia's Rigify example rig. |
+| `make_ke100_action_txa.py` | Writes the action `.txa` files from `actions/` into `Anims/WarPhotographer/KE100/Actions/` (`WP_KE100_<Action>_<Stance>_<Lens>.txa`): the same maths per frame, character only. It trims held padding frames and skips clips that were exported cut off (see `actions/README.md`). |
 | `make_ke100_txa.py` | Writes the nine `.txa` files from `poses/`, the same maths as the Enfusion Blender Tools and Workbench's TxaExporter, no Workbench needed. `--check` rebuilds a FaceADS `.txa` from `WP_AnimExportData.c` to prove the converter matches Workbench. |
 | `grip_lab.py`, `grip_poses.py` | The Blender 4.2 scripts that built and rendered the poses. For reference only. They need Bohemia's `Character_AnimationRig_Example.blend` and `Handgun_M9.blend` (Arma Reforger Tools sample data) plus our camera source .blends, none of which are in this repo. You don't need to run them. |
 
