@@ -81,6 +81,34 @@ Host settings: `m_bKeepImages` (off by default) also writes each image to
 Self-test checks (`WP_ImageTests`, diag builds): BC1 write and read back, header refusals, wire sizes, retention day
 maths, and the store's rules with made-up records.
 
+## Front page push: everyone sees the pictures
+
+At round end `WP_FrontPageDesk.Publish` sends the page text, then calls `WP_ImagePusher.Start` with the page's photo
+ids in page order.
+
+1. Every 100 ms the pusher queues a transfer for each (player, photo) pair whose image the server's store has. The
+   photographer of a photo is skipped: their machine took it. A photo whose upload is still under way when the round
+   ends is queued as soon as it lands.
+2. Parts (`m_iImagePartInts`, 8 KB) go out with `WP_SendPushedImagePart`, round-robin over the players of the most
+   urgent photo still going, so the lead reaches everyone before the supporting photos start. Budget:
+   `m_iImagePushBytesPerSec` (2 MB/s) across the server, and at most `m_iImagePushPlayerBytesPerSec` (256 KB/s) to one
+   player. A 5-photo page is about 850 KB a player.
+3. `WP_ImageReceiver` on each machine checks the header, order and checksum, writes
+   `<m_sCaptureFolder>/received/<photoId>.dds` and calls `WP_PhotoThumbnail.Register`. The open page rebuilds with the
+   picture (`GetOnRegistered`). The folder is emptied when a new world starts. A machine that can't write the file
+   keeps the re-shoot or captioned frame.
+4. A player who connects while the page is up gets the page (`WP_FrontPageDesk.SendPageTo`) on the next tick and then
+   the images.
+
+Testing on one machine (diag builds): `-wpPushToSelf` pushes every photo to its own photographer too, and the
+receiver replaces the local image with the pushed copy (log: `Image push: photo #N to player M done`, then
+`Image receiver: photo #N in`). On a listen host the part goes to the receiver by a direct call, not an RPC, so this
+checks the pusher, budget and receiver but not the network.
+
+Not covered yet: a player who leaves and rejoins during the page doesn't get the images again; a supporting-photo
+size smaller than the upload (`m_iWireSupportingWidth` in the plan) would need the server to re-encode, so every page
+photo goes at the uploaded 720x480.
+
 ## Format test (`-wpCaptureSpike`)
 
 `WP_CaptureSpike` (diag builds only) first tests the format: it writes `spike_bc1.dds`, `spike_rgba.dds` and

@@ -116,6 +116,28 @@ class WP_ImageStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Player who uploaded photoId's image (its photographer), 0 if the server has none.
+	int GetUploaderId(int photoId)
+	{
+		WP_ServerImage image = m_mImages.Get(photoId);
+		if (!image)
+			return 0;
+
+		return image.m_iUploaderId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Checksum of a complete image (WP_DdsHeader.Checksum), for the push to players.
+	int GetChecksum(int photoId)
+	{
+		WP_ServerImage image = m_mImages.Get(photoId);
+		if (!image)
+			return 0;
+
+		return image.m_iChecksum;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Drop photoId's image or upload from memory (a kept file stays). Self-test cleanup, admin tools.
 	void Forget(int photoId)
 	{

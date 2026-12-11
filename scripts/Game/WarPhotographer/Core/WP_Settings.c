@@ -300,6 +300,11 @@ class WP_Settings
 	//! With m_bKeepImages, delete kept images older than this many days when the server starts (0 = keep forever).
 	int m_iImageRetentionDays = 14;
 	string m_sImageFolder = "$profile:WarPhotographer/images";
+	//! Round-end push of the front page photos to every player, across all players (2 MB/s: the lead reaches 64
+	//! players in about 5 s, the whole page in about 27 s).
+	int m_iImagePushBytesPerSec = 2097152;
+	//! Most one player gets per second, so one fast link doesn't take the whole budget.
+	int m_iImagePushPlayerBytesPerSec = 262144;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
