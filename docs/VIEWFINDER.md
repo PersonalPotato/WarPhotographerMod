@@ -19,7 +19,12 @@ the stock binocular optics HUD is hidden for that time.
 - **Exposure scale** (black strip under the image): `-3 .. +3` stops (`m_fMeterRangeEv`), marker under the reading, green within
   `m_fMeterCorrectBandEv`, blinking at the end mark when off the scale. Same number as the photo look and the scorer
   (`WP_Exposure.GetExposureError`, sign flipped so + is over-exposed).
-- **Shutter:** a short blackout (`m_iViewfinderBlackoutMs`); refusals ("OUT OF FILM") show above the scale.
+- **Shutter:** a short blackout, like the mirror going up; refusals ("OUT OF FILM") show above the scale. With no
+  real image for the shot it starts at the press and lasts `m_iViewfinderBlackoutMs`. When Capture takes an image it
+  hides the whole overlay for the screenshot in the same frame, so the blackout waits (`WP_ShutterBlackout`) and
+  plays once the screenshot is done, for `m_iViewfinderBlackoutAfterCaptureMs`: press, 4 to 6 clean frames, a black
+  flash, the finder back. It is never drawn while the overlay is hidden for a capture, so it can't end up in the
+  photo. A grab that held the screen longer than `m_iViewfinderBlackoutLateMs` skips it. Self-test: `WP_ViewfinderTests`.
 - **Readability:** the photo look's exposure shift reaches the UI overlay too (PC test, 10 Dec 2026: a 55% black
   band measured 24% darker than a blown-out picture, and lighter than an under-exposed one). Only opaque black stays
   black when brightened, so the readouts sit on opaque black strips outside the image, and lines and text inside the
