@@ -39,6 +39,12 @@ class WP_UgcFilter
 		if (!WP_Settings.Get().m_bHideBlockedUgc || System.IsConsoleApp())
 			return true;
 
+#ifdef ENABLE_DIAG
+		// One-machine check of how hidden content looks: treat every author, yourself included, as blocked
+		if (System.IsCLIParam("wpUgcHideAll"))
+			return false;
+#endif
+
 		int localPlayerId = SCR_PlayerController.GetLocalPlayerId();
 		if (authorId > 0 && authorId == localPlayerId)
 			return true;
