@@ -292,10 +292,13 @@ class WP_ImageTests
 		Upload(store, playerId, tooBigId, big, 0, thumbSide);
 		Check(!store.IsThumbPending(tooBigId), "a thumbnail larger than asked for is refused");
 
-		array<ref WP_PhotoRecord> own = {};
-		own.Insert(MakeRecord(ownId, playerId));
-		store.OnPhotosFiled(own, playerId);
-		Check(!store.IsThumbPending(ownId), "filing your own roll asks for no thumbnails");
+		if (!WP_ImagePusher.PushToSelf())
+		{
+			array<ref WP_PhotoRecord> own = {};
+			own.Insert(MakeRecord(ownId, playerId));
+			store.OnPhotosFiled(own, playerId);
+			Check(!store.IsThumbPending(ownId), "filing your own roll asks for no thumbnails");
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

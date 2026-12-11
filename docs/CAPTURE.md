@@ -89,7 +89,8 @@ them like any other copy, but a select's 720 request always goes ahead of thumbn
 checked like an upload (no larger than asked for), relayed straight to the filer in one go
 (`WP_ImagePusher.SendWhole`) and not kept on the server. A full roll takes a while on your machine (about a second a
 frame), so thumbnails get a longer stall timeout (`m_iRollThumbTimeoutMs`, 3 min). If you have left, the filer sees
-placeholders.
+placeholders. With `-wpPushToSelf` (diag) your own rolls count as carried, so this can be tested on one
+machine: the sheet shows the 240x160 thumbnails in place of your own frames.
 
 The filer's contact sheet listens to `WP_PhotoThumbnail.GetOnRegistered` and redraws as frames arrive. A received
 thumbnail is replaced by the 720 front page copy if that photo makes the page; never the other way round

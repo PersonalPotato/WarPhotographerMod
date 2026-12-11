@@ -253,7 +253,11 @@ class WP_ImageStore
 		int asked = 0;
 		foreach (WP_PhotoRecord record : records)
 		{
-			if (!record || record.m_iPhotographerId == filedById || record.m_iClientShotId <= 0)
+			// (-wpPushToSelf treats your own rolls as carried, to test this on one machine)
+			if (!record || record.m_iClientShotId <= 0)
+				continue;
+
+			if (record.m_iPhotographerId == filedById && !WP_ImagePusher.PushToSelf())
 				continue;
 
 			if (m_mThumbs.Contains(record.m_iPhotoId) || !IsConnected(record.m_iPhotographerId))
