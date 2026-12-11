@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{480601C0395AC0B8}Anims/WarPhotographer/KE100/Actions/WP_KE100_FingerOut_Prone_50.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

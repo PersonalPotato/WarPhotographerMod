@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{5A706AB689AFDA4F}Anims/WarPhotographer/KE100/Actions/WP_KE100_FilmIn_Stand_28.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

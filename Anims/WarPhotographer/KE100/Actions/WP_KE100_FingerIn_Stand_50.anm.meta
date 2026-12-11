@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{DF388CDA63F76620}Anims/WarPhotographer/KE100/Actions/WP_KE100_FingerIn_Stand_50.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

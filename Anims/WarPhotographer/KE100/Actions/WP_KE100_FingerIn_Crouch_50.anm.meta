@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{66D723486F411255}Anims/WarPhotographer/KE100/Actions/WP_KE100_FingerIn_Crouch_50.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

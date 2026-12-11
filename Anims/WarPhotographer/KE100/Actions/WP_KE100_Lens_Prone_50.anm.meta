@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{177C285728299A2D}Anims/WarPhotographer/KE100/Actions/WP_KE100_Lens_Prone_50.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{CF5B95A8FD86CCAD}Anims/WarPhotographer/KE100/Actions/WP_KE100_Wind_Prone_50.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}
