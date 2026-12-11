@@ -178,6 +178,9 @@ class WP_ContactSheetUI
 	{
 		Close(false);
 
+		// A carried roll's images and captions typed by someone this player blocked (or no UGC privilege) don't show
+		WP_UgcFilter.ApplyToSheet(sheet);
+
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
 			return;
@@ -207,13 +210,36 @@ class WP_ContactSheetUI
 			LockControls(true);
 
 		StartListening();
+		// Pictures that arrive while the sheet is open (a teammate's frames from a roll you filed) swap in
+		WP_PhotoThumbnail.GetOnRegistered().Remove(OnPhotoRegistered);
+		WP_PhotoThumbnail.GetOnRegistered().Insert(OnPhotoRegistered);
 		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPhotoRegistered(int photoId, string path)
+	{
+		if (!m_Sheet)
+			return;
+
+		foreach (WP_ContactFrame frame : m_Sheet.m_aFrames)
+		{
+			if (frame.m_iPhotoId == photoId)
+			{
+				// A roll's thumbnails come in a stream: redraw once they settle, not from inside the invoker
+				GetGame().GetCallqueue().Remove(Refresh);
+				GetGame().GetCallqueue().CallLater(Refresh, 250);
+				return;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Put the sheet away. notify tells the player how many selects they have with the desk.
 	void Close(bool notify = true)
 	{
+		WP_PhotoThumbnail.GetOnRegistered().Remove(OnPhotoRegistered);
+		GetGame().GetCallqueue().Remove(Refresh);
 		StopListening();
 		LockControls(false);
 		GetGame().GetCallqueue().Remove(ClearMessage);
@@ -416,7 +442,7 @@ class WP_ContactSheetUI
 		if (focused)
 			AddBorder(m_wGrid, x - 5 * s, y - 5 * s, w + 10 * s, h + 10 * s, 3 * s, COLOR_FOCUS);
 
-		FrameWidget photo = WP_PhotoThumbnail.Create(m_wGrid, frame.m_iPhotoId, frame.m_sSubject, x, y, w, h, 12 * s);
+		FrameWidget photo = WP_PhotoThumbnail.Create(m_wGrid, frame.m_iPhotoId, frame.m_sSubject, x, y, w, h, 12 * s, null, !frame.m_bHideImage);
 		if (!photo)
 			return;
 
@@ -484,7 +510,7 @@ class WP_ContactSheetUI
 
 		// The picture
 		float picH = w / WP_LensData.FRAME_ASPECT;
-		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.GetCaptionText(), 0, y, w, picH, 26 * s);
+		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.GetCaptionText(), 0, y, w, picH, 26 * s, null, !frame.m_bHideImage);
 		if (photo)
 		{
 			TextWidget tag = WP_UIHelper.CreateText(photo, frame.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, 20 * s, COLOR_TEXT);

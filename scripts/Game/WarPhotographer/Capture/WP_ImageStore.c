@@ -31,6 +31,9 @@ class WP_ServerImage
 	int m_iHeight;
 	bool m_bComplete;
 	bool m_bSelect;
+	bool m_bThumb;			//!< a contact thumbnail for a carried roll, relayed to m_iRelayTo and not kept
+	int m_iRelayTo;
+	int m_iLongSide;		//!< the size asked for, so a cancel stops only this request
 	ref array<int> m_aInts = {};
 }
 
@@ -40,6 +43,8 @@ class WP_ImageStore
 	protected static BaseWorld s_World;
 
 	protected ref map<int, ref WP_ServerImage> m_mImages = new map<int, ref WP_ServerImage>();
+	//! Contact thumbnails on their way from a photographer to the teammate who filed their roll (photo id -> upload)
+	protected ref map<int, ref WP_ServerImage> m_mThumbs = new map<int, ref WP_ServerImage>();
 	protected ref map<int, int> m_mRateWindowStart = new map<int, int>();	//!< player id -> tick of the current 1 s window
 	protected ref map<int, int> m_mRateWindowBytes = new map<int, int>();	//!< player id -> bytes in that window
 	protected ref WP_ImageReadyInvoker m_OnImageReady = new WP_ImageReadyInvoker();
@@ -71,7 +76,10 @@ class WP_ImageStore
 		m_sSession = string.Format("%1%2%3_%4%5%6", year, Pad2(month), Pad2(day), Pad2(hour), Pad2(minute), Pad2(second));
 
 		if (IsAuthority())
+		{
 			WP_PictureDesk.Get().GetOnSelectChanged().Insert(OnSelectChanged);
+			WP_GalleryManager.Get().GetOnPhotosFiled().Insert(OnPhotosFiled);
+		}
 
 		if (IsAuthority() && WP_Settings.Get().m_bKeepImages)
 		{
@@ -116,6 +124,46 @@ class WP_ImageStore
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Player who uploaded photoId's image (its photographer), 0 if the server has none.
+	int GetUploaderId(int photoId)
+	{
+		WP_ServerImage image = m_mImages.Get(photoId);
+		if (!image)
+			return 0;
+
+		return image.m_iUploaderId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True while a contact thumbnail of photoId is on its way to a filer (self-test, debugging).
+	bool IsThumbPending(int photoId)
+	{
+		return m_mThumbs.Contains(photoId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Long side the server asked for (m_iWireImageLongSide), 0 if it has no image.
+	int GetLongSide(int photoId)
+	{
+		WP_ServerImage image = m_mImages.Get(photoId);
+		if (!image)
+			return 0;
+
+		return image.m_iLongSide;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Checksum of a complete image (WP_DdsHeader.Checksum), for the push to players.
+	int GetChecksum(int photoId)
+	{
+		WP_ServerImage image = m_mImages.Get(photoId);
+		if (!image)
+			return 0;
+
+		return image.m_iChecksum;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Drop photoId's image or upload from memory (a kept file stays). Self-test cleanup, admin tools.
 	void Forget(int photoId)
 	{
@@ -154,7 +202,7 @@ class WP_ImageStore
 			if (!image.m_bComplete)
 			{
 				// Stop the photographer's upload; a later pick asks again
-				SendRequest(image.m_iUploaderId, record.m_iPhotoId, 0);
+				SendRequest(image.m_iUploaderId, record.m_iPhotoId, -image.m_iLongSide);
 				m_mImages.Remove(record.m_iPhotoId);
 			}
 
@@ -186,10 +234,53 @@ class WP_ImageStore
 		image.m_iRequestedAt = System.GetTickCount();
 		image.m_iLastPartAt = image.m_iRequestedAt;
 		image.m_bSelect = true;
+		image.m_iLongSide = settings.m_iWireImageLongSide;
 		m_mImages.Set(record.m_iPhotoId, image);
 
 		SendRequest(record.m_iPhotographerId, record.m_iPhotoId, settings.m_iWireImageLongSide);
 		StartChecking();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: rolls were filed (WP_GalleryManager.GetOnPhotosFiled). For frames someone else shot, ask each
+	//! photographer for small contact thumbnails, so the filer's contact sheet shows real frames.
+	void OnPhotosFiled(array<ref WP_PhotoRecord> records, int filedById)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (!IsAuthority() || !records || !settings.m_bPhotoImages || !settings.m_bRollThumbnails)
+			return;
+
+		int asked = 0;
+		foreach (WP_PhotoRecord record : records)
+		{
+			// (-wpPushToSelf treats your own rolls as carried, to test this on one machine)
+			if (!record || record.m_iClientShotId <= 0)
+				continue;
+
+			if (record.m_iPhotographerId == filedById && !WP_ImagePusher.PushToSelf())
+				continue;
+
+			if (m_mThumbs.Contains(record.m_iPhotoId) || !IsConnected(record.m_iPhotographerId))
+				continue;
+
+			WP_ServerImage thumb = new WP_ServerImage();
+			thumb.m_iPhotoId = record.m_iPhotoId;
+			thumb.m_iUploaderId = record.m_iPhotographerId;
+			thumb.m_iRequestedAt = System.GetTickCount();
+			thumb.m_iLastPartAt = thumb.m_iRequestedAt;
+			thumb.m_bThumb = true;
+			thumb.m_iRelayTo = filedById;
+			thumb.m_iLongSide = settings.m_iRollThumbLongSide;
+			m_mThumbs.Set(record.m_iPhotoId, thumb);
+			SendRequest(record.m_iPhotographerId, record.m_iPhotoId, thumb.m_iLongSide);
+			asked++;
+		}
+
+		if (asked > 0)
+		{
+			WP_Log.Debug(string.Format("Image store: asked for %1 contact thumbnails for player %2's filing", asked, filedById));
+			StartChecking();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -210,15 +301,22 @@ class WP_ImageStore
 	// Receiving
 	//------------------------------------------------------------------------------------------------
 	//! Server: one part of an image from senderId (the RPC sender, never a parameter the client chose).
-	//! partCount 0 means the photographer has no image for it.
-	void HandleImagePart(int senderId, int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	//! longSide is the size the server asked for (a select's copy, or a contact thumbnail). partCount 0 means the
+	//! photographer has no image for it.
+	void HandleImagePart(int senderId, int photoId, int longSide, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
 	{
 		if (!IsAuthority())
 			return;
 
 		WP_Settings settings = WP_Settings.Get();
-		WP_ServerImage image = m_mImages.Get(photoId);
-		if (!image || image.m_bComplete || image.m_iUploaderId != senderId)
+		bool thumbPart = longSide == settings.m_iRollThumbLongSide;
+		WP_ServerImage image;
+		if (thumbPart)
+			image = m_mThumbs.Get(photoId);
+		else
+			image = m_mImages.Get(photoId);
+
+		if (!image || image.m_bComplete || image.m_iUploaderId != senderId || image.m_iLongSide != longSide)
 		{
 			WP_Log.Debug(string.Format("Image store: ignored an image part for photo #%1 from player %2 (not asked for)", photoId, senderId));
 			return;
@@ -227,11 +325,11 @@ class WP_ImageStore
 		if (partCount <= 0)
 		{
 			WP_Log.Debug(string.Format("Image store: player %1 has no image for photo #%2", senderId, photoId));
-			m_mImages.Remove(photoId);
+			Discard(image);
 			return;
 		}
 
-		if (!image.m_bSelect)
+		if (!image.m_bThumb && !image.m_bSelect)
 		{
 			Refuse(image, "no longer a select");
 			return;
@@ -246,7 +344,12 @@ class WP_ImageStore
 		if (part == 0)
 		{
 			int width, height, declaredInts;
-			if (!WP_DdsHeader.CheckBc1(data, settings.m_iMaxImageSide, width, height, declaredInts))
+			// A thumbnail may be no larger than asked for
+			int maxSide = settings.m_iMaxImageSide;
+			if (image.m_bThumb)
+				maxSide = image.m_iLongSide;
+
+			if (!WP_DdsHeader.CheckBc1(data, maxSide, width, height, declaredInts))
 			{
 				Refuse(image, "not a BC1 DDS of an allowed size");
 				return;
@@ -291,7 +394,32 @@ class WP_ImageStore
 			return;
 		}
 
-		Complete(image);
+		if (image.m_bThumb)
+			Relay(image);
+		else
+			Complete(image);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A contact thumbnail is in: send it straight on to the filer and forget it.
+	protected void Relay(WP_ServerImage thumb)
+	{
+		m_mThumbs.Remove(thumb.m_iPhotoId);
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(thumb.m_iRelayTo));
+		if (!controller)
+			return;
+
+		WP_ImagePusher.SendWhole(controller, thumb.m_iPhotoId, thumb.m_iLongSide, thumb.m_aInts, thumb.m_iChecksum);
+		WP_Log.Debug(string.Format("Image store: contact thumbnail of photo #%1 relayed to player %2 (%3 KB)", thumb.m_iPhotoId, thumb.m_iRelayTo, thumb.m_iTotalInts * 4 / 1024));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Discard(WP_ServerImage image)
+	{
+		if (image.m_bThumb)
+			m_mThumbs.Remove(image.m_iPhotoId);
+		else
+			m_mImages.Remove(image.m_iPhotoId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -317,8 +445,8 @@ class WP_ImageStore
 	protected void Refuse(WP_ServerImage image, string why)
 	{
 		WP_Log.Warning(string.Format("Image store: refused the image for photo #%1 from player %2: %3", image.m_iPhotoId, image.m_iUploaderId, why));
-		SendRequest(image.m_iUploaderId, image.m_iPhotoId, 0);
-		m_mImages.Remove(image.m_iPhotoId);
+		SendRequest(image.m_iUploaderId, image.m_iPhotoId, -image.m_iLongSide);
+		Discard(image);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -399,16 +527,29 @@ class WP_ImageStore
 	//------------------------------------------------------------------------------------------------
 	protected void CheckStalled()
 	{
-		int timeout = WP_Settings.Get().m_iImageUploadTimeoutMs;
+		bool pendingImages = DropStalled(m_mImages, WP_Settings.Get().m_iImageUploadTimeoutMs);
+		// Thumbnails queue behind each other on the photographer's machine (a whole roll), so they get longer
+		bool pendingThumbs = DropStalled(m_mThumbs, WP_Settings.Get().m_iRollThumbTimeoutMs);
+		if (!pendingImages && !pendingThumbs)
+		{
+			GetGame().GetCallqueue().Remove(CheckStalled);
+			m_bTicking = false;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Drop uploads in uploads with no part for timeoutMs, or whose photographer left. True if any are still going.
+	protected bool DropStalled(notnull map<int, ref WP_ServerImage> uploads, int timeoutMs)
+	{
 		int now = System.GetTickCount();
 		bool pending = false;
 		array<int> stalled = {};
-		foreach (int photoId, WP_ServerImage image : m_mImages)
+		foreach (int photoId, WP_ServerImage image : uploads)
 		{
 			if (image.m_bComplete)
 				continue;
 
-			if (now - image.m_iLastPartAt > timeout || !IsConnected(image.m_iUploaderId))
+			if (now - image.m_iLastPartAt > timeoutMs || !IsConnected(image.m_iUploaderId))
 				stalled.Insert(photoId);
 			else
 				pending = true;
@@ -417,14 +558,10 @@ class WP_ImageStore
 		foreach (int stalledId : stalled)
 		{
 			WP_Log.Debug(string.Format("Image store: the upload of photo #%1 stalled; no image", stalledId));
-			m_mImages.Remove(stalledId);
+			uploads.Remove(stalledId);
 		}
 
-		if (!pending)
-		{
-			GetGame().GetCallqueue().Remove(CheckStalled);
-			m_bTicking = false;
-		}
+		return pending;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,0 +1,60 @@
+# Checks game resources on every PR, before anyone imports them on the PC. See docs/ASSET_PIPELINE.md.
+#   resources: every resource has a .meta with all six platforms, sources are imported, references carry GUIDs
+#              (tools/check_assets.py, plain Python).
+#   models:    each changed FBX passes tools/blender/wp_asset_check.py (LOD names, takes, colliders, bones), run with
+#              the bpy module, so no Blender install.
+name: Asset check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  resources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: check_assets.py
+        run: python tools/check_assets.py
+
+  models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Changed FBX files
+        id: fbx
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          git diff --name-only --diff-filter=AM "$base" HEAD -- '*.fbx' '*.FBX' > fbx.txt || git ls-files '*.fbx' > fbx.txt
+          cat fbx.txt
+          echo "count=$(wc -l < fbx.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.fbx.outputs.count != '0'
+        with:
+          python-version: "3.13"
+      - name: Install bpy
+        if: steps.fbx.outputs.count != '0'
+        run: pip install bpy==5.3.1
+      - name: wp_asset_check.py
+        if: steps.fbx.outputs.count != '0'
+        run: |
+          status=0
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            python tools/blender/wp_asset_check.py --fbx "$f" > check.txt 2>&1 || status=1
+            grep -E 'wp_asset_check|ERROR|WARNING|INFO|Traceback|Error' check.txt || true
+          done < fbx.txt
+          exit $status

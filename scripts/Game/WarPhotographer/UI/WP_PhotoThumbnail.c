@@ -77,7 +77,9 @@ class WP_PhotoThumbnail
 	//! subject) in the middle. Returns the frame, so callers can lay labels over the picture.
 	//! With no image and a reshoot given (WP_PhotoReshoot.FromEntry), the live re-shoot replaces the placeholder;
 	//! the caller keeps the reshoot and stops it when the screen closes.
-	static FrameWidget Create(notnull Widget parent, int photoId, string placeholderText, float x, float y, float w, float h, float textSize, WP_PhotoReshoot reshoot = null)
+	//! allowImage false: show the placeholder (or re-shoot) even if the image is here, for a photographer this player
+	//! may not see (WP_UgcFilter).
+	static FrameWidget Create(notnull Widget parent, int photoId, string placeholderText, float x, float y, float w, float h, float textSize, WP_PhotoReshoot reshoot = null, bool allowImage = true)
 	{
 		FrameWidget photo = WP_UIHelper.CreateFrame(parent);
 		if (!photo)
@@ -86,7 +88,7 @@ class WP_PhotoThumbnail
 		WP_UIHelper.Place(photo, x, y, w, h);
 
 		string path;
-		bool hasImage = GetImages().Find(photoId, path);
+		bool hasImage = allowImage && GetImages().Find(photoId, path);
 		if (!hasImage && reshoot && reshoot.Start(photo))
 			return photo;
 

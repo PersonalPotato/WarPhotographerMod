@@ -24,7 +24,8 @@ image will be made.
    still be in a grab taken soon after), hiding
    anything that showed itself meanwhile, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
    always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring
-   the overlay and HUD back: 4 to 6 frames in all, like an SLR's mirror blackout. Script can't read pixels any other
+   the overlay and HUD back: 4 to 6 frames in all. The viewfinder's shutter blackout plays after this, never during
+   it (see [VIEWFINDER](VIEWFINDER.md)). Script can't read pixels any other
    way: `PixelRawData` and `ScreenshotTextureData` are opaque.
 3. In the background, `m_iCaptureSliceMs` per frame, one shot at a time (`m_iCaptureQueueMax` waiting):
    `WP_BmpReader` reads the BMP, `WP_ImageScaleJob` crops `WP_FilmFrame.GetRect(portrait, bmpW, bmpH)` (exactly the
@@ -80,6 +81,50 @@ Host settings: `m_bKeepImages` (off by default) also writes each image to
 
 Self-test checks (`WP_ImageTests`, diag builds): BC1 write and read back, header refusals, wire sizes, retention day
 maths, and the store's rules with made-up records.
+
+## Carried rolls: thumbnails for the filer
+
+When a teammate files your roll (`WP_GalleryManager.GetOnPhotosFiled`, filer is not the photographer), the store asks
+your machine for each frame at `m_iRollThumbLongSide` (240x160, about 19 KB; `m_bRollThumbnails`). The uploader makes
+them like any other copy, but a select's 720 request always goes ahead of thumbnails in its queue. Each thumbnail is
+checked like an upload (no larger than asked for), relayed straight to the filer in one go
+(`WP_ImagePusher.SendWhole`) and not kept on the server. A full roll takes a while on your machine (about a second a
+frame), so thumbnails get a longer stall timeout (`m_iRollThumbTimeoutMs`, 3 min). If you have left, the filer sees
+placeholders. With `-wpPushToSelf` (diag) your own rolls count as carried, so this can be tested on one
+machine: the sheet shows the 240x160 thumbnails in place of your own frames.
+
+The filer's contact sheet listens to `WP_PhotoThumbnail.GetOnRegistered` and redraws as frames arrive. A received
+thumbnail is replaced by the 720 front page copy if that photo makes the page; never the other way round
+(`WP_ImageReceiver` keeps the side it registered). The size rides on every part (`longSide` on `WP_SendImagePart`,
+`WP_SendPushedImagePart` and in `WP_RequestImage`, where `-longSide` cancels one size and 0 cancels all).
+
+## Front page push: everyone sees the pictures
+
+At round end `WP_FrontPageDesk.Publish` sends the page text, then calls `WP_ImagePusher.Start` with the page's photo
+ids in page order.
+
+1. Every 100 ms the pusher queues a transfer for each (player, photo) pair whose image the server's store has. The
+   photographer of a photo is skipped: their machine took it. A photo whose upload is still under way when the round
+   ends is queued as soon as it lands.
+2. Parts (`m_iImagePartInts`, 8 KB) go out with `WP_SendPushedImagePart`, round-robin over the players of the most
+   urgent photo still going, so the lead reaches everyone before the supporting photos start. Budget:
+   `m_iImagePushBytesPerSec` (2 MB/s) across the server, and at most `m_iImagePushPlayerBytesPerSec` (256 KB/s) to one
+   player. A 5-photo page is about 850 KB a player.
+3. `WP_ImageReceiver` on each machine checks the header, order and checksum, writes
+   `<m_sCaptureFolder>/received/<photoId>.dds` and calls `WP_PhotoThumbnail.Register`. The open page rebuilds with the
+   picture (`GetOnRegistered`). The folder is emptied when a new world starts. A machine that can't write the file
+   keeps the re-shoot or captioned frame.
+4. A player who connects while the page is up gets the page (`WP_FrontPageDesk.SendPageTo`) on the next tick and then
+   the images.
+
+Testing on one machine (diag builds): `-wpPushToSelf` pushes every photo to its own photographer too, and the
+receiver replaces the local image with the pushed copy (log: `Image push: photo #N to player M done`, then
+`Image receiver: photo #N in`). On a listen host the part goes to the receiver by a direct call, not an RPC, so this
+checks the pusher, budget and receiver but not the network.
+
+Not covered yet: a player who leaves and rejoins during the page doesn't get the images again; a supporting-photo
+size smaller than the upload (`m_iWireSupportingWidth` in the plan) would need the server to re-encode, so every page
+photo goes at the uploaded 720x480.
 
 ## Format test (`-wpCaptureSpike`)
 

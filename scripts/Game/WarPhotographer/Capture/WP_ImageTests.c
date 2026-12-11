@@ -1,8 +1,9 @@
 // War Photographer: checks for the image formats and the server's upload rules. Diag builds only; WP_SelfTest runs them.
 // Owned by: Capture.
 //
-// BC1 write and read back, DDS header checks, wire sizes, retention day maths, and WP_ImageStore's rules (only the
-// asked player, only selects, header and checksum checks) with made-up records that never reach the gallery.
+// BC1 write and read back, DDS header checks, wire sizes, retention day maths, WP_ImageStore's rules (only the
+// asked player, only selects, header and checksum checks) with made-up records that never reach the gallery, and
+// WP_ImageReceiver putting a pushed photo back together.
 
 #ifdef ENABLE_DIAG
 class WP_ImageTests
@@ -23,7 +24,10 @@ class WP_ImageTests
 		tests.TestWireSize();
 		tests.TestDays();
 		if (!ints.IsEmpty())
+		{
 			tests.TestStore(playerId, ints);
+			tests.TestReceiver(ints);
+		}
 
 		return tests.m_iFailures;
 	}
@@ -174,8 +178,11 @@ class WP_ImageTests
 
 	//------------------------------------------------------------------------------------------------
 	//! Feed ints to the store as two parts (the first holds the header). checksumDelta spoils the checksum.
-	protected void Upload(WP_ImageStore store, int senderId, int photoId, notnull array<int> ints, int checksumDelta = 0)
+	protected void Upload(WP_ImageStore store, int senderId, int photoId, notnull array<int> ints, int checksumDelta = 0, int longSide = 0)
 	{
+		if (longSide <= 0)
+			longSide = WP_Settings.Get().m_iWireImageLongSide;
+
 		int checksum = WP_DdsHeader.Checksum(ints) + checksumDelta;
 		int split = WP_DdsHeader.HEADER_INTS + 8;
 		array<int> first = {};
@@ -188,8 +195,8 @@ class WP_ImageTests
 				second.Insert(ints[i]);
 		}
 
-		store.HandleImagePart(senderId, photoId, 0, 2, ints.Count(), checksum, first);
-		store.HandleImagePart(senderId, photoId, 1, 2, ints.Count(), checksum, second);
+		store.HandleImagePart(senderId, photoId, longSide, 0, 2, ints.Count(), checksum, first);
+		store.HandleImagePart(senderId, photoId, longSide, 1, 2, ints.Count(), checksum, second);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -251,6 +258,102 @@ class WP_ImageTests
 		{
 			store.Forget(id);
 		}
+
+		TestThumbs(store, playerId, ints);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Contact thumbnails for a roll filed by someone else: asked for, relayed and dropped; too large is refused.
+	protected void TestThumbs(WP_ImageStore store, int playerId, notnull array<int> ints)
+	{
+		WP_Settings settings = WP_Settings.Get();
+		if (!settings.m_bRollThumbnails)
+		{
+			Check(true, "thumbnail checks skipped: m_bRollThumbnails is off");
+			return;
+		}
+
+		int thumbSide = settings.m_iRollThumbLongSide;
+		array<ref WP_PhotoRecord> records = {};
+		int carriedId = FAKE_ID_BASE + 21;
+		int tooBigId = FAKE_ID_BASE + 22;
+		int ownId = FAKE_ID_BASE + 23;
+		records.Insert(MakeRecord(carriedId, playerId));
+		records.Insert(MakeRecord(tooBigId, playerId));
+		store.OnPhotosFiled(records, OTHER_PLAYER);
+		Check(store.IsThumbPending(carriedId), "filing a teammate's roll asks its photographer for thumbnails");
+
+		Upload(store, playerId, carriedId, ints, 0, thumbSide);
+		Check(!store.IsThumbPending(carriedId) && !store.HasImage(carriedId), "a thumbnail is relayed to the filer and not kept");
+
+		array<int> big = {};
+		big.Copy(ints);
+		big[4] = thumbSide * 2;
+		Upload(store, playerId, tooBigId, big, 0, thumbSide);
+		Check(!store.IsThumbPending(tooBigId), "a thumbnail larger than asked for is refused");
+
+		if (!WP_ImagePusher.PushToSelf())
+		{
+			array<ref WP_PhotoRecord> own = {};
+			own.Insert(MakeRecord(ownId, playerId));
+			store.OnPhotosFiled(own, playerId);
+			Check(!store.IsThumbPending(ownId), "filing your own roll asks for no thumbnails");
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A front page photo arriving from the server in two parts is written and registered; a damaged one isn't.
+	protected void TestReceiver(notnull array<int> ints)
+	{
+		WP_ImageReceiver receiver = WP_ImageReceiver.Get();
+		int checksum = WP_DdsHeader.Checksum(ints);
+		int split = WP_DdsHeader.HEADER_INTS + 8;
+		array<int> first = {};
+		array<int> second = {};
+		for (int i = 0; i < ints.Count(); i++)
+		{
+			if (i < split)
+				first.Insert(ints[i]);
+			else
+				second.Insert(ints[i]);
+		}
+
+		int goodId = FAKE_ID_BASE + 11;
+		int fullSide = WP_Settings.Get().m_iWireImageLongSide;
+		receiver.HandlePart(goodId, fullSide, 0, 2, ints.Count(), checksum, first);
+		Check(!WP_PhotoThumbnail.HasImage(goodId), "a pushed photo isn't shown before its last part");
+		receiver.HandlePart(goodId, fullSide, 1, 2, ints.Count(), checksum, second);
+		Check(WP_PhotoThumbnail.HasImage(goodId), "a pushed photo is registered once its last part is in");
+		string path = string.Format("%1/received/%2_%3.dds", WP_Settings.Get().m_sCaptureFolder, goodId, fullSide);
+		Check(FileIO.FileExists(path), "the pushed photo is written to the received folder");
+
+		int damagedId = FAKE_ID_BASE + 12;
+		receiver.HandlePart(damagedId, fullSide, 0, 2, ints.Count(), checksum + 1, first);
+		receiver.HandlePart(damagedId, fullSide, 1, 2, ints.Count(), checksum + 1, second);
+		Check(!WP_PhotoThumbnail.HasImage(damagedId), "a pushed photo with a bad checksum isn't shown");
+
+		int skippedId = FAKE_ID_BASE + 13;
+		receiver.HandlePart(skippedId, fullSide, 1, 2, ints.Count(), checksum, second);
+		Check(!WP_PhotoThumbnail.HasImage(skippedId), "parts that arrive without the first one are ignored");
+
+		// A contact thumbnail first, then the front page copy replaces it; a thumbnail never replaces a larger copy
+		int thumbSide = WP_Settings.Get().m_iRollThumbLongSide;
+		int thumbId = FAKE_ID_BASE + 14;
+		receiver.HandlePart(thumbId, thumbSide, 0, 2, ints.Count(), checksum, first);
+		receiver.HandlePart(thumbId, thumbSide, 1, 2, ints.Count(), checksum, second);
+		Check(receiver.GetRegisteredSide(thumbId) == thumbSide, "a relayed contact thumbnail is registered");
+		receiver.HandlePart(thumbId, fullSide, 0, 2, ints.Count(), checksum, first);
+		receiver.HandlePart(thumbId, fullSide, 1, 2, ints.Count(), checksum, second);
+		Check(receiver.GetRegisteredSide(thumbId) == fullSide, "the front page copy replaces the thumbnail");
+		receiver.HandlePart(thumbId, thumbSide, 0, 2, ints.Count(), checksum, first);
+		receiver.HandlePart(thumbId, thumbSide, 1, 2, ints.Count(), checksum, second);
+		Check(receiver.GetRegisteredSide(thumbId) == fullSide, "a thumbnail never replaces a larger copy");
+
+		WP_PhotoThumbnail.Unregister(goodId);
+		WP_PhotoThumbnail.Unregister(thumbId);
+		FileIO.DeleteFile(path);
+		FileIO.DeleteFile(string.Format("%1/received/%2_%3.dds", WP_Settings.Get().m_sCaptureFolder, thumbId, thumbSide));
+		FileIO.DeleteFile(string.Format("%1/received/%2_%3.dds", WP_Settings.Get().m_sCaptureFolder, thumbId, fullSide));
 	}
 }
 #endif

@@ -147,6 +147,10 @@ class WP_FrontPageUI
 	//------------------------------------------------------------------------------------------------
 	protected void Show(WP_FrontPage page)
 	{
+		// Photos and typed captions by players this one blocked, or with no UGC privilege, don't show
+		if (page)
+			WP_UgcFilter.ApplyToPage(page);
+
 		Build(page, 0, -1);
 	}
 
@@ -352,7 +356,7 @@ class WP_FrontPageUI
 			reshoot = m_Reshoot;
 		}
 
-		FrameWidget photo = WP_PhotoThumbnail.Create(paper, entry.m_iPhotoId, entry.m_sSubject, x, y, w, h, labelSize * 1.2, reshoot);
+		FrameWidget photo = WP_PhotoThumbnail.Create(paper, entry.m_iPhotoId, entry.m_sSubject, x, y, w, h, labelSize * 1.2, reshoot, !entry.m_bHideImage);
 
 		TextWidget tag = WP_UIHelper.CreateText(photo, entry.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, labelSize, COLOR_PHOTO_TEXT);
 		WP_UIHelper.Place(tag, inset, inset, w * 0.6, labelSize * 1.4);

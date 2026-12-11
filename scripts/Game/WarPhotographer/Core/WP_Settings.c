@@ -152,10 +152,19 @@ class WP_Settings
 	int m_iLookPriorityGrain = 14;
 
 	// --- Viewfinder and front page (owned by UI) ---
+	//! Hide other players' photo images and typed captions from a player who blocked them or whose account isn't
+	//! allowed user-generated content, like vanilla map markers (WP_UgcFilter). Off only for testing.
+	bool m_bHideBlockedUgc = true;
 	//! Faint rule-of-thirds grid in the viewfinder.
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
 	int m_iViewfinderBlackoutMs = 110;
+	//! When the shot takes a real image, the overlay is hidden for the screenshot first (about 90 ms on the PC), so the
+	//! blackout plays after it, for this long. Shorter than m_iViewfinderBlackoutMs because the hidden frames already
+	//! break up the view.
+	int m_iViewfinderBlackoutAfterCaptureMs = 80;
+	//! Skip that blackout if the screenshot held the screen longer than this (a slow grab): a late flash reads as a hitch.
+	int m_iViewfinderBlackoutLateMs = 400;
 	//! Frame counter blinks at or below this many frames left.
 	int m_iViewfinderLowFrames = 3;
 	//! Corner brackets: size as a fraction of the frame width and height.
@@ -300,6 +309,17 @@ class WP_Settings
 	//! With m_bKeepImages, delete kept images older than this many days when the server starts (0 = keep forever).
 	int m_iImageRetentionDays = 14;
 	string m_sImageFolder = "$profile:WarPhotographer/images";
+	//! Round-end push of the front page photos to every player, across all players (2 MB/s: the lead reaches 64
+	//! players in about 5 s, the whole page in about 27 s).
+	int m_iImagePushBytesPerSec = 2097152;
+	//! Most one player gets per second, so one fast link doesn't take the whole budget.
+	int m_iImagePushPlayerBytesPerSec = 262144;
+	//! When a teammate files your roll, your machine sends small contact thumbnails of its frames for their contact
+	//! sheet (about 19 KB each at 240x160, about 700 KB for a full roll, at the upload rate).
+	bool m_bRollThumbnails = true;
+	int m_iRollThumbLongSide = 240;
+	//! Thumbnails queue behind each other on the photographer's machine (about a second each), so they wait longer.
+	int m_iRollThumbTimeoutMs = 180000;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
