@@ -12,7 +12,9 @@ gives the `.anm`.
   the 50 mm length (the hold poses are the same for every lens).
 - **Twist bones.** Frame 0 of every action has `RightArmTwist` about 16 degrees off the pose files, and the left
   forearm twist a little, while every bone position matches. A blend into the action covers it.
-- **`LeftHandProp`** ends `film_out` at the belt with the cassette and starts `film_in` there, not at the hold pose.
+- **`LeftHandProp`** is never moved on the Blender rig (it stays at its rest spot, about 0.9 m from the hand), so the
+  converter keys it at the in-game offset from `LeftHand` on every frame. The cassette and lens positions in these files
+  are their own `object` lines, not `LeftHandProp`.
 - **Camera parts and props** (lever, release, mirror, rewind knob, back, cassette, leader, lens) are not converted:
   they need their own animations on the camera model.
 

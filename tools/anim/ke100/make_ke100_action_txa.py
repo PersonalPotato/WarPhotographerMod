@@ -2,7 +2,8 @@
 
 Same conversion as make_ke100_txa.py (see there), once per frame: Blender world matrices go to Enfusion space, the
 pose turns 180 degrees about up, and each node's key is written relative to its parent in the 101_FullBodyABS
-hierarchy read from Simon's WP_Camera_FaceADS_<stance>.txa. Collision keeps its FaceADS key on every frame.
+hierarchy read from Simon's WP_Camera_FaceADS_<stance>.txa. Collision and LeftHandProp keep their FaceADS (in-game)
+keys on every frame, so LeftHandProp stays in the left palm (see GAME_KEYS in make_ke100_txa.py).
 
 Only the character is converted. The camera's own moving parts (lever, release, mirror, rewind knob, back), the
 cassette, the leader and the lens hand-off are in the text files too, but need their own animations on the camera
@@ -20,7 +21,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_ke100_txa import ANIMS, IDENTITY, LENSES, ROOT, STANCES, fmt, local_keys, parse_txa  # noqa: E402
+from make_ke100_txa import ANIMS, IDENTITY, LENSES, ROOT, STANCES, fmt, game_keys, local_keys, parse_txa  # noqa: E402
 
 ACTIONS = {"shutter": "Shutter", "wind": "Wind", "finger_out": "FingerOut", "finger_in": "FingerIn",
            "film_out": "FilmOut", "film_in": "FilmIn", "lens": "Lens"}
@@ -107,7 +108,7 @@ def main():
     for action, action_name in ACTIONS.items():
         for stance, (stance_name, face) in STANCES.items():
             ref = parse_txa(os.path.join(ANIMS, "WP_Camera_FaceADS_%s.txa" % face))
-            collision = next(n for n in ref if n["name"] == "Collision")
+            fixed = game_keys(ref)
             _, ref_frames = read_action(os.path.join(SRC, "WP_KE100_%s_%s_50.txt" % (action, stance)))
             for lens in LENSES:
                 tag = "%s_%s_%s" % (action, stance, lens)
@@ -131,7 +132,7 @@ def main():
                 frames_loc = []
                 for keys in frames:
                     loc = local_keys(ref, keys)
-                    loc["Collision"] = (collision["t"] or [0, 0, 0], collision["q"] or [0, 0, 0, 1])
+                    loc.update(fixed)
                     frames_loc.append(loc)
                 path = os.path.join(OUT, "WP_KE100_%s_%s_%s.txa" % (action_name, stance_name, lens))
                 write_txa(path, ref, frames_loc, fps)
