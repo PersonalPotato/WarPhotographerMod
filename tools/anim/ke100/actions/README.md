@@ -5,10 +5,11 @@ turns the character part into `.txa` in `Anims/WarPhotographer/KE100/Actions/`, 
 gives the `.anm`.
 
 **Known gaps (11 Dec 2026):**
-- **Cut-off exports.** The 28 mm and 200 mm files of `wind`, `film_out` and `film_in` were exported with a fixed
-  16-frame range, so they stop partway. The converter skips them; they need exporting again at the action's full
-  length. The 28/200 `shutter` and `finger_*` files were 16 frames too, but their extra frames only hold the last
-  pose, so they are trimmed to the 50 mm length (the hold poses are the same for every lens).
+- **Re-exported clips.** The 28 mm and 200 mm files of `wind`, `film_out` and `film_in` were first exported with the
+  scene left at frames 0-15, so they stopped partway. They were exported again from the same action .blends (which
+  were complete) at the 50 mm clip lengths: wind 0-24, film_out 0-100, film_in 0-126. The 28/200 `shutter` and
+  `finger_*` files are still 16 frames, but their extra frames only hold the last pose, so the converter trims them to
+  the 50 mm length (the hold poses are the same for every lens).
 - **Twist bones.** Frame 0 of every action has `RightArmTwist` about 16 degrees off the pose files, and the left
   forearm twist a little, while every bone position matches. A blend into the action covers it.
 - **`LeftHandProp`** ends `film_out` at the belt with the cassette and starts `film_in` there, not at the hold pose.
