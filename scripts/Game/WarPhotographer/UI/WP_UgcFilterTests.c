@@ -119,6 +119,12 @@ class WP_UgcFilterTests
 	//! The local player's own photo and caption pass the live filter whatever their privileges.
 	protected void TestOwnContent()
 	{
+		if (System.IsCLIParam("wpUgcHideAll"))
+		{
+			Print("[WarPhotographer] SELFTEST INFO ugc filter: -wpUgcHideAll is on, own-content check skipped", LogLevel.NORMAL);
+			return;
+		}
+
 		int localPlayerId = SCR_PlayerController.GetLocalPlayerId();
 		if (localPlayerId <= 0)
 		{
