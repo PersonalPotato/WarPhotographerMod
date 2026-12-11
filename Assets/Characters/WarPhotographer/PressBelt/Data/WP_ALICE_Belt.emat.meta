@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{D06123636E8F7AE3}Assets/Characters/WarPhotographer/PressBelt/Data/WP_ALICE_Belt.emat"
+ Configurations {
+  EMATResourceClass PC {
+  }
+  EMATResourceClass XBOX_ONE : PC {
+  }
+  EMATResourceClass XBOX_SERIES : PC {
+  }
+  EMATResourceClass PS4 : PC {
+  }
+  EMATResourceClass PS5 : PC {
+  }
+  EMATResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -1,0 +1,5 @@
+MatPBRBasic : "{5CDDE2709BA9A5EE}Assets/_BaseMaterials/Characters_MatPBRBasic.emat" {
+ CavityFromAO 1
+ BCRMap "{C3E91C262FEDB79C}Assets/Characters/WarPhotographer/PressBelt/Data/WP_ALICE_Belt_BCR.edds"
+ NMOMap "{FB31A7B4F69AE502}Assets/Characters/WarPhotographer/PressBelt/Data/WP_ALICE_Belt_NMO.edds"
+}
