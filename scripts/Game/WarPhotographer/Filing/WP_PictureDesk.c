@@ -311,6 +311,11 @@ class WP_PictureDesk
 			return WP_ESelectResult.OK;
 
 		record.m_sCaption = caption;
+		// Who wrote it, so players who blocked them see the automatic caption instead (UI's WP_UgcFilter)
+		record.m_iCaptionById = 0;
+		if (!caption.IsEmpty())
+			record.m_iCaptionById = playerId;
+
 		WP_Log.Info(string.Format("Picture desk: %1 captioned photo #%2: \"%3\"", GetGame().GetPlayerManager().GetPlayerName(playerId), photoId, record.GetCaptionText()));
 		QueueSave();
 		return WP_ESelectResult.OK;

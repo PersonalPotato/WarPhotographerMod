@@ -60,6 +60,9 @@ class WP_PhotoRecord
 	int m_iIso;
 	float m_fFocusDistance;			//!< metres
 
+	// Caption author (added by UI for the blocked-player filter, WP_UgcFilter; Filing sets it)
+	int m_iCaptionById;				//!< player who wrote m_sCaption, 0 if none or unknown (older records)
+
 	//------------------------------------------------------------------------------------------------
 	string GetStoryTagName()
 	{

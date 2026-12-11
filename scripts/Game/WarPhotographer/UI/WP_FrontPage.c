@@ -29,6 +29,13 @@ class WP_FrontPageEntry
 	float m_fFocusDistance;
 	bool m_bHasCamera;		//!< the camera fields above are real
 
+	// Authors, for the blocked-player filter (WP_UgcFilter). WPFP4 and later.
+	int m_iPhotographerId;	//!< player who took the photo (author of its image), 0 if unknown
+	int m_iCaptionById;		//!< player who typed m_sCaption, 0 if it is the automatic one or unknown
+	string m_sAutoCaption;	//!< what prints instead of a typed caption this player may not see
+	//! Client only, never on the wire: this player may not see the image (WP_UgcFilter), so show the captioned frame.
+	bool m_bHideImage;
+
 	//------------------------------------------------------------------------------------------------
 	//! Exposure settings are known, so the re-shoot can apply the photo look.
 	bool HasExposure()
@@ -47,6 +54,18 @@ class WP_FrontPageEntry
 		entry.m_fTotal = record.m_fTotal;
 		entry.m_fTimeOfDay = record.m_fTimeOfDay;
 		entry.m_sCaption = record.GetCaptionText();
+		entry.m_iPhotographerId = record.m_iPhotographerId;
+		entry.m_sAutoCaption = record.m_sAutoCaption;
+		if (entry.m_sAutoCaption.IsEmpty())
+			entry.m_sAutoCaption = record.m_sMainSubject;
+
+		// A typed caption on an older record has no author: count it as the photographer's
+		if (!record.m_sCaption.IsEmpty())
+		{
+			entry.m_iCaptionById = record.m_iCaptionById;
+			if (entry.m_iCaptionById <= 0)
+				entry.m_iCaptionById = record.m_iPhotographerId;
+		}
 
 		entry.m_vCameraPosition = record.m_vCameraPosition;
 		entry.m_vCameraAngles = record.m_vCameraAngles;
@@ -131,8 +150,10 @@ class WP_FrontPageEntry
 
 class WP_FrontPage
 {
-	protected static const string WIRE_VERSION = "WPFP3";	//!< WPFP2 added the caption, WPFP3 the camera; older still read
+	//! WPFP2 added the caption, WPFP3 the camera, WPFP4 the authors; older still read
+	protected static const string WIRE_VERSION = "WPFP4";
 	protected static const int CAMERA_FIRST_FIELD = 8;	//!< WPFP3: fields 8-19 are the camera (see ToWire)
+	protected static const int AUTHORS_FIRST_FIELD = 20;	//!< WPFP4: photographer id, caption author id, automatic caption
 	protected static const string FIELD_SEP = "|";
 	protected static const string ENTRY_SEP = "\n";
 
@@ -280,6 +301,11 @@ class WP_FrontPage
 			fields.Insert(entry.m_iIso.ToString());
 			fields.Insert(entry.m_fFocusDistance.ToString());
 
+			// Authors (WPFP4), for the blocked-player filter on each client
+			fields.Insert(entry.m_iPhotographerId.ToString());
+			fields.Insert(entry.m_iCaptionById.ToString());
+			fields.Insert(Clean(entry.m_sAutoCaption));
+
 			wire += ENTRY_SEP;
 			wire += string.Join(FIELD_SEP, fields, false);
 		}
@@ -299,7 +325,7 @@ class WP_FrontPage
 
 		array<string> header = {};
 		lines[0].Split(FIELD_SEP, header, false);
-		if (header.Count() < 2 || (header[0] != WIRE_VERSION && header[0] != "WPFP2" && header[0] != "WPFP1"))
+		if (header.Count() < 2 || (header[0] != WIRE_VERSION && header[0] != "WPFP3" && header[0] != "WPFP2" && header[0] != "WPFP1"))
 		{
 			WP_Log.Warning("Front page: unknown wire format, ignoring.");
 			return page;
@@ -328,6 +354,13 @@ class WP_FrontPage
 
 			if (fields.Count() >= 20)
 				ReadCamera(fields, CAMERA_FIRST_FIELD, entry);
+
+			if (fields.Count() >= AUTHORS_FIRST_FIELD + 3)
+			{
+				entry.m_iPhotographerId = fields[AUTHORS_FIRST_FIELD].ToInt();
+				entry.m_iCaptionById = fields[AUTHORS_FIRST_FIELD + 1].ToInt();
+				entry.m_sAutoCaption = fields[AUTHORS_FIRST_FIELD + 2];
+			}
 
 			if (!page.m_Lead)
 				page.m_Lead = entry;
