@@ -221,7 +221,7 @@ class WP_ImagePusher
 					m_aPart[k] = ints[first + k];
 				}
 
-				controller.WP_SendPushedImagePart(transfer.m_iPhotoId, transfer.m_iNextPart, partCount, ints.Count(), store.GetChecksum(transfer.m_iPhotoId), m_aPart);
+				controller.WP_SendPushedImagePart(transfer.m_iPhotoId, store.GetLongSide(transfer.m_iPhotoId), transfer.m_iNextPart, partCount, ints.Count(), store.GetChecksum(transfer.m_iPhotoId), m_aPart);
 
 				int bytes = count * 4;
 				m_fAllowance -= bytes;
@@ -238,6 +238,31 @@ class WP_ImagePusher
 					i--;
 				}
 			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Send a small image to one player in one go (contact thumbnails, about 19 KB: 3 parts). Callers keep the rate
+	//! down: thumbnails arrive no faster than the photographer's upload limit.
+	static void SendWhole(notnull SCR_PlayerController controller, int photoId, int longSide, notnull array<int> ints, int checksum)
+	{
+		int partInts = WP_Settings.Get().m_iImagePartInts;
+		int partCount = (ints.Count() + partInts - 1) / partInts;
+		array<int> part = {};
+		for (int index = 0; index < partCount; index++)
+		{
+			int first = index * partInts;
+			int count = ints.Count() - first;
+			if (count > partInts)
+				count = partInts;
+
+			part.Resize(count);
+			for (int k = 0; k < count; k++)
+			{
+				part[k] = ints[first + k];
+			}
+
+			controller.WP_SendPushedImagePart(photoId, longSide, index, partCount, ints.Count(), checksum, part);
 		}
 	}
 

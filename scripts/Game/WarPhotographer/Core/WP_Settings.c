@@ -305,6 +305,12 @@ class WP_Settings
 	int m_iImagePushBytesPerSec = 2097152;
 	//! Most one player gets per second, so one fast link doesn't take the whole budget.
 	int m_iImagePushPlayerBytesPerSec = 262144;
+	//! When a teammate files your roll, your machine sends small contact thumbnails of its frames for their contact
+	//! sheet (about 19 KB each at 240x160, about 700 KB for a full roll, at the upload rate).
+	bool m_bRollThumbnails = true;
+	int m_iRollThumbLongSide = 240;
+	//! Thumbnails queue behind each other on the photographer's machine (about a second each), so they wait longer.
+	int m_iRollThumbTimeoutMs = 180000;
 
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()

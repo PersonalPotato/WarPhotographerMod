@@ -207,13 +207,36 @@ class WP_ContactSheetUI
 			LockControls(true);
 
 		StartListening();
+		// Pictures that arrive while the sheet is open (a teammate's frames from a roll you filed) swap in
+		WP_PhotoThumbnail.GetOnRegistered().Remove(OnPhotoRegistered);
+		WP_PhotoThumbnail.GetOnRegistered().Insert(OnPhotoRegistered);
 		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPhotoRegistered(int photoId, string path)
+	{
+		if (!m_Sheet)
+			return;
+
+		foreach (WP_ContactFrame frame : m_Sheet.m_aFrames)
+		{
+			if (frame.m_iPhotoId == photoId)
+			{
+				// A roll's thumbnails come in a stream: redraw once they settle, not from inside the invoker
+				GetGame().GetCallqueue().Remove(Refresh);
+				GetGame().GetCallqueue().CallLater(Refresh, 250);
+				return;
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Put the sheet away. notify tells the player how many selects they have with the desk.
 	void Close(bool notify = true)
 	{
+		WP_PhotoThumbnail.GetOnRegistered().Remove(OnPhotoRegistered);
+		GetGame().GetCallqueue().Remove(Refresh);
 		StopListening();
 		LockControls(false);
 		GetGame().GetCallqueue().Remove(ClearMessage);
