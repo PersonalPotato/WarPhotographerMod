@@ -152,6 +152,9 @@ class WP_Settings
 	int m_iLookPriorityGrain = 14;
 
 	// --- Viewfinder and front page (owned by UI) ---
+	//! Hide other players' photo images and typed captions from a player who blocked them or whose account isn't
+	//! allowed user-generated content, like vanilla map markers (WP_UgcFilter). Off only for testing.
+	bool m_bHideBlockedUgc = true;
 	//! Faint rule-of-thirds grid in the viewfinder.
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.

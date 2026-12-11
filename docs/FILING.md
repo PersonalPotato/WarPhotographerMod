@@ -51,6 +51,8 @@ point reopens it to look again or swap picks, until the round ends.
   it one line of at most `m_iMaxCaptionLength` (100) characters, and stores it in `m_sCaption`. An empty caption goes
   back to the automatic one. The front page prints `WP_PhotoRecord.GetCaptionText()` plus grid, time and
   photographer. `m_bPlayerCaptions` turns player captions off for servers that don't want free text on the page.
+  The writer's player id goes in `m_iCaptionById` (0 when the caption is cleared), so a player who blocked them sees
+  the automatic caption instead (UI's `WP_UgcFilter`, see ARCHITECTURE.md, front page flow step 7).
 - Thumbnails: every picture is drawn by `WP_PhotoThumbnail.Create`. Until capture exists it is a placeholder with the
   subject written in it; a capture module only has to call `WP_PhotoThumbnail.Register(photoId, path)` and both the
   contact sheet and the front page show the image.

@@ -265,6 +265,9 @@ class WP_SelfTest
 		// Shutter blackout timing, kept out of the real photo (UI)
 		m_iFailures += WP_ViewfinderTests.Run();
 
+		// Blocked-player and UGC filter for photos and captions (UI)
+		m_iFailures += WP_UgcFilterTests.Run();
+
 		Step4a_PoseModels();
 	}
 

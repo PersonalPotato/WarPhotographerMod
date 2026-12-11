@@ -44,6 +44,12 @@ class WP_ContactFrame
 	//! Written from what was in frame (WP_CaptionWriter); used when m_sCaption is empty.
 	string m_sAutoCaption;
 
+	//! Authors, for the blocked-player filter (WP_UgcFilter): who took it, who typed m_sCaption (0 = unknown).
+	int m_iPhotographerId;
+	int m_iCaptionById;
+	//! Client only, never on the wire: this player may not see the image, so show the captioned frame.
+	bool m_bHideImage;
+
 	protected static const int FIELD_COUNT = 21;
 
 	//------------------------------------------------------------------------------------------------
@@ -80,6 +86,15 @@ class WP_ContactFrame
 		frame.m_bNew = isNew;
 		frame.m_sCaption = record.m_sCaption;
 		frame.m_sAutoCaption = record.m_sAutoCaption;
+		frame.m_iPhotographerId = record.m_iPhotographerId;
+		if (!record.m_sCaption.IsEmpty())
+		{
+			// A typed caption on an older record has no author: count it as the photographer's
+			frame.m_iCaptionById = record.m_iCaptionById;
+			if (frame.m_iCaptionById <= 0)
+				frame.m_iCaptionById = record.m_iPhotographerId;
+		}
+
 		return frame;
 	}
 
@@ -148,6 +163,8 @@ class WP_ContactFrame
 		fields.Insert(WP_ContactSheet.BoolToWire(m_bNew));
 		fields.Insert(WP_ContactSheet.Clean(m_sCaption));
 		fields.Insert(WP_ContactSheet.Clean(m_sAutoCaption));
+		fields.Insert(m_iPhotographerId.ToString());
+		fields.Insert(m_iCaptionById.ToString());
 		return string.Join(WP_ContactSheet.FIELD_SEP, fields, false);
 	}
 
@@ -184,6 +201,12 @@ class WP_ContactFrame
 		frame.m_bNew = fields[18] == "1";
 		frame.m_sCaption = fields[19];
 		frame.m_sAutoCaption = fields[20];
+		if (fields.Count() >= FIELD_COUNT + 2)
+		{
+			frame.m_iPhotographerId = fields[FIELD_COUNT].ToInt();
+			frame.m_iCaptionById = fields[FIELD_COUNT + 1].ToInt();
+		}
+
 		return frame;
 	}
 }

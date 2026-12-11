@@ -178,6 +178,9 @@ class WP_ContactSheetUI
 	{
 		Close(false);
 
+		// A carried roll's images and captions typed by someone this player blocked (or no UGC privilege) don't show
+		WP_UgcFilter.ApplyToSheet(sheet);
+
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
 		if (!workspace)
 			return;
@@ -439,7 +442,7 @@ class WP_ContactSheetUI
 		if (focused)
 			AddBorder(m_wGrid, x - 5 * s, y - 5 * s, w + 10 * s, h + 10 * s, 3 * s, COLOR_FOCUS);
 
-		FrameWidget photo = WP_PhotoThumbnail.Create(m_wGrid, frame.m_iPhotoId, frame.m_sSubject, x, y, w, h, 12 * s);
+		FrameWidget photo = WP_PhotoThumbnail.Create(m_wGrid, frame.m_iPhotoId, frame.m_sSubject, x, y, w, h, 12 * s, null, !frame.m_bHideImage);
 		if (!photo)
 			return;
 
@@ -507,7 +510,7 @@ class WP_ContactSheetUI
 
 		// The picture
 		float picH = w / WP_LensData.FRAME_ASPECT;
-		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.GetCaptionText(), 0, y, w, picH, 26 * s);
+		FrameWidget photo = WP_PhotoThumbnail.Create(m_wDetail, frame.m_iPhotoId, frame.GetCaptionText(), 0, y, w, picH, 26 * s, null, !frame.m_bHideImage);
 		if (photo)
 		{
 			TextWidget tag = WP_UIHelper.CreateText(photo, frame.GetTagLabel(), WP_UIHelper.FONT_HEADLINE, 20 * s, COLOR_TEXT);
