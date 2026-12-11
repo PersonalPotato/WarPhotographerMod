@@ -262,6 +262,9 @@ class WP_SelfTest
 		// Front page wire format and re-shoot inputs (UI)
 		m_iFailures += WP_FrontPageTests.Run();
 
+		// Shutter blackout timing, kept out of the real photo (UI)
+		m_iFailures += WP_ViewfinderTests.Run();
+
 		Step4a_PoseModels();
 	}
 

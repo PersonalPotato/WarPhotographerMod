@@ -12,7 +12,9 @@
 //   - large corner brackets around the middle of the frame and the small autofocus square (green once focus locks);
 //     the square follows the locked subject while you reframe and goes back to the centre when the lock ends
 //   - an exposure scale from -3 to +3 along the bottom with a marker (WP_LightMeter keeps the marker's motion smooth)
-//   - a short blackout when the shutter fires (mirror slap) and short messages ("OUT OF FILM") above the scale
+//   - a short blackout when the shutter fires (mirror slap) and short messages ("OUT OF FILM") above the scale. When
+//     Capture takes a real image the blackout waits until the screenshot is done (WP_ShutterBlackout), so it is never
+//     in the photo
 // Everything is created from script, so there is no .layout file to keep in sync.
 //
 // Driven by the camera component's static invokers (Camera module): focus changed, shutter fired, state changed.
@@ -53,7 +55,7 @@ class WP_Viewfinder
 	//! Frames left as last reported by the server, -1 if not known yet on this client.
 	protected int m_iFramesLeft = -1;
 
-	protected int m_iBlackoutUntil;
+	protected ref WP_ShutterBlackout m_Blackout = new WP_ShutterBlackout();
 	protected string m_sMessage;
 	protected int m_iMessageColor;
 	protected int m_iMessageUntil;
@@ -132,6 +134,14 @@ class WP_Viewfinder
 		viewfinder.m_bHiddenForCapture = hidden;
 		if (viewfinder.m_wRoot && hidden)
 			viewfinder.m_wRoot.SetVisible(false);
+
+		// A blackout due now waits for the grab to finish, then flashes: black in the finder would be black in the photo
+		WP_Settings settings = WP_Settings.Get();
+		int now = System.GetTickCount();
+		bool waited = viewfinder.m_Blackout.IsWaitingForCapture();
+		viewfinder.m_Blackout.SetHiddenForCapture(hidden, now, settings.m_iViewfinderBlackoutAfterCaptureMs, settings.m_iViewfinderBlackoutLateMs);
+		if (!hidden && waited)
+			WP_Log.Debug(string.Format("Viewfinder: shutter blackout after capture: %1", viewfinder.m_Blackout.IsDark(now)));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -184,7 +194,8 @@ class WP_Viewfinder
 		if (camera != m_Camera)
 			return;
 
-		m_iBlackoutUntil = System.GetTickCount() + WP_Settings.Get().m_iViewfinderBlackoutMs;
+		// Capture() runs right after this event in the same frame; if it takes an image, the blackout moves to after it
+		m_Blackout.Fire(System.GetTickCount(), WP_Settings.Get().m_iViewfinderBlackoutMs);
 
 		// Optimistic count so the number ticks down with the click; the server's answer corrects it.
 		if (m_iFramesLeft > 0)
@@ -234,6 +245,7 @@ class WP_Viewfinder
 		m_Camera = null;
 		m_fAfX = -1;
 		m_fAfY = -1;
+		m_Blackout.Reset();
 
 		if (m_wRoot)
 			m_wRoot.SetVisible(false);
@@ -385,8 +397,8 @@ class WP_Viewfinder
 		float h = m_fScreenH;
 		float s = m_fScale;
 
-		// Mirror blackout covers everything
-		if (now < m_iBlackoutUntil)
+		// Mirror blackout covers everything (never while hidden for a capture; Tick doesn't draw then either)
+		if (m_Blackout.IsDark(now))
 		{
 			AddRect(0, 0, w, h, COLOR_MASK);
 			m_wCanvas.SetDrawCommands(m_aCommands);

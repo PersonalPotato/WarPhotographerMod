@@ -156,6 +156,12 @@ class WP_Settings
 	bool m_bViewfinderGrid = false;
 	//! How long the finder goes black when the shutter fires (mirror up), in milliseconds.
 	int m_iViewfinderBlackoutMs = 110;
+	//! When the shot takes a real image, the overlay is hidden for the screenshot first (about 90 ms on the PC), so the
+	//! blackout plays after it, for this long. Shorter than m_iViewfinderBlackoutMs because the hidden frames already
+	//! break up the view.
+	int m_iViewfinderBlackoutAfterCaptureMs = 80;
+	//! Skip that blackout if the screenshot held the screen longer than this (a slow grab): a late flash reads as a hitch.
+	int m_iViewfinderBlackoutLateMs = 400;
 	//! Frame counter blinks at or below this many frames left.
 	int m_iViewfinderLowFrames = 3;
 	//! Corner brackets: size as a fraction of the frame width and height.

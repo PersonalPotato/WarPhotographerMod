@@ -24,7 +24,8 @@ image will be made.
    still be in a grab taken soon after), hiding
    anything that showed itself meanwhile, `System.MakeScreenshot` writes `shots/raw_<shotId>.bmp` (pass the path without `.bmp`: the engine
    always appends it). Wait until the file exists and its size stops changing (`m_iCaptureFileWaitMs`), then bring
-   the overlay and HUD back: 4 to 6 frames in all, like an SLR's mirror blackout. Script can't read pixels any other
+   the overlay and HUD back: 4 to 6 frames in all. The viewfinder's shutter blackout plays after this, never during
+   it (see [VIEWFINDER](VIEWFINDER.md)). Script can't read pixels any other
    way: `PixelRawData` and `ScreenshotTextureData` are opaque.
 3. In the background, `m_iCaptureSliceMs` per frame, one shot at a time (`m_iCaptureQueueMax` waiting):
    `WP_BmpReader` reads the BMP, `WP_ImageScaleJob` crops `WP_FilmFrame.GetRect(portrait, bmpW, bmpH)` (exactly the
