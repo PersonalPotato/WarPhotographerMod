@@ -8,8 +8,9 @@
 //   SHRINK  scale to the wire size the server asked for, e.g. 720x480 (480x720 for portrait)
 //   ENCODE  write <shotId>_w<longSide>.dds next to the shot (kept, so a second request reuses it)
 //   SEND    m_iImagePartInts ints per part, one part every so often to stay under m_iImageUploadBytesPerSec
-// A request for longSide 0 cancels. A photo with no image here gets a "none" answer (partCount 0) at once, so the
-// server can stop waiting and use the fallback.
+// Several sizes of one photo can be asked for (a select's 720, a carried roll's 240 thumbnail); each is its own request.
+// A request for -longSide cancels that size, 0 cancels every size. A photo with no image here gets a "none" answer
+// (partCount 0) at once, so the server can stop waiting and use the fallback.
 
 enum WP_EUploadStage
 {
@@ -67,22 +68,27 @@ class WP_ImageUploader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The server wants photoId at longSide pixels on its long side (0 = cancel).
+	//! The server wants photoId at longSide pixels on its long side. -longSide cancels that size, 0 cancels the photo.
+	//! Larger requests (a select for the front page) go ahead of contact thumbnails, which can come a whole roll at once.
 	void HandleRequest(int photoId, int longSide)
 	{
 		if (longSide <= 0)
 		{
-			Cancel(photoId);
+			Cancel(photoId, -longSide);
 			return;
 		}
 
-		if (m_Current && m_Current.m_iPhotoId == photoId)
+		if (m_Current && m_Current.m_iPhotoId == photoId && m_Current.m_iLongSide == longSide)
 			return;
 
-		foreach (WP_ImageUpload queued : m_aQueue)
+		int insertAt = m_aQueue.Count();
+		foreach (int i, WP_ImageUpload queued : m_aQueue)
 		{
-			if (queued.m_iPhotoId == photoId)
+			if (queued.m_iPhotoId == photoId && queued.m_iLongSide == longSide)
 				return;
+
+			if (insertAt == m_aQueue.Count() && queued.m_iLongSide < longSide)
+				insertAt = i;
 		}
 
 		WP_ImageUpload upload = new WP_ImageUpload();
@@ -90,14 +96,15 @@ class WP_ImageUploader
 		upload.m_iLongSide = longSide;
 		upload.m_eStage = WP_EUploadStage.WAIT;
 		upload.m_iStarted = System.GetTickCount();
-		m_aQueue.Insert(upload);
+		m_aQueue.InsertAt(upload, insertAt);
 		StartTicking();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Cancel(int photoId)
+	//! Stop photoId's request at longSide, or every request for it if longSide is 0.
+	protected void Cancel(int photoId, int longSide)
 	{
-		if (m_Current && m_Current.m_iPhotoId == photoId)
+		if (m_Current && m_Current.m_iPhotoId == photoId && (longSide == 0 || m_Current.m_iLongSide == longSide))
 		{
 			WP_Log.Debug(string.Format("Capture upload: photo #%1 cancelled by the server", photoId));
 			m_Current = null;
@@ -105,8 +112,8 @@ class WP_ImageUploader
 
 		for (int i = m_aQueue.Count() - 1; i >= 0; i--)
 		{
-			if (m_aQueue[i].m_iPhotoId == photoId)
-				m_aQueue.Remove(i);
+			if (m_aQueue[i].m_iPhotoId == photoId && (longSide == 0 || m_aQueue[i].m_iLongSide == longSide))
+				m_aQueue.RemoveOrdered(i);
 		}
 	}
 
@@ -343,7 +350,7 @@ class WP_ImageUploader
 				m_aPart[i] = upload.m_aInts[first + i];
 			}
 
-			controller.WP_SendImagePart(upload.m_iPhotoId, upload.m_iNextPart, upload.m_iPartCount, upload.m_aInts.Count(), upload.m_iChecksum, m_aPart);
+			controller.WP_SendImagePart(upload.m_iPhotoId, upload.m_iLongSide, upload.m_iNextPart, upload.m_iPartCount, upload.m_aInts.Count(), upload.m_iChecksum, m_aPart);
 			upload.m_iNextPart++;
 			upload.m_iNextSendAt = upload.m_iNextSendAt + (count * 4 * 1000) / bytesPerSec;
 
@@ -368,7 +375,7 @@ class WP_ImageUploader
 			WP_Log.Debug(string.Format("Capture upload: photo #%1 not sent: %2", upload.m_iPhotoId, why));
 			SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 			if (controller)
-				controller.WP_SendImagePart(upload.m_iPhotoId, 0, 0, 0, 0, new array<int>());
+				controller.WP_SendImagePart(upload.m_iPhotoId, upload.m_iLongSide, 0, 0, 0, 0, new array<int>());
 		}
 
 		if (m_Current == upload)

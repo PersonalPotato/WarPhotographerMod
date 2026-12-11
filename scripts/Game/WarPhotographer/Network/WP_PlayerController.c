@@ -256,7 +256,8 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: ask this player's machine for photoId's image at longSide pixels (0 = cancel). Capture.
+	//! Server: ask this player's machine for photoId's image at longSide pixels. -longSide cancels that request, 0
+	//! cancels every request for the photo. Capture.
 	void WP_RequestImage(int photoId, int longSide)
 	{
 		if (this == GetGame().GetPlayerController())
@@ -278,48 +279,49 @@ modded class SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Client: one part of an image the server asked for (WP_ImageUploader), up to m_iImagePartInts ints (8 KB).
 	//! partCount 0 = no image here. The server checks everything (WP_ImageStore.HandleImagePart).
-	void WP_SendImagePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	void WP_SendImagePart(int photoId, int longSide, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
 	{
 		if (WP_IsAuthority())
 		{
-			WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
+			WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, longSide, part, partCount, totalInts, checksum, data);
 			return;
 		}
 
-		Rpc(RpcAsk_WP_ImagePart, photoId, part, partCount, totalInts, checksum, data);
+		Rpc(RpcAsk_WP_ImagePart, photoId, longSide, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void RpcAsk_WP_ImagePart(int photoId, int part, int partCount, int totalInts, int checksum, array<int> data)
+	protected void RpcAsk_WP_ImagePart(int photoId, int longSide, int part, int partCount, int totalInts, int checksum, array<int> data)
 	{
 		if (!data)
 			return;
 
-		WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, part, partCount, totalInts, checksum, data);
+		WP_ImageStore.Get().HandleImagePart(GetPlayerId(), photoId, longSide, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Server: one part of a front page photo for this player (WP_ImagePusher -> WP_ImageReceiver). Capture.
-	void WP_SendPushedImagePart(int photoId, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
+	//! longSide: the size the image was asked at (front page copy, or a contact thumbnail for a carried roll).
+	void WP_SendPushedImagePart(int photoId, int longSide, int part, int partCount, int totalInts, int checksum, notnull array<int> data)
 	{
 		if (this == GetGame().GetPlayerController())
 		{
-			WP_ImageReceiver.Get().HandlePart(photoId, part, partCount, totalInts, checksum, data);
+			WP_ImageReceiver.Get().HandlePart(photoId, longSide, part, partCount, totalInts, checksum, data);
 			return;
 		}
 
-		Rpc(RpcDo_WP_PushedImagePart, photoId, part, partCount, totalInts, checksum, data);
+		Rpc(RpcDo_WP_PushedImagePart, photoId, longSide, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void RpcDo_WP_PushedImagePart(int photoId, int part, int partCount, int totalInts, int checksum, array<int> data)
+	protected void RpcDo_WP_PushedImagePart(int photoId, int longSide, int part, int partCount, int totalInts, int checksum, array<int> data)
 	{
 		if (!data)
 			return;
 
-		WP_ImageReceiver.Get().HandlePart(photoId, part, partCount, totalInts, checksum, data);
+		WP_ImageReceiver.Get().HandlePart(photoId, longSide, part, partCount, totalInts, checksum, data);
 	}
 
 	//------------------------------------------------------------------------------------------------

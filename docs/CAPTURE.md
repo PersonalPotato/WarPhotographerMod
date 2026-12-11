@@ -81,6 +81,21 @@ Host settings: `m_bKeepImages` (off by default) also writes each image to
 Self-test checks (`WP_ImageTests`, diag builds): BC1 write and read back, header refusals, wire sizes, retention day
 maths, and the store's rules with made-up records.
 
+## Carried rolls: thumbnails for the filer
+
+When a teammate files your roll (`WP_GalleryManager.GetOnPhotosFiled`, filer is not the photographer), the store asks
+your machine for each frame at `m_iRollThumbLongSide` (240x160, about 19 KB; `m_bRollThumbnails`). The uploader makes
+them like any other copy, but a select's 720 request always goes ahead of thumbnails in its queue. Each thumbnail is
+checked like an upload (no larger than asked for), relayed straight to the filer in one go
+(`WP_ImagePusher.SendWhole`) and not kept on the server. A full roll takes a while on your machine (about a second a
+frame), so thumbnails get a longer stall timeout (`m_iRollThumbTimeoutMs`, 3 min). If you have left, the filer sees
+placeholders.
+
+The filer's contact sheet listens to `WP_PhotoThumbnail.GetOnRegistered` and redraws as frames arrive. A received
+thumbnail is replaced by the 720 front page copy if that photo makes the page; never the other way round
+(`WP_ImageReceiver` keeps the side it registered). The size rides on every part (`longSide` on `WP_SendImagePart`,
+`WP_SendPushedImagePart` and in `WP_RequestImage`, where `-longSide` cancels one size and 0 cancels all).
+
 ## Front page push: everyone sees the pictures
 
 At round end `WP_FrontPageDesk.Publish` sends the page text, then calls `WP_ImagePusher.Start` with the page's photo
