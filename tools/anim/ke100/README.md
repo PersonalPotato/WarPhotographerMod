@@ -12,6 +12,7 @@ folder holds the pose data, the rules behind it and the scripts that made it.
 
 | Path | What it is |
 |---|---|
+| `actions/` | The action animations (shutter, wind, finger moves, film out/in with leader pull, lens change) for every stance and lens, as per-frame data. See `actions/README.md`. |
 | `poses/WP_KE100_<stance>_<lens>.txt` | The nine poses as bone matrices (format below). Stances `stand`, `crouch`, `prone`; lenses `28`, `50`, `200`. |
 | `previews/pose_<stance>_<lens>.jpg` | Render of each pose from five angles (front, right, back, below, full body). Use these to check an import. |
 | `GRIP_RULES.md` | How people actually hold an SLR, and the rules the poses follow: finger angles, joint limits, per-lens left hand, gameplay rules. |
