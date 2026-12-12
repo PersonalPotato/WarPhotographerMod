@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{355652F257C10A31}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_walkF_waterHigh_low.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

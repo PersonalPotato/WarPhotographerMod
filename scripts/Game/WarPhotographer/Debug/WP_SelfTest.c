@@ -66,6 +66,41 @@ class WP_SelfTest
 		}
 
 		Print("[WarPhotographer] Playtest set up at " + photographerPos.ToString(), LogLevel.NORMAL);
+		GetGame().GetCallqueue().CallLater(s_Test.LogStorages, 3000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Playtest: list what each of the photographer's storages holds, flagging entities with no inventory item
+	//! component (the inventory screen crashes on those).
+	protected void LogStorages()
+	{
+		if (!m_Photographer)
+			return;
+
+		InventoryStorageManagerComponent manager = InventoryStorageManagerComponent.Cast(m_Photographer.FindComponent(InventoryStorageManagerComponent));
+		if (!manager)
+			return;
+
+		array<BaseInventoryStorageComponent> storages = {};
+		manager.GetStorages(storages);
+		foreach (BaseInventoryStorageComponent storage : storages)
+		{
+			array<IEntity> items = {};
+			storage.GetAll(items);
+			string owner = "?";
+			if (storage.GetOwner() && storage.GetOwner().GetPrefabData())
+				owner = storage.GetOwner().GetPrefabData().GetPrefabName();
+			foreach (IEntity item : items)
+			{
+				string name = item.ClassName();
+				if (item.GetPrefabData())
+					name = item.GetPrefabData().GetPrefabName();
+				bool ok = item.FindComponent(InventoryItemComponent) != null;
+				Print(string.Format("[WarPhotographer] Storage %1 (%2) holds %3 %4", storage.ClassName(), owner, name, ok), LogLevel.NORMAL);
+				if (!ok)
+					Print("[WarPhotographer] ^ NO InventoryItemComponent: this crashes the inventory screen", LogLevel.WARNING);
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

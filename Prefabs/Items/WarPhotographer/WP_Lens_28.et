@@ -1,0 +1,41 @@
+GenericEntity : "{C95E11C60810F432}Prefabs/Items/Core/Item_Base.et" {
+ ID "5E28A1B3C4D5E6F7"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName UIInfo "{5222EB4D07D865FA}" {
+     Name "Pentra PM 28mm f/2.8 Lens"
+     Description "Wide angle. Shows more of the scene; get close."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.2
+     SizeSetupStrategy Manual
+     ItemDimensions 7 7 5
+     ItemVolume 300
+    }
+    CustomAttributes {
+     WeaponAttachmentAttributes "{6B4E1A2C7D30F141}" {
+      AttachmentType WP_AttachmentLensMount "{6B4E1A2C7D30F151}" {
+      }
+     }
+     PreviewRenderAttributes "{6B1430F0A21C5E11}" {
+      CameraPreset Front
+      CameraDistanceToItem 0.3
+     }
+    }
+    m_Size SLOT_1x1
+    m_SlotType SLOT_LOADOUT_STORAGE
+   }
+  }
+  MeshObject "{7AFF71B023580259}" {
+   Object "{1A4158229B5E57F6}Assets/Items/WarPhotographer/Lenses/PM28/PM28.xob"
+  }
+  RigidBody "{24030DF23B2C399C}" {
+   Mass 0.2
+   ModelGeometry 1
+  }
+  WP_LensItemComponent "{41E2A6C08D3B5F17}" {
+   m_eLens 0
+  }
+ }
+}

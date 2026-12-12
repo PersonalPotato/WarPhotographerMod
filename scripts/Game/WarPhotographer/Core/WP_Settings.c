@@ -301,6 +301,10 @@ class WP_Settings
 	int m_iImageRetentionDays = 14;
 	string m_sImageFolder = "$profile:WarPhotographer/images";
 
+	// --- Camera sounds (owned by Camera) ---
+	//! Play the shutter and film-wind sounds (Sounds/WarPhotographer/Camera). Only the photographer hears them so far.
+	bool m_bCameraSounds = true;
+
 	//------------------------------------------------------------------------------------------------
 	static WP_Settings Get()
 	{

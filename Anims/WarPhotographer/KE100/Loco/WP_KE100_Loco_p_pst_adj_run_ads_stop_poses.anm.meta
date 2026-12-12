@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{ADC7837389922E85}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_run_ads_stop_poses.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

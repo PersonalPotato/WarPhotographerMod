@@ -1,0 +1,248 @@
+AudioClass {
+ sounds {
+  SoundClass "1001" : "{A107CBA2EA4CFBDE}Sounds/_SharedData/Configs/Sound/Items/Sound_Items_PickUp.conf" {
+   id 1001
+   name "SOUND_WP_SHUTTER"
+   version 5
+   tl 768 0
+   parent "{A107CBA2EA4CFBDE}Sounds/_SharedData/Configs/Sound/Items/Sound_Items_PickUp.conf"
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1002:65" {
+       id 1002
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   outState 9000
+   outStatePort 12295
+  }
+  SoundClass "2001" : "{A107CBA2EA4CFBDE}Sounds/_SharedData/Configs/Sound/Items/Sound_Items_PickUp.conf" {
+   id 2001
+   name "SOUND_WP_WIND"
+   version 5
+   tl 768 1000
+   parent "{A107CBA2EA4CFBDE}Sounds/_SharedData/Configs/Sound/Items/Sound_Items_PickUp.conf"
+   ins {
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2002:65" {
+       id 2002
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    48 0
+   }
+   outState 9000
+   outStatePort 12295
+  }
+ }
+ mixers {
+  MixerClass "9000" {
+   id 9000
+   name "OutputState"
+   version 4
+   tl 1280 0
+   res "{B764D803219C775E}Sounds/FinalMix.afm"
+   ins {
+    ConnectionsClass "con:12295" {
+     id 12295
+     links {
+      ConnectionClass "1001:65" {
+       id 1001
+       port 65
+      }
+      ConnectionClass "2001:65" {
+       id 2001
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    234881040 0
+   }
+   inputs {
+    "WPN_Handling" "WPN_Shots" "WPN_Explosions" "WNP_BulletHits" "CHAR" "ENV_AMB_2D" "VEH_Animations" "Impacts" "Dialog" "ENV_Doors" "VEH_Engine" "VEH_Tires" "VON" "SFX" "SFX_Reverb_OBSOLETE" "VON_Reverb_Small" "Dialog_Reverb" "Impacts_EXT" "ENV_AMB_3D" "WPN_SonicCracks" "CHAR_Gear" "PA" "SFX_Reverb_Exterior" "ENV_AMB_3D_Reverb_Exterior" "SFX_Direct" "SFX_Reverb_Small" "SFX_Reverb_Medium" "SFX_Reverb_Large" "WPN_Shots_Player" "Dialog_Reverb_Small" "Dialog_Reverb_Medium" "Dialog_Reverb_Large" "WPN_TravelingProjectile" "Dialog_Delay_Exterior" "SFX_Reverb_InCabin" "VON_Reverb_Medium" "VON_Reverb_Large"
+   }
+  }
+ }
+ shaders {
+  ShaderClass "1002" {
+   id 1002
+   name "Shader Shutter"
+   version 5
+   tl 512 0
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "1005:65" {
+       id 1005
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "1003:65" {
+       id 1003
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "1004:65" {
+       id 1004
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "1006:65" {
+       id 1006
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+  ShaderClass "2002" {
+   id 2002
+   name "Shader Wind"
+   version 5
+   tl 512 1000
+   ins {
+    ConnectionsClass "con:0" {
+     id 0
+     links {
+      ConnectionClass "2005:65" {
+       id 2005
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:1" {
+     id 1
+     links {
+      ConnectionClass "2003:65" {
+       id 2003
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:2" {
+     id 2
+     links {
+      ConnectionClass "2004:65" {
+       id 2004
+       port 65
+      }
+     }
+    }
+    ConnectionsClass "con:64" {
+     id 64
+     links {
+      ConnectionClass "2006:65" {
+       id 2006
+       port 65
+      }
+     }
+    }
+   }
+   pi {
+    7 0
+   }
+  }
+ }
+ amplitudes {
+  AmplitudeClass "1003" : "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf" {
+   id 1003
+   version 5
+   tl 512 -300
+   parent "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf"
+  }
+  AmplitudeClass "2003" : "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf" {
+   id 2003
+   version 5
+   tl 512 700
+   parent "{B8DF212957DF97E8}Sounds/_SharedData/Configs/Amplitude/_SharedData/Amplitude_-50LUFS_to_-45LUFS.conf"
+  }
+ }
+ frequency {
+  FrequencyClass "1004" : "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf" {
+   id 1004
+   version 5
+   tl 512 -200
+   parent "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf"
+  }
+  FrequencyClass "2004" : "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf" {
+   id 2004
+   version 5
+   tl 512 800
+   parent "{CA912C59A9267045}Sounds/_SharedData/Configs/Frequency/_SharedData/Frequency_Base.conf"
+  }
+ }
+ banks_local {
+  BankLocalClass "1006" {
+   id 1006
+   name "Shutter"
+   version 7
+   tl -512 0
+   Volume -6
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{8D9E2CE179194186}Sounds/WarPhotographer/Camera/Samples/WP_Camera_Shutter.wav"
+    }
+   }
+  }
+  BankLocalClass "2006" {
+   id 2006
+   name "Wind"
+   version 7
+   tl -512 1000
+   Volume -6
+   Samples {
+    AudioBankSampleClass Sample {
+     Filename "{56DFACFBD6D625DE}Sounds/WarPhotographer/Camera/Samples/WP_Camera_Wind.wav"
+    }
+   }
+  }
+ }
+ spatialities {
+  SpatialityClass "1005" {
+   id 1005
+   name "Spatiality Shutter"
+   version 5
+   tl 512 -400
+   spatialFactor 1
+  }
+  SpatialityClass "2005" {
+   id 2005
+   name "Spatiality Wind"
+   version 5
+   tl 512 600
+   spatialFactor 1
+  }
+ }
+ version 2
+ sourcesLimit 2
+}

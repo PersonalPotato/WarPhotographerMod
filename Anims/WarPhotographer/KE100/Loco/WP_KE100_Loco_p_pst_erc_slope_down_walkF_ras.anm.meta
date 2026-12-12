@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{4E573BC504E1BCC8}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_slope_down_walkF_ras.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

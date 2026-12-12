@@ -13,6 +13,9 @@ class WP_PressKit
 	static const ResourceName VEST_PREFAB = "{19F845AA948CAD65}Prefabs/Characters/WarPhotographer/WP_PressVest.et";
 	static const ResourceName ARSENAL_CATALOG = "{ABD89D4A45182EA7}Configs/WarPhotographer/WP_PressItems.conf";
 
+	//! Spare lenses in the kit; the camera comes with the 50 on.
+	static const ref array<WP_ELens> SPARE_LENSES = {WP_ELens.WIDE_28, WP_ELens.TELE_200};
+
 	//! Name shown in the deploy menu.
 	static const string LOADOUT_NAME = "Press Photographer";
 
@@ -73,6 +76,18 @@ class WP_PressKit
 
 		if (added < freshRolls)
 			WP_Log.Warning(string.Format("Press kit: only %1 of %2 film rolls fit", added, freshRolls));
+
+		// spare lenses (the 50 is on the camera): only when the kit has none yet, so calling again adds nothing
+		array<WP_LensItemComponent> spares = {};
+		WP_LensItemComponent.FindCarriedBy(character, spares);
+		if (spares.IsEmpty())
+		{
+			foreach (WP_ELens lens : SPARE_LENSES)
+			{
+				if (!inventory.TrySpawnPrefabToStorage(WP_LensItemComponent.GetPrefab(lens)))
+					WP_Log.Warning(string.Format("Press kit: no room for the %1 lens", WP_LensData.GetName(lens)));
+			}
+		}
 
 		WP_Log.Debug(string.Format("Press kit applied: removed %1 weapon items, added %2 rolls", removed, added));
 	}

@@ -71,6 +71,26 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: ask the server to swap lens items after a lens change (newLens out of the inventory, oldLens in).
+	void WP_SendSwapLens(RplId cameraId, WP_ELens oldLens, WP_ELens newLens)
+	{
+		if (WP_IsAuthority())
+		{
+			WP_CameraComponent.ServerHandleSwapLens(GetPlayerId(), cameraId, oldLens, newLens);
+			return;
+		}
+
+		Rpc(RpcAsk_WP_SwapLens, cameraId, oldLens, newLens);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_WP_SwapLens(RplId cameraId, WP_ELens oldLens, WP_ELens newLens)
+	{
+		WP_CameraComponent.ServerHandleSwapLens(GetPlayerId(), cameraId, oldLens, newLens);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Server: tell the owning client how the shot went. photoId / clientShotId match the client's own image to the
 	//! photo (Capture); 0 means no photo was made or no image was taken.
 	void WP_SendShutterResult(WP_EShutterResult result, int framesLeft, string breakdown, int photoId = 0, int clientShotId = 0)

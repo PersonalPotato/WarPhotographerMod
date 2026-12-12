@@ -159,6 +159,8 @@ def subtree(nodes, root):
 
 # ------------------------------------------------------------------ main
 def stance_of(line):
+    if line.startswith("ProneTurns."):          # ProneTurns.LOW.Idle, ProneTurns.RAS.LeftFWD...: all prone
+        return "Pne"
     m = re.search(r"\.(Erc|Cro|Pne)(Adj)?(Ras|Low)?\.|\.(Adj|CroAdj)(Ras|Low)\.", line)
     if not m:
         return None
@@ -169,10 +171,14 @@ def stance_of(line):
 
 def target_of(line, start):
     clip = line.split(".")[-1]
-    for key, st in (("GoErect", "Erc"), ("GoCrouch", "Cro"), ("GoProne", "Pne")):
+    for key, st in (("GoErect", "Erc"), ("GoCrouch", "Cro"), ("GoProne", "Pne"), ("GoErc", "Erc"), ("GoCro", "Cro"), ("GoPne", "Pne")):
         if clip.startswith(key):
             return st
     return start
+
+
+PRONE_OK = {l.strip() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prone_lines.txt"))
+            if l.strip() and not l.startswith("#")}
 
 
 def main():
@@ -213,13 +219,25 @@ def main():
         if not m:
             continue
         line, res = m.groups()
-        if not line.startswith(("Locomotion.", "IdleTurn.")) or SKIP.search(line) or "KE100" in res:
+        # body aimspaces after stopping / turning on the spot: pistol arms otherwise
+        body_aim = re.match(r"(IdleTurn|ProneTurns)\.\w+\.Aimspace$", line)
+        # prone aim layer: vanilla holds the pistol out and twists the torso to aim. Built as the still prone carry pose.
+        arms_only = re.match(r"Locomotion\.Pne(Ras|Low)\.AimSpace$", line)
+        body_aim = body_aim or arms_only
+        # Inertia (the stop after a run), SmallSteps (shuffles at rest) and StanceTransitions play pistol arms too
+        # prone: only the lines in prone_lines.txt (converting its turn, aim and stance-change layers broke the body)
+        if ("Pne" in line or line.startswith("ProneTurns.")) and line not in PRONE_OK:
             continue
-        lines.append((line, res))
+        if "Water" in line:     # Idle_Water_High is a partial layer (no hips): leave it vanilla
+            continue
+        if not line.startswith(("Locomotion.", "IdleTurn.", "Inertia.", "SmallSteps.", "StanceTransitions.", "ProneTurns.")) \
+                or (SKIP.search(line) and not body_aim) or "KE100" in res:
+            continue
+        lines.append((line, res, bool(arms_only)))
 
     made = {}
     listing = []
-    for line, res in lines:
+    for line, res, still in lines:
         st = stance_of(line)
         if not st:
             print("skip (stance?)", line)
@@ -229,10 +247,19 @@ def main():
         if not os.path.exists(src):
             print("missing", res)
             continue
-        key = (res.lower(), st, en)
+        key = (res.lower(), st, en, still)
         if key not in made:
             nf, fps, order, tracks = anm_decode.read(src)
             keys = {}
+            if still:   # prone aim layer: the approved prone carry pose, whole body, every frame
+                for n, _, _, _ in ref:
+                    keys[n] = (target[st][1][n][0], target[st][1][n][1])
+                base = os.path.splitext(os.path.basename(res))[0]
+                name = "WP_KE100_Loco_%s_%sStill" % (base, st)
+                write_txa(os.path.join(OUT, name + ".txa"), ref, nf, fps, keys)
+                made[key] = name
+                listing.append("%s %s" % (line, made[key]))
+                continue
             for n, _, t, q in ref:
                 if n in upper:
                     continue
@@ -265,7 +292,12 @@ def main():
             write_txa(os.path.join(OUT, name + ".txa"), ref, nf, fps, keys)
             made[key] = name
         listing.append("%s %s" % (line, made[key]))
-    open(os.path.join(OUT, "lines.txt"), "w", newline="\n").write("\n".join(listing) + "\n")
+    # keep the lines pointed on earlier runs (they no longer show up above, their resource is KE100 now)
+    path = os.path.join(OUT, "lines.txt")
+    old = open(path, encoding="utf-8").read().split("\n") if os.path.exists(path) else []
+    have = {l.split(" ")[0] for l in listing}
+    listing = sorted(set(listing) | {l for l in old if l and l.split(" ")[0] not in have})
+    open(path, "w", newline="\n").write("\n".join(listing) + "\n")
     print("%d clips for %d lines" % (len(made), len(listing)))
 
 

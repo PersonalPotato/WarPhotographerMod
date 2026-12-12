@@ -1,0 +1,5 @@
+# prone lines the builder may convert (the rest of prone stays vanilla: Dan, 12 Dec 2026)
+Locomotion.CroLow.GoProne
+Locomotion.CroRas.GoProne
+Locomotion.PneLow.WalkB
+Locomotion.PneRas.WalkB

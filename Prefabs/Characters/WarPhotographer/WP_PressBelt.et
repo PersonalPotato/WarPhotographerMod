@@ -4,6 +4,32 @@ GenericEntity : "{93690AE7A4BAD926}Prefabs/Characters/Core/Vest_Base.et" {
   MeshObject "{5312D798A817A294}" {
    Object "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"
   }
+  SCR_UniversalInventoryStorageComponent "{6B4F2D8E3CA15081}" {
+   Attributes SCR_ItemAttributeCollection "{6B4F2D8E3CA15082}" {
+    ItemDisplayName UIInfo "{6B4F2D8E3CA15083}" {
+     Name "Press Belt"
+     Description "ALICE belt with padded pouches for spare lenses and film."
+    }
+    ItemPhysAttributes ItemPhysicalAttributes PhysicalAttributes {
+     Weight 0.5
+     SizeSetupStrategy Manual
+     ItemDimensions 30 10 15
+     ItemVolume 1000
+    }
+    CustomAttributes {
+     PreviewRenderAttributes "{6B4F2D8E3CA15084}" {
+      CameraDistanceToItem 1.2
+      FOV 10
+     }
+    }
+   }
+   Priority 30
+   UseCapacityCoefficient 0
+   CapacityCoefficient 1
+   MaxCumulativeVolume 1200
+   MaxItemSize 10 10 15
+   m_fMaxWeight 5
+  }
   BaseLoadoutClothComponent "{5312D798A71DFBB1}" {
    WornModel "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"
    ItemModel "{2690769E404D6C6B}Assets/Characters/WarPhotographer/PressBelt/WP_ALICE_Belt.xob"

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{4BF9200398413EC7}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_adj_turnR_180_ras.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

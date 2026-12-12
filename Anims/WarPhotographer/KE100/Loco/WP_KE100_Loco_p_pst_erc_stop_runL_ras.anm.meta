@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{BF517A0D03320690}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_erc_stop_runL_ras.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

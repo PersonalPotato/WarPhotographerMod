@@ -84,3 +84,16 @@ focus button (the focus distance stays), lower the camera, or the subject dies, 
 `WP_CameraComponent.GetFocusSubject()` and `GetFocusSubjectPoint()` give the UI the subject and the world point to draw
 the focus brackets at. The server doesn't know about the lock: with `m_bTrustClientFocus` on it takes the client's focus
 distance, otherwise it measures the centre of the frame.
+
+## Sounds
+
+The shutter and the film advance lever play sounds at the camera: `SOUND_WP_SHUTTER` when the shutter fires and
+`SOUND_WP_WIND` when the lever is worked (`WP_CameraComponent.PlayCameraSound`, through the prefab's
+`WeaponSoundComponent`). The events are in `Sounds/WarPhotographer/Camera/WP_Camera_KE100.acp`, on the `WPN_Handling`
+mixer input, heard out to about 15 m. `WP_Settings.m_bCameraSounds` turns them off.
+
+- Only the photographer's own machine plays them. Other players hearing them needs a broadcast from the server
+  (Network); not done yet.
+- The samples are cut from the CC0 "SLR SFX" pack (see `Sounds/WarPhotographer/Camera/CREDITS.md`) by
+  `tools/sound/prep_camera_sounds.py`. The wind-on runs 0.66 s, longer than the 0.35 s lever stroke: the ratchet
+  covers the throw and the spring return lands just after the lever is back.

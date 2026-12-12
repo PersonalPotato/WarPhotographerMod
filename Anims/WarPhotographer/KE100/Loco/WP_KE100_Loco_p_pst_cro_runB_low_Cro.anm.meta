@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{2250D7F26259E86B}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_runB_low_Cro.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

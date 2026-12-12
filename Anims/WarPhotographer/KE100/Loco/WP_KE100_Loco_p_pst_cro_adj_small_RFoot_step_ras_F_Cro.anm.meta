@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{2C7B2EF8B6E17CDC}Anims/WarPhotographer/KE100/Loco/WP_KE100_Loco_p_pst_cro_adj_small_RFoot_step_ras_F_Cro.anm"
+ Configurations {
+  TXAResourceClass PC {
+  }
+  TXAResourceClass XBOX_ONE : PC {
+  }
+  TXAResourceClass XBOX_SERIES : PC {
+  }
+  TXAResourceClass PS4 : PC {
+  }
+  TXAResourceClass PS5 : PC {
+  }
+  TXAResourceClass HEADLESS : PC {
+  }
+ }
+}

@@ -48,9 +48,9 @@ class WP_CameraComponent : ScriptComponent
 {
 	[Attribute(defvalue: WP_ELens.STANDARD_50.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Lens mounted at spawn", enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
 	protected WP_ELens m_eLens;
+	protected AttachmentSlotComponent m_LensSlot;
+	protected IEntity m_LastMountedLens;
 
-	[Attribute(desc: "Lenses this camera's owner carries, in swap order. Empty = all lenses (prototype). The Loadout module will fill this from lens items later.", uiwidget: UIWidgets.ComboBox, enums: ParamEnumArray.FromEnum(WP_ELens), category: "WarPhotographer")]
-	protected ref array<WP_ELens> m_aCarriedLenses;
 
 	[Attribute(defvalue: WP_EExposureMode.AUTO.ToString(), uiwidget: UIWidgets.ComboBox, desc: "Exposure mode at spawn", enums: ParamEnumArray.FromEnum(WP_EExposureMode), category: "WarPhotographer")]
 	protected WP_EExposureMode m_eExposureMode;
@@ -125,6 +125,7 @@ class WP_CameraComponent : ScriptComponent
 	//! Client: an input is held down and may turn into its hold action.
 	protected bool m_bAdvanceHeld;
 	protected ref WP_AdvanceLever m_AdvanceLever;
+	protected ref WP_CameraParts m_Parts;
 	protected float m_fLastAdvanceMs = -10000;
 	protected bool m_bSelectHeld;
 
@@ -168,6 +169,9 @@ class WP_CameraComponent : ScriptComponent
 	//! Focus counts as locked within this many stops (log2 of the distance ratio) of the target.
 	protected static const float FOCUS_LOCK_TOLERANCE = 0.1;
 	protected static const float SUPPRESSION_POLL_WINDOW_MS = 250;
+	//! Sound events in Sounds/WarPhotographer/Camera/WP_Camera_KE100.acp, played on the prefab's WeaponSoundComponent.
+	protected static const string SOUND_SHUTTER = "SOUND_WP_SHUTTER";
+	protected static const string SOUND_WIND = "SOUND_WP_WIND";
 
 	//------------------------------------------------------------------------------------------------
 	// Events for the UI module
@@ -208,9 +212,6 @@ class WP_CameraComponent : ScriptComponent
 		SetEventMask(owner, EntityEvent.FRAME);
 
 		m_Exposure.SetFromValues(m_eExposureMode, m_fAperture, m_fShutterSpeed, m_iIso);
-		if (!CanMountLens(m_eLens))
-			m_eLens = GetCarriedLenses()[0];
-
 		// Make sure the server starts recording events as soon as a camera exists in the world.
 		if (Replication.IsServer() || !Replication.IsRunning())
 			GetGame().GetCallqueue().CallLater(HookEventBuffer, 0);
@@ -245,6 +246,9 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	override void EOnFrame(IEntity owner, float timeSlice)
 	{
+		SyncMountedLens();
+		GetParts().Update(m_eLens, GetMountedLensEntity());
+
 		IEntity character = GetCarrier();
 		m_CharacterOwner = character;
 
@@ -457,6 +461,7 @@ class WP_CameraComponent : ScriptComponent
 		// The shot is taken: the lever must be worked before the next one.
 		m_bFilmAdvanced = false;
 
+		PlayCameraSound(SOUND_SHUTTER);
 		GetOnShutterFired().Invoke(this);
 		GetOnCameraStateChanged().Invoke(this);
 
@@ -735,8 +740,11 @@ class WP_CameraComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void PlayFilmIn()
 	{
-		if (m_bChangingRoll)
-			PlayAction(ACTION_FILM_IN, ACTION_FILM_IN_MS);
+		if (!m_bChangingRoll)
+			return;
+
+		PlayAction(ACTION_FILM_IN, ACTION_FILM_IN_MS);
+		GetParts().Play(WP_ECameraPartsAction.FILM_IN);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -752,6 +760,7 @@ class WP_CameraComponent : ScriptComponent
 		m_fLastAdvanceMs = GetGame().GetWorld().GetWorldTime();
 		PlayAction(ACTION_WIND, ACTION_WIND_MS);
 		GetAdvanceLever().Play(WP_Settings.Get().m_fFilmAdvanceTime);
+		PlayCameraSound(SOUND_WIND);
 		int delayMs = WP_Settings.Get().m_fFilmAdvanceTime * 1000;
 		GetGame().GetCallqueue().CallLater(FinishAdvance, delayMs);
 	}
@@ -767,6 +776,29 @@ class WP_CameraComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: plays one of the camera's sounds at the camera. Only this machine hears it for now; other players would
+	//! need it sent over the network.
+	protected void PlayCameraSound(string eventName)
+	{
+		if (!WP_Settings.Get().m_bCameraSounds)
+			return;
+
+		SoundComponent sound = SoundComponent.Cast(GetOwner().FindComponent(SoundComponent));
+		if (sound)
+			sound.SoundEvent(eventName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lens model, back door, rewind knob and film cassette on the model, created on first use.
+	WP_CameraParts GetParts()
+	{
+		if (!m_Parts)
+			m_Parts = new WP_CameraParts(GetOwner());
+
+		return m_Parts;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void FinishAdvance()
 	{
 		m_bAdvancing = false;
@@ -778,12 +810,87 @@ class WP_CameraComponent : ScriptComponent
 	// Lenses
 	//------------------------------------------------------------------------------------------------
 	//! Lenses available to this camera, in swap order. Never empty.
+	//! The lens on the camera plus the spare lens items its carrier has, in swap order (wide to long).
 	array<WP_ELens> GetCarriedLenses()
 	{
-		if (m_aCarriedLenses && !m_aCarriedLenses.IsEmpty())
-			return m_aCarriedLenses;
+		array<WP_LensItemComponent> spares = {};
+		WP_LensItemComponent.FindCarriedBy(GetCarrier(), spares);
 
-		return WP_LensData.ALL_LENSES;
+		array<WP_ELens> lenses = {};
+		foreach (WP_ELens lens : WP_LensData.ALL_LENSES)
+		{
+			bool carried = lens == m_eLens;
+			foreach (WP_LensItemComponent spare : spares)
+			{
+				if (spare.GetLens() == lens)
+					carried = true;
+			}
+
+			if (carried)
+				lenses.Insert(lens);
+		}
+
+		return lenses;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The camera's lens mount (an attachment slot, like a rifle's optics rail), or null.
+	AttachmentSlotComponent GetLensSlot()
+	{
+		if (m_LensSlot)
+			return m_LensSlot;
+
+		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(GetOwner().FindComponent(BaseWeaponComponent));
+		if (!weapon)
+			return null;
+
+		array<AttachmentSlotComponent> slots = {};
+		weapon.GetAttachments(slots);
+		foreach (AttachmentSlotComponent slot : slots)
+		{
+			if (WP_AttachmentLensMount.Cast(slot.GetAttachmentSlotType()))
+			{
+				m_LensSlot = slot;
+				break;
+			}
+		}
+
+		return m_LensSlot;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The lens item on the camera, or null.
+	IEntity GetMountedLensEntity()
+	{
+		AttachmentSlotComponent slot = GetLensSlot();
+		if (!slot)
+			return null;
+
+		return slot.GetAttachedEntity();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! When the item in the lens mount changes (spawned with the camera, swapped on the server, moved in the
+	//! inventory screen), take the lens from it. Not mid swap: the client sets the new lens before the server moves
+	//! the items.
+	protected void SyncMountedLens()
+	{
+		IEntity mounted = GetMountedLensEntity();
+		if (mounted == m_LastMountedLens || m_bSwappingLens)
+			return;
+
+		m_LastMountedLens = mounted;
+		WP_LensItemComponent lens = WP_LensItemComponent.FromEntity(mounted);
+		string mountedName = "none";
+		if (lens)
+			mountedName = WP_LensData.GetName(lens.GetLens());
+		WP_Log.Debug(string.Format("Lens mount: %1 (slot %2)", mountedName, GetLensSlot() != null));
+		if (!lens || lens.GetLens() == m_eLens)
+			return;
+
+		m_eLens = lens.GetLens();
+		ApplyLensFov();
+		GetOnCameraStateChanged().Invoke(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -811,6 +918,7 @@ class WP_CameraComponent : ScriptComponent
 		m_eNextLens = lenses[(index + 1) % lenses.Count()];
 		m_bSwappingLens = true;
 		PlayAction(ACTION_LENS, ACTION_LENS_MS);
+		GetParts().Play(WP_ECameraPartsAction.LENS, m_eNextLens);
 
 		float swapTime = WP_Settings.Get().m_fLensSwapTime;
 		int delayMs = swapTime * 1000;
@@ -826,8 +934,15 @@ class WP_CameraComponent : ScriptComponent
 			return;
 
 		m_bSwappingLens = false;
+		WP_ELens oldLens = m_eLens;
 		m_eLens = m_eNextLens;
 		ApplyLensFov();
+
+		// swap the items: the new lens leaves the inventory, the old one goes in
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		RplComponent rpl = RplComponent.Cast(GetOwner().FindComponent(RplComponent));
+		if (controller && rpl)
+			controller.WP_SendSwapLens(Replication.FindItemId(rpl), oldLens, m_eLens);
 
 		// Heavier lens: start the raise delay over if already at the eye.
 		if (m_bFocused)
@@ -948,6 +1063,7 @@ class WP_CameraComponent : ScriptComponent
 
 		m_bChangingRoll = true;
 		PlayAction(ACTION_FILM_OUT, ACTION_FILM_OUT_MS);
+		GetParts().Play(WP_ECameraPartsAction.FILM_OUT);
 		GetGame().GetCallqueue().Remove(PlayFilmIn);
 		GetGame().GetCallqueue().CallLater(PlayFilmIn, ACTION_FILM_OUT_MS);
 		float changeTime = WP_Settings.Get().m_fRollChangeTime;
@@ -984,6 +1100,7 @@ class WP_CameraComponent : ScriptComponent
 
 		GetGame().GetCallqueue().Remove(FinishRollChange);
 		GetGame().GetCallqueue().Remove(PlayFilmIn);
+		GetParts().Stop();
 		m_bChangingRoll = false;
 		GetOnCameraStateChanged().Invoke(this);
 	}
@@ -1002,6 +1119,84 @@ class WP_CameraComponent : ScriptComponent
 
 		WP_Log.Debug(string.Format("Player %1 loaded a fresh roll.", playerId));
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: the photographer changed from oldLens to newLens. Take the newLens spare out of the inventory and put
+	//! an oldLens item in. In single player the client already set m_eLens, so either value is accepted as current.
+	bool ServerSwapLens(int playerId, WP_ELens oldLens, WP_ELens newLens)
+	{
+		IEntity carrier = GetCarrier();
+		if (!carrier || GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(carrier) != playerId)
+			return false;
+
+		if (oldLens == newLens || (m_eLens != oldLens && m_eLens != newLens))
+			return false;
+
+		WP_LensItemComponent spare = WP_LensItemComponent.FindCarried(carrier, newLens);
+		if (!spare)
+		{
+			WP_Log.Warning(string.Format("Lens swap: player %1 has no %2 lens to put on", playerId, WP_LensData.GetName(newLens)));
+			return false;
+		}
+
+		InventoryStorageManagerComponent inventory = InventoryStorageManagerComponent.Cast(carrier.FindComponent(InventoryStorageManagerComponent));
+		if (!inventory)
+			return false;
+
+		IEntity spareEntity = spare.GetOwner();
+
+		// the lens mount: the spare and the mounted lens change places as items
+		AttachmentSlotComponent slot = GetLensSlot();
+		if (slot)
+		{
+			IEntity mountedEntity = slot.GetAttachedEntity();
+			bool moved;
+			if (mountedEntity)
+				moved = inventory.TrySwapItemStorages(mountedEntity, spareEntity);
+			else
+				moved = inventory.TryMoveItemToStorage(spareEntity, BaseInventoryStorageComponent.Cast(GetOwner().FindComponent(BaseInventoryStorageComponent)));
+
+			if (moved)
+			{
+				m_eLens = newLens;
+				WP_Log.Debug(string.Format("Player %1 changed lens %2 -> %3", playerId, WP_LensData.GetName(oldLens), WP_LensData.GetName(newLens)));
+				return true;
+			}
+
+			WP_Log.Warning(string.Format("Lens swap: could not move the %1 lens onto the camera, swapping without the mount", WP_LensData.GetName(newLens)));
+		}
+
+		if (!inventory.TryDeleteItem(spareEntity))
+			SCR_EntityHelper.DeleteEntityAndChildren(spareEntity);
+
+		m_eLens = newLens;
+		if (!inventory.TrySpawnPrefabToStorage(WP_LensItemComponent.GetPrefab(oldLens)))
+		{
+			// no room: drop it at the photographer's feet rather than lose it
+			EntitySpawnParams params = new EntitySpawnParams();
+			params.TransformMode = ETransformMode.WORLD;
+			carrier.GetTransform(params.Transform);
+			Resource res = Resource.Load(WP_LensItemComponent.GetPrefab(oldLens));
+			if (res && res.IsValid())
+				GetGame().SpawnEntityPrefab(res, carrier.GetWorld(), params);
+		}
+
+		WP_Log.Debug(string.Format("Player %1 changed lens %2 -> %3", playerId, WP_LensData.GetName(oldLens), WP_LensData.GetName(newLens)));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: handle a lens swap request from a client (called by the Network module).
+	static void ServerHandleSwapLens(int playerId, RplId cameraId, WP_ELens oldLens, WP_ELens newLens)
+	{
+		RplComponent rpl = RplComponent.Cast(Replication.FindItem(cameraId));
+		if (!rpl || !rpl.GetEntity())
+			return;
+
+		WP_CameraComponent camera = WP_CameraComponent.Cast(rpl.GetEntity().FindComponent(WP_CameraComponent));
+		if (camera)
+			camera.ServerSwapLens(playerId, oldLens, newLens);
 	}
 
 	//------------------------------------------------------------------------------------------------
