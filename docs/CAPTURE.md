@@ -38,6 +38,19 @@ If a screenshot never appears (a platform that can't write files), capture switc
 every photo keeps its captioned frame. Capture never runs on a headless server. Files from the last session are
 deleted at start, because shot ids restart.
 
+## Film look
+
+`WP_FilmLookJob` runs between the shrink and the DDS writer, so the look is baked into the stored image and every
+screen and upload shows it: a warm, contrasty colour stock (one tone curve per channel, in the job), slightly lower
+saturation, halation round blown highlights, grain and a little corner fall-off. Settings: `m_bFilmLook` and the
+`m_fFilm...` values. With it a photo takes about 5 s to finish in the background at a 3 ms slice, so up to
+`m_iCaptureQueueMax` (12) shots can wait.
+
+## Debug photo menu
+
+Diag builds: **F7** shows every photo taken on this machine this session, filed or not, with its score
+(`Debug/WP_PhotoDebugMenu.c`). Left / Right browse; F7 or Esc closes it.
+
 ## Matching an image to its photo
 
 The shot id rides to the server in `WP_ShutterRequest.m_iClientShotId` and is kept on `WP_PhotoRecord.m_iClientShotId`.

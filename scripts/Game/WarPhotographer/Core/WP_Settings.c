@@ -259,7 +259,7 @@ class WP_Settings
 	//! Take a real image at every shutter press on this machine. Off: every photo keeps its captioned frame.
 	bool m_bCaptureEnabled = true;
 	//! Shots waiting to be shrunk and encoded; a shot beyond this gets no image (a long burst on a slow PC).
-	int m_iCaptureQueueMax = 4;
+	int m_iCaptureQueueMax = 12;
 	//! Give up on a screenshot file after this long and stop capturing on this machine.
 	int m_iCaptureFileWaitMs = 5000;
 	//! Keep the full-screen BMP of each shot next to its image (debugging only: about 11 MB a shot at 1440p).
@@ -275,6 +275,17 @@ class WP_Settings
 	int m_iCaptureHideTicks = 2;
 	int m_iCaptureHideMs = 60;
 	int m_iCaptureHideMaxMs = 400;
+
+	// Film look: the colour print stock baked into every stored photo (Capture: WP_FilmLookJob, which holds the curves)
+	bool m_bFilmLook = true;
+	//! 1 = the game's own colours.
+	float m_fFilmSaturation = 0.9;
+	//! Grain in levels out of 255, at its strongest in the midtones. On top of the ISO grain of the photo look.
+	float m_fFilmGrain = 7;
+	//! Red-orange glow round blown highlights, 0-1.
+	float m_fFilmHalation = 0.5;
+	//! How much darker the corners are, 0-1.
+	float m_fFilmFallOff = 0.14;
 
 	// Uploads and the server's images (Capture: WP_ImageUploader, WP_ImageStore)
 	//! Admin switch for real photo images. Off: nothing is uploaded; photos use the re-shoot or the captioned frame.

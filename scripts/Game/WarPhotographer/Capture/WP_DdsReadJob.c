@@ -1,14 +1,15 @@
 // War Photographer: reads our own BC1 DDS files back, checks DDS headers, and decodes BC1 into a WP_Image.
 // Owned by: Capture.
 //
-// A DDS file is a whole number of 4-byte ints (128-byte header, 8-byte blocks), so files are read, sent and checked
+// A DDS file is a whole number of 4-byte ints (148-byte header, 8-byte blocks), so files are read, sent and checked
 // as array<int>. Ints are little-endian, as FileHandle.ReadArray/WriteArray see them.
 
 class WP_DdsHeader
 {
 	static const int MAGIC = 0x20534444;	// "DDS "
-	static const int FOURCC_DXT1 = 0x31545844;
-	static const int HEADER_INTS = 32;		// magic + 124-byte header
+	static const int FOURCC_DX10 = 0x30315844;
+	static const int DXGI_BC1_SRGB = 72;
+	static const int HEADER_INTS = 37;		// magic + 124-byte header + 20-byte DX10 header
 
 	//------------------------------------------------------------------------------------------------
 	//! True if ints starts with a BC1 DDS header of a sane size (both sides 4 to maxSide, multiples of 4). Gives the
@@ -25,7 +26,7 @@ class WP_DdsHeader
 			return false;
 
 		// Pixel format: size 32 at byte 76 (int 19), FOURCC flag at int 20, the code at int 21
-		if (ints[19] != 32 || (ints[20] & 0x4) == 0 || ints[21] != FOURCC_DXT1)
+		if (ints[19] != 32 || (ints[20] & 0x4) == 0 || ints[21] != FOURCC_DX10 || ints[32] != DXGI_BC1_SRGB)
 			return false;
 
 		height = ints[3];

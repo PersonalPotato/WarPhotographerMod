@@ -2,7 +2,7 @@
 // Owned by: Capture.
 //
 // Two formats:
-//   BC1 (DXT1): 4 bits per pixel, 960x640 is 300 KB. The plan's format for storing, sending and showing photos.
+//   BC1 (DXT1, tagged sRGB): 4 bits per pixel, 960x640 is 300 KB. The plan's format for storing, sending and showing photos.
 //   RGBA: uncompressed 32 bits per pixel, 960x640 is 2.4 MB. Known to load (Hubert Photo Reporter shows photos this
 //         way), kept as the fallback.
 // The BC1 encoder is the plain bounding-box fit: per 4x4 block, the brightest and darkest corners of the colour box
@@ -122,7 +122,7 @@ class WP_DdsWriteJob
 		if (bc1)
 		{
 			m_File.Write(0x4, 4); // FOURCC
-			m_File.Write(0x31545844, 4); // "DXT1"
+			m_File.Write(WP_DdsHeader.FOURCC_DX10, 4); // the format is in the extra header below
 			m_File.Write(0, 4);
 			m_File.Write(0, 4);
 			m_File.Write(0, 4);
@@ -144,6 +144,17 @@ class WP_DdsWriteJob
 		m_File.Write(0, 4);
 		m_File.Write(0, 4);
 		m_File.Write(0, 4);
+		m_File.Write(0, 4);
+
+		if (!bc1)
+			return;
+
+		// DDS_HEADER_DXT10. Plain "DXT1" has no colour space, so the UI took the pixels as linear light and drew photos
+		// far too bright (PC test: average 81 in the file, 142 on screen). Tagged sRGB they match the file.
+		m_File.Write(WP_DdsHeader.DXGI_BC1_SRGB, 4);
+		m_File.Write(3, 4); // 2D texture
+		m_File.Write(0, 4);
+		m_File.Write(1, 4); // array size
 		m_File.Write(0, 4);
 	}
 

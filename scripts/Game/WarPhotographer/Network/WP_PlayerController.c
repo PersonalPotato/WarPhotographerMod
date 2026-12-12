@@ -99,6 +99,9 @@ modded class SCR_PlayerController
 		{
 			WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
 			WP_CaptureService.Get().LinkShot(clientShotId, photoId);
+#ifdef ENABLE_DIAG
+			WP_PhotoDebugMenu.NoteShot(photoId, clientShotId, breakdown);
+#endif
 			return;
 		}
 
@@ -111,6 +114,9 @@ modded class SCR_PlayerController
 	{
 		WP_PhotoFeedback.ShowShutterResult(result, framesLeft, breakdown);
 		WP_CaptureService.Get().LinkShot(clientShotId, photoId);
+#ifdef ENABLE_DIAG
+		WP_PhotoDebugMenu.NoteShot(photoId, clientShotId, breakdown);
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------

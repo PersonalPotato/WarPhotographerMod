@@ -8,7 +8,8 @@
 //   3. once the file exists and stops growing, bring the overlay and HUD back (2 to 4 frames in all: the SLR's
 //      mirror blackout)
 //   4. in the background, a few ms per frame: crop the film frame (WP_FilmFrame.GetRect with the shot's orientation),
-//      shrink to m_iPhotoWidth x m_iPhotoHeight (swapped for portrait), write shots/<shotId>.dds as BC1, then a
+//      shrink to m_iPhotoWidth x m_iPhotoHeight (swapped for portrait), give it
+//      the film stock look (WP_FilmLookJob), write shots/<shotId>.dds as BC1, then a
 //      <shotId>.done marker, and delete the raw BMP
 //   5. GetOnShotReady() fires with (shotId, path)
 // Shot ids are this machine's own; the shutter request carries them so the photo id can be matched later (plan
@@ -67,7 +68,9 @@ class WP_CaptureService
 	protected ref WP_CaptureShot m_Processing;
 	protected ref WP_BmpReader m_Reader;
 	protected ref WP_ImageScaleJob m_ScaleJob;
+	protected ref WP_FilmLookJob m_FilmJob;
 	protected ref WP_DdsWriteJob m_WriteJob;
+	protected ref WP_Image m_ScaledImage;
 	protected int m_iProcessStarted;
 
 	protected ref map<int, string> m_mReady = new map<int, string>();
@@ -536,8 +539,23 @@ class WP_CaptureService
 				return;
 			}
 
-			m_WriteJob = new WP_DdsWriteJob(m_ScaleJob.GetImage(), m_Processing.m_sImagePath, WP_EDdsFormat.BC1);
+			m_ScaledImage = m_ScaleJob.GetImage();
 			m_ScaleJob = null;
+			if (WP_Settings.Get().m_bFilmLook)
+				m_FilmJob = new WP_FilmLookJob(m_ScaledImage);
+			else
+				StartWrite();
+
+			return;
+		}
+
+		if (m_FilmJob)
+		{
+			if (!m_FilmJob.Step(budgetMs))
+				return;
+
+			m_FilmJob = null;
+			StartWrite();
 			return;
 		}
 
@@ -547,6 +565,13 @@ class WP_CaptureService
 			m_WriteJob = null;
 			FinishShot(written);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StartWrite()
+	{
+		m_WriteJob = new WP_DdsWriteJob(m_ScaledImage, m_Processing.m_sImagePath, WP_EDdsFormat.BC1);
+		m_ScaledImage = null;
 	}
 
 	//------------------------------------------------------------------------------------------------

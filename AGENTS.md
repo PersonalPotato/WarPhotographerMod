@@ -156,6 +156,9 @@ Found the hard way in this repo. Add to this list when you hit a new one.
   than rendered frames, so wait in ticks and milliseconds too (`m_iCaptureHideMs`).
 - **`FileHandle.ReadArray(arr, elementSize, count)` returns bytes read, not elements.** With 4-byte ints, a full read
   returns `count * 4`.
+- **A DDS must say it is sRGB, or the UI draws it too bright.** A plain `DXT1` file loads but is taken as linear light
+  (an average of 81 in the file came out as 142 on screen). Write a DX10 header with format 72 (`BC1_UNORM_SRGB`), as
+  `WP_DdsWriteJob` does.
 - **Script can't read pixels from memory.** `PixelRawData` and `ScreenshotTextureData` are opaque; go through the
   BMP file (`Capture/WP_BmpReader`). `Math.Min`/`Max` are float-only; compare ints by hand.
 - **`LineDrawCommand.m_fOutlineWidth` paints over the line**, so a white line with a black outline came out solid black. For a dark edge, draw a second, wider line in the edge colour first, then the line on top (`WP_Viewfinder.AddLine`).
